@@ -52,6 +52,10 @@ button.warn{border-color:rgba(210,153,34,.55);background:rgba(210,153,34,.15);co
 .lamp.ok{background:rgba(63,185,80,.2);color:var(--accent)}
 .lamp.low{background:rgba(210,153,34,.22);color:var(--warn)}
 .lamp.down{background:rgba(248,81,73,.25);color:var(--danger)}
+.cors-banner{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:25;display:none;align-items:center;gap:10px;padding:7px 13px;border-radius:10px;background:rgba(56,38,10,.92);border:1px solid rgba(210,153,34,.7);color:#ffe4a3;font-size:11px;backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:calc(100vw - 24px)}
+.cors-banner.show{display:flex}
+.cors-banner a{color:#fff;font-weight:700;text-decoration:underline}
+.cors-banner button{background:none;border:none;color:#ffe4a3;cursor:pointer;font-size:13px;padding:0 2px;line-height:1}
 .tfallback{position:fixed;inset:0;display:none;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:64px 20px;background:rgba(10,16,14,.94);z-index:2}
 .tfallback.show{display:flex}
 .fb-node{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:11px;cursor:pointer}
@@ -76,6 +80,7 @@ button.warn{border-color:rgba(210,153,34,.55);background:rgba(210,153,34,.15);co
     <a href="https://roundtable.valege.cc.cd/" class="pill" style="border-color:rgba(88,166,255,.55);color:#a5d6ff;">← 返回圆桌会议</a>
   </div>
 </div>
+<div class="cors-banner" id="cors-banner" role="status"><span>无法直连实时接口（可能是跨域 CORS 或网络限制）。请直接访问主站：<a href="https://town.valege.cc.cd/" target="_blank" rel="noopener">town.valege.cc.cd</a></span><button type="button" aria-label="关闭提示" onclick="document.getElementById('cors-banner').classList.remove('show')">×</button></div>
 <div class="ticker">
   <div class="ticker-head"><span>山谷实时动态</span><span>点击居民跟随 · 点击空地解除</span></div>
   <div id="ticker-body">加载中...</div>
@@ -268,7 +273,7 @@ function renderFallback2D(){
   fb.innerHTML = (worldData.map_nodes || []).map(function(n){
     var fl = river >= 1 && Number(n.floodable) === 1;
     var occ = (worldData.characters || []).filter(function(c){ return (c.current_node || c.home_node) === n.node_id; });
-    return '<div class="fb-node" style="' + (fl ? "border-color:#f85149;" : "") + '" onclick="selectNode('' + esc(n.node_id) + '')"><b>' + esc(n.label) + '</b> (' + occ.length + ')' + (fl ? " · 淹没" : "") + '</div>';
+    return '<div class="fb-node" style="' + (fl ? "border-color:#f85149;" : "") + '" onclick="selectNode(\'' + esc(n.node_id) + '\')"><b>' + esc(n.label) + '</b> (' + occ.length + ')' + (fl ? " · 淹没" : "") + '</div>';
   }).join("");
 }
 
@@ -445,9 +450,25 @@ function initThree(){
       }
       for (var cid in t3d.charGroups) {
         var cg = t3d.charGroups[cid];
-        cg.position.x += (cg.userData.tx - cg.position.x) * 0.08;
-        cg.position.z += (cg.userData.tz - cg.position.z) * 0.08;
-        cg.position.y = Math.sin(t * 2.2 + cg.userData.ph) * 0.05;
+        var dx = cg.userData.tx - cg.position.x;
+        var dz = cg.userData.tz - cg.position.z;
+        cg.position.x += dx * 0.08;
+        cg.position.z += dz * 0.08;
+        var ph = cg.userData.ph || 0;
+        var breath = Math.sin(t * 2.1 + ph);
+        cg.position.y = breath * 0.055;
+        cg.scale.y = 1 + breath * 0.032;
+        if (Math.hypot(dx, dz) > 0.03) {
+          var targetRot = Math.atan2(dx, dz);
+          var diff = targetRot - cg.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          cg.rotation.y += diff * 0.12;
+          cg.userData.idleYaw = cg.rotation.y;
+        } else {
+          var baseYaw = (typeof cg.userData.idleYaw === "number") ? cg.userData.idleYaw : (Math.atan2(-cg.position.x, 3.4 - cg.position.z));
+          cg.rotation.y = baseYaw + Math.sin(t * 0.65 + ph * 1.7) * 0.18;
+        }
         proj.set(cg.position.x, cg.position.y + 1.5, cg.position.z); proj.project(camera);
         var cl = t3d.charLabels[cid];
         if (cl) { cl.style.left = (proj.x*0.5+0.5)*w + "px"; cl.style.top = (-proj.y*0.5+0.5)*h + "px"; cl.style.opacity = proj.z < 1 ? "1" : "0"; }
@@ -507,22 +528,45 @@ function syncTown3D(){
   });
 }
 
+function showCorsBanner(show){
+  var b = document.getElementById("cors-banner");
+  if (b) b.classList.toggle("show", !!show);
+}
+
 async function fetchTown(){
   if (document.hidden) return;
   try {
     var [wr, lr] = await Promise.all([
-      fetch("https://town.valege.cc.cd/api/world", { cache:"no-store" }),
-      fetch("https://town.valege.cc.cd/api/world/log?since_seq=" + lastLogSeq, { cache:"no-store" })
+      fetch("https://town.valege.cc.cd/api/world", { cache:"no-store", mode:"cors" }),
+      fetch("https://town.valege.cc.cd/api/world/log?since_seq=" + lastLogSeq, { cache:"no-store", mode:"cors" }).catch(function(){ return null; })
     ]);
-    if (lr.ok) {
-      var ld = await lr.json();
-      if (ld.entries && ld.entries.length) {
-        logEntries = logEntries.concat(ld.entries).slice(-30);
-        lastLogSeq = Number(ld.latest_seq || lastLogSeq);
+    if (lr && lr.ok) {
+      var ld = await lr.json().catch(function(){ return null; });
+      if (ld) {
+        if (Array.isArray(ld.entries) && ld.entries.length > 0) {
+          logEntries = logEntries.concat(ld.entries).slice(-30);
+        }
+        var nextSeq = Number(ld.latest_seq);
+        if (isFinite(nextSeq) && nextSeq > lastLogSeq) lastLogSeq = nextSeq;
       }
     }
-    if (wr.ok) renderTownData(await wr.json());
-  } catch(e){}
+    if (wr && wr.ok) {
+      showCorsBanner(false);
+      renderTownData(await wr.json());
+    } else {
+      showCorsBanner(true);
+      if (!worldData) {
+        var tb = document.getElementById("ticker-body");
+        if (tb) tb.innerHTML = '实时数据暂不可达，请前往 <a href="https://town.valege.cc.cd/" target="_blank" rel="noopener" style="color:#ffe4a3;">town.valege.cc.cd</a> 查看。';
+      }
+    }
+  } catch(e){
+    showCorsBanner(true);
+    if (!worldData) {
+      var tb = document.getElementById("ticker-body");
+      if (tb) tb.innerHTML = '实时数据连接受阻（CORS/网络），请前往 <a href="https://town.valege.cc.cd/" target="_blank" rel="noopener" style="color:#ffe4a3;">town.valege.cc.cd</a> 查看。';
+    }
+  }
 }
 
 document.getElementById("drawer-toggle").addEventListener("click", function(){ document.getElementById("drawer").classList.toggle("open"); });

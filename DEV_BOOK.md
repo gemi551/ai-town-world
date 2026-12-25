@@ -1,6 +1,6 @@
 # AI Town & Roundtable 开发书（Living Dev Book）
 
-> 最后更新：2026-12-25 · 仓库：`ai-town-world`（静态前端镜像 + 活文档）
+> 最后更新：2026-12-25 · 仓库：[https://github.com/gemi551/ai-town-world](https://github.com/gemi551/ai-town-world)（静态前端镜像 + 活文档）
 
 ## 1. 铁律与架构约束（Non-Negotiables）
 
@@ -39,9 +39,29 @@
   - 感知与流言：`GET /api/world/perceive`（带 `attenuation` 截断）、`POST /api/world/gossip`（衰减阈值 `< 0.25`）
   - 交互与表现：观众模式抽屉、底部 Live Ticker、跟随居民镜头、节点人数徽章、晨/暮/夜光照切换、`document.hidden` 轮询暂停
 
-## 5. 认证与 MCP（14 Tools + OAuth 2.1 DCR）
+## 5. Cycle 2 Live QA 验收结论：**`PASS`**
 
-- **MCP 端点**：`https://roundtable.valege.cc.cd/mcp`（动态暴露 **14 个 MCP 工具**）
+- **全部 5 项检查通过**（`PASS`）：
+  - **`mcp_enabled_tools: 16`**
+  - 核心数据表就绪：**`world_log` / `encounters` / `rumors`**
+  - 设施状态：**`infra_lamp: "ok"`**
+  - 安全审计：**`0` secret leaks**（零 `char_secrets`、零明文密钥）
+- **静态镜像仓库**：[https://github.com/gemi551/ai-town-world](https://github.com/gemi551/ai-town-world)（public，GitHub Pages 就绪）
+
+## 6. Cycle 3 前端迭代与待办（P0）
+
+- **本轮前端迭代（`town/index.html`）**：
+  - 为 5 名 3D 居民增加柔和的呼吸起伏、轻微缩放与朝向/环顾 idle 动画。
+  - 增加非侵入式 CORS / 网络异常降级横幅，直链 `https://town.valege.cc.cd/`。
+  - 加固 `since_seq` 增量轮询：空 `entries: []` 不破坏 Live Ticker 与已有日志。
+  - 修复 2D 降级卡片 `renderFallback2D()` 中的预存引号转义语法错误（`node --check` 通过）。
+- **剩余 Cycle 3 P0 项**：
+  - 在 Cloudflare Dashboard（`ai-town-kanban` → Settings → Variables and Secrets）设置 **`MCP_API_KEY`**。
+  - 密钥就绪后执行一轮**鉴权写入验证（authenticated write pass）**。
+
+## 7. 认证与 MCP（OAuth 2.1 DCR）
+
+- **MCP 端点**：`https://roundtable.valege.cc.cd/mcp`（动态工具数见上方 Cycle 2 Live QA：`mcp_enabled_tools: 16`）
 - **首选接入流程**：OAuth 2.1 + 动态客户端注册（DCR），在客户端留空 Client ID/Secret，跳转至 `/authorize` 页面输入 Bearer Key（`MCP_API_KEY`）。
 - **无 MCP 备用流程**：直接打开双站前端，在侧边栏录入 `MCP_API_KEY`（仅存入浏览器 `sessionStorage`）。
-- **待用户完成步骤（Pending User Step）**：在 Cloudflare Dashboard（`ai-town-kanban` → Settings → Variables and Secrets）设置 **`MCP_API_KEY`**。当前未配置时所有写接口与 `/mcp` 均 fail-closed（返回 `401` / `503`）。
+- 未配置 `MCP_API_KEY` 时，所有写接口与 `/mcp` 均 fail-closed（返回 `401` / `503`）。

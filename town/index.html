@@ -1,0 +1,553 @@
+<!doctype html>
+<!-- Static GitHub Pages mirror of https://town.valege.cc.cd/ — API calls target https://town.valege.cc.cd/api/* (mode: cors) -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Town（3D 小镇）</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
+<style>
+:root{--bg:#0a110f;--panel:#101916;--panel2:#15221d;--border:#243830;--text:#e8f2ed;--muted:#8da89b;--accent:#3fb950;--blue:#58a6ff;--warn:#d29922;--danger:#f85149;--purple:#a371f7;--cyan:#39c5cf}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+#viewport{position:fixed;inset:0;width:100%;height:100%;background:radial-gradient(ellipse at 50% 35%,#244235 0%,#0f1a16 62%,#080d0b 100%)}
+#t3d-wrap{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#t3d-wrap:active{cursor:grabbing}
+#t3d-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.hud-top{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;z-index:20;pointer-events:none}
+.hud-g{display:flex;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:auto}
+.pill{font-size:11px;padding:5px 10px;border-radius:999px;background:rgba(12,19,17,.82);border:1px solid rgba(141,168,155,.35);color:var(--text);text-decoration:none;cursor:pointer;backdrop-filter:blur(8px);display:inline-flex;align-items:center;gap:5px}
+.pill:hover{border-color:var(--accent)}
+.pill.active{border-color:var(--accent);background:rgba(63,185,80,.22);color:#c2f7cb}
+.pill.flood{border-color:rgba(248,81,73,.75);background:rgba(70,18,22,.82);color:#ffd2cf}
+.pill.spot{border-color:rgba(210,153,34,.8);background:rgba(56,38,10,.86);color:#ffe4a3}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.nlabel{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(11,17,15,.84);border:1px solid rgba(141,168,155,.45);color:#e8f2ed;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.nlabel.sel{border-color:#ffd27d;box-shadow:0 0 12px rgba(255,210,125,.65);color:#fff}
+.nlabel.flooded{border-color:#f85149;background:rgba(68,18,20,.9);color:#ffd2cf}
+.ncnt{display:inline-block;margin-left:3px;padding:0 4px;border-radius:999px;background:rgba(88,166,255,.25);color:#a5d6ff;font-size:9px}
+.clabel{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer}
+.cname{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(9,14,12,.92);border:1.5px solid #3b82f6;color:#fff;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.ticker{position:fixed;left:12px;bottom:12px;max-width:min(600px,calc(100vw - 320px));background:rgba(10,16,14,.78);border:1px solid rgba(141,168,155,.28);border-radius:10px;padding:7px 11px;z-index:18;backdrop-filter:blur(8px);font-size:11px;line-height:1.4}
+@media(max-width:740px){.ticker{right:12px;max-width:none;bottom:10px}}
+.ticker-head{font-size:10px;color:var(--accent);font-weight:700;margin-bottom:2px;display:flex;justify-content:space-between;gap:8px}
+.follow-card{position:fixed;right:12px;bottom:12px;width:265px;background:rgba(12,19,17,.88);border:1px solid rgba(141,168,155,.4);border-radius:11px;padding:10px 12px;z-index:19;backdrop-filter:blur(10px);font-size:11px;display:none}
+.follow-card.show{display:block}
+.drawer{position:fixed;top:54px;right:12px;bottom:12px;width:345px;max-width:calc(100vw - 24px);background:rgba(14,22,19,.95);border:1px solid var(--border);border-radius:12px;padding:12px 13px;z-index:30;overflow-y:auto;backdrop-filter:blur(12px);transform:translateX(110%);transition:transform .22s ease;box-shadow:-10px 0 36px rgba(0,0,0,.45)}
+.drawer.open{transform:translateX(0)}
+.sec-t{font-size:12px;font-weight:700;margin:10px 0 5px;color:#e8f2ed;display:flex;justify-content:space-between;align-items:center}
+label{display:block;font-size:11px;color:var(--muted);margin:5px 0 2px}
+input,select{width:100%;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:#0c1411;color:var(--text);font-size:12px}
+button.act{width:100%;margin-top:7px;padding:7px 9px;border-radius:7px;border:1px solid rgba(63,185,80,.55);background:rgba(63,185,80,.2);color:#c2f7cb;font-size:12px;font-weight:700;cursor:pointer}
+button.sec{width:100%;margin-top:5px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:11px;cursor:pointer}
+button.warn{border-color:rgba(210,153,34,.55);background:rgba(210,153,34,.15);color:#ffe4a3}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0}
+.tab{padding:5px 3px;font-size:10px;border-radius:6px;border:1px solid var(--border);background:#0d1512;color:var(--muted);cursor:pointer}
+.tab.active{background:var(--panel2);border-color:var(--accent);color:#fff;font-weight:700}
+.pane{display:none}.pane.active{display:block}
+.toast{margin-top:5px;font-size:11px;color:var(--accent);min-height:14px;word-break:break-word}
+.toast.err{color:var(--danger)}
+.lamp{font-size:10px;padding:1px 6px;border-radius:999px;font-weight:700}
+.lamp.ok{background:rgba(63,185,80,.2);color:var(--accent)}
+.lamp.low{background:rgba(210,153,34,.22);color:var(--warn)}
+.lamp.down{background:rgba(248,81,73,.25);color:var(--danger)}
+.tfallback{position:fixed;inset:0;display:none;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:64px 20px;background:rgba(10,16,14,.94);z-index:2}
+.tfallback.show{display:flex}
+.fb-node{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:11px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="t3d-wrap"></div><div id="t3d-overlay"></div></div>
+<div class="tfallback" id="t-fallback"></div>
+<div class="hud-top">
+  <div class="hud-g">
+    <span class="pill" style="font-weight:700;"><span class="dot"></span>AI Town（3D 小镇）</span>
+    <span class="pill" id="t-river-hud">河水位 0 · 平稳</span>
+    <span class="pill" id="t-lamp-hud">设施 ok</span>
+    <span class="pill spot" id="t-spot-hud" style="display:none;"></span>
+  </div>
+  <div class="hud-g">
+    <button type="button" class="pill" id="pal-morning">晨</button>
+    <button type="button" class="pill active" id="pal-dusk">暮</button>
+    <button type="button" class="pill" id="pal-night">夜</button>
+    <button type="button" class="pill" id="t-reset-cam">重置</button>
+    <button type="button" class="pill" id="drawer-toggle">控制台</button>
+    <a href="https://roundtable.valege.cc.cd/" class="pill" style="border-color:rgba(88,166,255,.55);color:#a5d6ff;">← 返回圆桌会议</a>
+  </div>
+</div>
+<div class="ticker">
+  <div class="ticker-head"><span>山谷实时动态</span><span>点击居民跟随 · 点击空地解除</span></div>
+  <div id="ticker-body">加载中...</div>
+</div>
+<div class="follow-card" id="follow-card"></div>
+<aside class="drawer" id="drawer">
+  <div class="sec-t" style="margin-top:0;"><span>小镇控制台</span><button type="button" class="pill" id="drawer-close" style="padding:2px 8px;">收起</button></div>
+  <div id="t-res-mini" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;"></div>
+  <div id="node-inspector" style="font-size:11px;color:var(--muted);padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:rgba(255,255,255,.02);margin-bottom:8px;">点击建筑查看节点详情</div>
+  <input id="t-key" type="password" autocomplete="off" placeholder="粘贴 MCP_API_KEY 后即可操作" />
+  <div class="row2" style="margin-top:4px;"><button type="button" class="sec" id="t-save-key">保存密钥</button><button type="button" class="sec" id="t-clear-key">清除</button></div>
+  <div class="toast" id="t-key-toast"></div>
+  <div class="tabs">
+    <button type="button" class="tab active" data-pane="pane-mv">移动</button>
+    <button type="button" class="tab" data-pane="pane-ev">事件</button>
+    <button type="button" class="tab" data-pane="pane-tx">账本</button>
+    <button type="button" class="tab" data-pane="pane-say">发言</button>
+  </div>
+  <div class="pane active" id="pane-mv">
+    <label>居民</label><select id="mv-char"></select>
+    <label>目标节点</label><select id="mv-to"></select>
+    <button type="button" class="act" onclick="apiPost('https://town.valege.cc.cd/api/world/move',{char_id:document.getElementById('mv-char').value,to_node:document.getElementById('mv-to').value},'t-mv-toast','移动成功')">移动角色</button>
+    <div class="toast" id="t-mv-toast"></div>
+    <label>新人入谷（n_bridge）</label>
+    <div class="row2"><input id="nc-id" placeholder="c_new1" /><input id="nc-role" placeholder="Ferryman" /></div>
+    <button type="button" class="sec" onclick="apiPost('https://town.valege.cc.cd/api/world/newcomer',{char_id:document.getElementById('nc-id').value.trim(),role:document.getElementById('nc-role').value.trim()},'t-mv-toast','新人入谷')">接纳新人</button>
+  </div>
+  <div class="pane" id="pane-ev">
+    <select id="ev-id"><option value="ev_flash_flood">山洪涨水 (24h冷却)</option><option value="ev_gen_brownout">山脊降压 (12h冷却)</option><option value="ev_missing_sack">南仓缺袋 (18h冷却)</option><option value="ev_drift_note">北岸漂流纸条 (6h冷却)</option></select>
+    <div class="row2"><button type="button" class="act" onclick="apiPost('https://town.valege.cc.cd/api/world/event',{event_id:document.getElementById('ev-id').value,action:'trigger'},'t-ev-toast','已触发')">触发</button><button type="button" class="sec warn" style="margin-top:7px;" onclick="apiPost('https://town.valege.cc.cd/api/world/event',{event_id:document.getElementById('ev-id').value,action:'resolve'},'t-ev-toast','已解除')">解除</button></div>
+    <button type="button" class="sec" onclick="apiPost('https://town.valege.cc.cd/api/world/tick',{},'t-ev-toast','Tick完成')">推进世界 Tick</button>
+    <div class="toast" id="t-ev-toast"></div>
+  </div>
+  <div class="pane" id="pane-tx">
+    <div class="row2"><select id="tx-key"><option value="water">water</option><option value="power">power</option><option value="food">food</option></select><input id="tx-delta" type="number" value="-2" /></div>
+    <button type="button" class="act" onclick="apiPost('https://town.valege.cc.cd/api/world/tx',{resource_key:document.getElementById('tx-key').value,delta:Number(document.getElementById('tx-delta').value),actor_id:document.getElementById('mv-char').value,idempotency_key:'town-'+Date.now()},'t-tx-toast','已入账')">提交交易</button>
+    <div class="toast" id="t-tx-toast"></div>
+    <div class="row2" style="margin-top:6px;"><input id="iou-d" value="c_ye" /><input id="iou-c" value="c_chen" /></div>
+    <div class="row2" style="margin-top:4px;"><input id="iou-amt" type="number" value="2" /><input id="t-due-at" /></div>
+    <button type="button" class="sec" onclick="apiPost('https://town.valege.cc.cd/api/world/iou',{debtor_id:document.getElementById('iou-d').value.trim(),creditor_id:document.getElementById('iou-c').value.trim(),resource_key:document.getElementById('tx-key').value,amount:Number(document.getElementById('iou-amt').value),due_at:document.getElementById('t-due-at').value.trim()},'t-tx-toast','欠条已登记')">登记欠条</button>
+  </div>
+  <div class="pane" id="pane-say">
+    <input id="act-text" placeholder="输入居民行动或台词" />
+    <button type="button" class="act" onclick="apiPost('https://town.valege.cc.cd/api/world/act',{actor_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('act-text').value.trim(),idempotency_key:'act-'+Date.now()},'t-say-toast','已写入日志')">记录行动/台词</button>
+    <input id="gos-text" style="margin-top:6px;" maxlength="15" placeholder="散播风声（<=15字）" />
+    <button type="button" class="sec" onclick="apiPost('https://town.valege.cc.cd/api/world/gossip',{author_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('gos-text').value.trim()},'t-say-toast','风声已挂出')">发布风声</button>
+    <div class="toast" id="t-say-toast"></div>
+  </div>
+</aside>
+<script>
+
+var KEY_STORE = "ai_town_mcp_api_key";
+var NODE_POS = {
+  n_plaza:{x:0,z:3.4,y:0}, n_bridge:{x:-1.8,z:-0.1,y:0.15}, n_ford:{x:3.6,z:-0.1,y:0},
+  n_pump:{x:4.9,z:2.6,y:0}, n_gen:{x:-6.4,z:5.0,y:0.45}, n_granary:{x:4.4,z:6.2,y:0},
+  n_house_a:{x:-4.2,z:2.8,y:0}, n_house_b:{x:-3.2,z:6.4,y:0}, n_house_c:{x:1.4,z:6.8,y:0},
+  n_mill:{x:0.3,z:-5.2,y:0.1}
+};
+var SHORT_NAME = {
+  n_plaza:"广场", n_bridge:"桥", n_ford:"渡口", n_pump:"水泵", n_gen:"发电",
+  n_granary:"粮仓", n_house_a:"柳屋", n_house_b:"石屋", n_house_c:"灯屋", n_mill:"磨坊"
+};
+var PALETTES = {
+  morning: { fog:0x1b2d26, fogD:0.018, bg:"radial-gradient(ellipse at 50% 25%,#396250 0%,#162822 60%,#0c1512 100%)", sunCol:0xfff1d0, sunInt:1.25, winEm:0.45, hemiS:0xdff4ff, hemiG:0x294433 },
+  dusk:    { fog:0x1f1b24, fogD:0.022, bg:"radial-gradient(ellipse at 50% 30%,#47332a 0%,#1b1926 60%,#0b0d14 100%)", sunCol:0xffa86a, sunInt:1.05, winEm:1.15, hemiS:0xffd2b3, hemiG:0x1f2836 },
+  night:   { fog:0x0b1019, fogD:0.027, bg:"radial-gradient(ellipse at 50% 30%,#132036 0%,#0b1019 62%,#06080d 100%)", sunCol:0x7ea6e0, sunInt:0.62, winEm:1.75, hemiS:0x4b6a94, hemiG:0x0f181f }
+};
+var worldData = null, logEntries = [], lastLogSeq = 0, selectedNodeId = "n_plaza", followCharId = null, curPalette = "dusk";
+var t3d = {
+  ready:false, autoRotate:false, dragging:false, moved:false,
+  yaw:0.35, pitch:0.52, dist:21.5, tYaw:0.35, tPitch:0.52, tDist:21.5,
+  lookX:0, lookY:0.7, lookZ:1.4, px:0, py:0, dx:0, dy:0,
+  scene:null, camera:null, renderer:null, riverMesh:null, genLampMat:null, sunLight:null, hemiLight:null, winMat:null,
+  nodeGroups:{}, nodeLabels:{}, charGroups:{}, charLabels:{}, hitNodes:[], hitChars:[], raycaster:null
+};
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
+function getKey(){try{return sessionStorage.getItem(KEY_STORE)||"";}catch(e){return "";}}
+function authHdr(){var h={"Content-Type":"application/json"};var k=getKey();if(k)h["Authorization"]="Bearer "+k;return h;}
+function setToast(id,m,err){var el=document.getElementById(id);if(!el)return;el.className="toast"+(err?" err":"");el.textContent=m;}
+
+function applyPalette(mode){
+  curPalette = mode;
+  var p = PALETTES[mode] || PALETTES.dusk;
+  document.getElementById("viewport").style.background = p.bg;
+  ["morning","dusk","night"].forEach(function(k){
+    var b = document.getElementById("pal-"+k);
+    if (b) b.classList.toggle("active", k === mode);
+  });
+  if (t3d.ready) {
+    t3d.scene.fog.color.setHex(p.fog);
+    t3d.scene.fog.density = p.fogD;
+    t3d.sunLight.color.setHex(p.sunCol);
+    t3d.sunLight.intensity = p.sunInt;
+    t3d.hemiLight.color.setHex(p.hemiS);
+    t3d.hemiLight.groundColor.setHex(p.hemiG);
+    t3d.winMat.emissiveIntensity = p.winEm;
+  }
+}
+
+function setFollow(cid){
+  followCharId = cid;
+  renderFollowCard();
+}
+
+function renderFollowCard(){
+  var fc = document.getElementById("follow-card");
+  if (!followCharId || !worldData) { fc.classList.remove("show"); return; }
+  var c = (worldData.characters || []).find(function(x){ return x.char_id === followCharId; });
+  if (!c) { fc.classList.remove("show"); return; }
+  fc.classList.add("show");
+  fc.innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+      '<strong style="font-size:12px;"><span class="dot" style="display:inline-block;margin-right:5px;background:' + esc(c.badge_color) + ';box-shadow:none;"></span>' + esc(c.char_id) + ' · ' + esc(c.role) + '</strong>' +
+      '<button type="button" class="pill" style="padding:1px 7px;font-size:10px;" onclick="setFollow(null)">退出跟随</button>' +
+    '</div>' +
+    '<div style="color:var(--muted);">当前节点：<code>' + esc(c.current_node || c.home_node) + '</code> · 状态：' + esc(c.state) + '</div>' +
+    '<div>标志物：' + esc(c.prop) + '</div>' +
+    '<div>执念：' + esc(c.obsession) + '</div>';
+}
+
+function selectNode(nid){
+  selectedNodeId = nid;
+  for (var id in t3d.nodeLabels) t3d.nodeLabels[id].classList.toggle("sel", id === nid);
+  var to = document.getElementById("mv-to"); if (to) to.value = nid;
+  renderNodeInspector();
+}
+
+function renderNodeInspector(){
+  var box = document.getElementById("node-inspector");
+  if (!box || !worldData) return;
+  var n = (worldData.map_nodes || []).find(function(x){ return x.node_id === selectedNodeId; });
+  if (!n) return;
+  var occ = (worldData.characters || []).filter(function(c){ return (c.current_node || c.home_node) === n.node_id; });
+  var fl = Number(worldData.river_level || 0) >= 1 && Number(n.floodable) === 1;
+  box.innerHTML = '<b>' + esc(n.label) + '</b> <code>' + esc(n.node_id) + '</code> · ' + esc(n.visibility) + ' · 容量 ' + occ.length + '/' + n.capacity + (fl ? ' · <span style="color:var(--danger);">已淹没</span>' : '');
+}
+
+function renderTicker(){
+  var el = document.getElementById("ticker-body");
+  if (!el || !worldData) return;
+  var lines = [];
+  var ev = (worldData.events_runtime || [])[0];
+  if (ev) lines.push('<span style="color:#ffe4a3;">[事件] ' + esc(ev.spotlight_text || ev.event_id) + '</span>');
+  if (logEntries.length) {
+    var l = logEntries[logEntries.length - 1];
+    lines.push('<span>[#' + l.seq + '] ' + esc(l.actor_id) + ' @ ' + esc(l.node_id) + '：' + esc(l.text) + '</span>');
+  }
+  var rum = (worldData.rumors || [])[0];
+  if (rum) lines.push('<span style="color:#c9b6ff;">[风声] ' + esc(rum.node_id) + '：' + esc(rum.text) + '</span>');
+  el.innerHTML = lines.length ? lines.join("　｜　") : "山谷安静中，等待第一条行动日志...";
+}
+
+function renderTownData(data){
+  worldData = data;
+  var river = Number(data.river_level || 0);
+  var activeEv = (data.events_runtime || [])[0] || null;
+  var rp = document.getElementById("t-river-hud");
+  rp.textContent = river >= 1 ? "河水位 1 · n_ford 已淹没" : "河水位 0 · 平稳";
+  rp.classList.toggle("flood", river >= 1);
+  var lampEl = document.getElementById("t-lamp-hud");
+  lampEl.innerHTML = '设施 <span class="lamp ' + esc(data.infra_lamp || "ok") + '">' + esc(data.infra_lamp || "ok") + '</span>';
+  var sp = document.getElementById("t-spot-hud");
+  if (activeEv) { sp.style.display = "inline-flex"; sp.textContent = "焦点：" + (activeEv.spotlight_text || activeEv.event_id); }
+  else sp.style.display = "none";
+
+  var resEl = document.getElementById("t-res-mini");
+  resEl.innerHTML = (data.resources || []).map(function(r){
+    return '<span class="pill" style="padding:2px 7px;">' + esc(r.key) + ' ' + esc(r.stock) + ' <span class="lamp ' + esc(r.infra_lamp) + '">' + esc(r.infra_lamp) + '</span></span>';
+  }).join(" ");
+
+  var mvC = document.getElementById("mv-char"), mvT = document.getElementById("mv-to");
+  var pc = mvC.value, pt = mvT.value;
+  mvC.innerHTML = (data.characters || []).map(function(c){ return '<option value="' + esc(c.char_id) + '">' + esc(c.char_id) + ' @ ' + esc(c.current_node || c.home_node) + '</option>'; }).join("");
+  if (pc) mvC.value = pc;
+  mvT.innerHTML = (data.map_nodes || []).map(function(n){ return '<option value="' + esc(n.node_id) + '">' + esc(n.label) + ' (' + esc(n.node_id) + ')</option>'; }).join("");
+  if (pt) mvT.value = pt;
+
+  renderNodeInspector();
+  renderFollowCard();
+  renderTicker();
+  syncTown3D();
+  renderFallback2D();
+}
+
+function renderFallback2D(){
+  var fb = document.getElementById("t-fallback");
+  if (!fb || !fb.classList.contains("show") || !worldData) return;
+  var river = Number(worldData.river_level || 0);
+  fb.innerHTML = (worldData.map_nodes || []).map(function(n){
+    var fl = river >= 1 && Number(n.floodable) === 1;
+    var occ = (worldData.characters || []).filter(function(c){ return (c.current_node || c.home_node) === n.node_id; });
+    return '<div class="fb-node" style="' + (fl ? "border-color:#f85149;" : "") + '" onclick="selectNode('' + esc(n.node_id) + '')"><b>' + esc(n.label) + '</b> (' + occ.length + ')' + (fl ? " · 淹没" : "") + '</div>';
+  }).join("");
+}
+
+async function apiPost(path, body, toastId, okLabel){
+  try {
+    var r = await fetch(path, { method:"POST", headers:authHdr(), body:JSON.stringify(body) });
+    var o = await r.json().catch(function(){ return {}; });
+    if (!r.ok) { setToast(toastId, "HTTP " + r.status + " · " + (o.error || o.message || "拒绝"), true); return null; }
+    setToast(toastId, okLabel, false);
+    await fetchTown();
+    return o;
+  } catch(e){ setToast(toastId, "网络错误：" + e.message, true); return null; }
+}
+
+function initThree(){
+  var wrap = document.getElementById("t3d-wrap"), overlay = document.getElementById("t3d-overlay");
+  if (!wrap || !overlay || typeof THREE === "undefined") { document.getElementById("t-fallback").classList.add("show"); return; }
+  try {
+    var renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:"low-power" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    wrap.appendChild(renderer.domElement);
+
+    var scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x1f1b24, 0.022);
+    var camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 130);
+
+    var hemi = new THREE.HemisphereLight(0xffd2b3, 0x1f2836, 1.0);
+    scene.add(hemi);
+    var sun = new THREE.DirectionalLight(0xffa86a, 1.05);
+    sun.position.set(12, 18, 10);
+    scene.add(sun);
+
+    var valley = new THREE.Mesh(new THREE.PlaneGeometry(44, 36), new THREE.MeshStandardMaterial({ color:0x23422f, roughness:0.95 }));
+    valley.rotation.x = -Math.PI / 2; valley.position.y = -0.08; scene.add(valley);
+
+    var riverMat = new THREE.MeshStandardMaterial({ color:0x2379b5, emissive:0x0a2e4a, emissiveIntensity:0.35, roughness:0.22, metalness:0.3, transparent:true, opacity:0.86 });
+    var riverMesh = new THREE.Mesh(new THREE.BoxGeometry(44, 0.56, 3.1), riverMat);
+    riverMesh.position.set(0, -0.32, -0.1);
+    scene.add(riverMesh);
+
+    var ridgeMat = new THREE.MeshStandardMaterial({ color:0x1b3326, roughness:0.95, flatShading:true });
+    for (var i = 0; i < 12; i++) {
+      var hx = -16 + i * 2.95;
+      var hN = new THREE.Mesh(new THREE.ConeGeometry(2.8+(i%2), 3.4+(i%3)*1.1, 6), ridgeMat); hN.position.set(hx, 1.5, -10.8-(i%2)*1.2); scene.add(hN);
+      var hS = new THREE.Mesh(new THREE.ConeGeometry(2.4+(i%2), 2.5+(i%3)*0.8, 6), ridgeMat); hS.position.set(hx, 1.1, 11.4+(i%2)*1.1); scene.add(hS);
+    }
+
+    var winMat = new THREE.MeshStandardMaterial({ color:0xffdf94, emissive:0xffb84d, emissiveIntensity:1.15 });
+    var woodMat = new THREE.MeshStandardMaterial({ color:0x8a5d3b, roughness:0.78 });
+    var darkWood = new THREE.MeshStandardMaterial({ color:0x4b3220, roughness:0.86 });
+    var roofWarm = new THREE.MeshStandardMaterial({ color:0x9e4c36, flatShading:true, roughness:0.85 });
+    var wallMat = new THREE.MeshStandardMaterial({ color:0xd8ccb8, roughness:0.85 });
+    var hitNodes = [];
+
+    function addNode(id, label, buildFn){
+      var p = NODE_POS[id], g = new THREE.Group(); g.position.set(p.x, p.y, p.z);
+      buildFn(g);
+      g.traverse(function(o){ if (o.isMesh) { o.userData.nodeId = id; hitNodes.push(o); } });
+      scene.add(g); t3d.nodeGroups[id] = g;
+      var l = document.createElement("div"); l.className = "nlabel" + (id === selectedNodeId ? " sel" : "");
+      l.innerHTML = esc(label) + '<span class="ncnt" id="ncnt-' + id + '">0</span>';
+      l.addEventListener("click", function(ev){ ev.stopPropagation(); selectNode(id); });
+      overlay.appendChild(l); t3d.nodeLabels[id] = l;
+    }
+
+    addNode("n_bridge", SHORT_NAME.n_bridge, function(g){
+      var d = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 3.9), woodMat); d.position.y = 0.44; g.add(d);
+      var r1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.45, 3.9), darkWood); r1.position.set(-0.66, 0.74, 0); g.add(r1);
+      var r2 = r1.clone(); r2.position.x = 0.66; g.add(r2);
+    });
+    addNode("n_ford", SHORT_NAME.n_ford, function(g){
+      var sm = new THREE.MeshStandardMaterial({ color:0x9aa3a8, roughness:0.9 });
+      for (var s = -2; s <= 2; s++) { var st = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.22, 7), sm); st.position.set((s%2)*0.22, 0.04, s*0.64); g.add(st); }
+    });
+    addNode("n_plaza", SHORT_NAME.n_plaza, function(g){
+      var pad = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 0.14, 16), new THREE.MeshStandardMaterial({ color:0x78746d, roughness:0.9 })); pad.position.y = 0.02; g.add(pad);
+      var b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.95, 0.14), woodMat); b.position.set(0, 1.05, -0.5); g.add(b);
+      var p1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.12), darkWood); p1.position.set(-0.65, 0.55, -0.5); g.add(p1);
+      var p2 = p1.clone(); p2.position.x = 0.65; g.add(p2);
+    });
+    addNode("n_pump", SHORT_NAME.n_pump, function(g){
+      var base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 1.3), new THREE.MeshStandardMaterial({ color:0x4b7794, roughness:0.65 })); base.position.y = 0.5; g.add(base);
+      var tk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.1, 10), new THREE.MeshStandardMaterial({ color:0x39c5cf, roughness:0.4 })); tk.position.set(0.35, 1.05, 0); g.add(tk);
+    });
+    var genLampMat = new THREE.MeshStandardMaterial({ color:0x3fb950, emissive:0x3fb950, emissiveIntensity:1.6 });
+    t3d.genLampMat = genLampMat;
+    addNode("n_gen", SHORT_NAME.n_gen, function(g){
+      var sh = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 1.4), new THREE.MeshStandardMaterial({ color:0x525864 })); sh.position.y = 0.55; g.add(sh);
+      var rf = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 1.65), new THREE.MeshStandardMaterial({ color:0x343a44 })); rf.position.y = 1.16; g.add(rf);
+      var lm = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), genLampMat); lm.position.set(0, 1.52, 0); g.add(lm);
+    });
+    addNode("n_granary", SHORT_NAME.n_granary, function(g){
+      var silo = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.9, 1.6, 10), new THREE.MeshStandardMaterial({ color:0xb88b4a })); silo.position.y = 0.8; g.add(silo);
+      var cn = new THREE.Mesh(new THREE.ConeGeometry(1.02, 0.72, 10), roofWarm); cn.position.y = 1.95; g.add(cn);
+    });
+    function cottage(g, rHex){
+      var bd = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 1.25), wallMat); bd.position.y = 0.52; g.add(bd);
+      var rf = new THREE.Mesh(new THREE.ConeGeometry(1.22, 0.82, 4), new THREE.MeshStandardMaterial({ color:rHex, flatShading:true })); rf.position.y = 1.42; rf.rotation.y = Math.PI/4; g.add(rf);
+      var w = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.08), winMat); w.position.set(0, 0.58, 0.63); g.add(w);
+    }
+    addNode("n_house_a", SHORT_NAME.n_house_a, function(g){ cottage(g, 0x9e4c36); });
+    addNode("n_house_b", SHORT_NAME.n_house_b, function(g){ cottage(g, 0x4b6a8a); });
+    addNode("n_house_c", SHORT_NAME.n_house_c, function(g){ cottage(g, 0x8f6b32); });
+    addNode("n_mill", SHORT_NAME.n_mill, function(g){
+      var bd = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.9, 1.6), new THREE.MeshStandardMaterial({ color:0x3f3c4c })); bd.position.y = 0.95; g.add(bd);
+      var rf = new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.0, 4), new THREE.MeshStandardMaterial({ color:0x2b2438, flatShading:true })); rf.position.y = 2.35; rf.rotation.y = Math.PI/4; g.add(rf);
+      var sl = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshStandardMaterial({ color:0xa371f7, emissive:0xa371f7, emissiveIntensity:1.1 })); sl.position.set(0, 2.95, 0); g.add(sl);
+    });
+
+    t3d.scene = scene; t3d.camera = camera; t3d.renderer = renderer; t3d.riverMesh = riverMesh;
+    t3d.sunLight = sun; t3d.hemiLight = hemi; t3d.winMat = winMat;
+    t3d.hitNodes = hitNodes; t3d.raycaster = new THREE.Raycaster(); t3d.ready = true;
+    applyPalette(curPalette);
+
+    wrap.addEventListener("pointerdown", function(e){ t3d.dragging = true; t3d.moved = false; t3d.px = e.clientX; t3d.py = e.clientY; t3d.dx = e.clientX; t3d.dy = e.clientY; });
+    wrap.addEventListener("pointermove", function(e){
+      if (!t3d.dragging) return;
+      var mx = e.clientX - t3d.px, my = e.clientY - t3d.py; t3d.px = e.clientX; t3d.py = e.clientY;
+      if (Math.hypot(e.clientX - t3d.dx, e.clientY - t3d.dy) > 5) t3d.moved = true;
+      t3d.tYaw -= mx * 0.007; t3d.tPitch = Math.max(0.24, Math.min(1.22, t3d.tPitch + my * 0.006));
+    });
+    wrap.addEventListener("pointerup", function(e){
+      if (!t3d.dragging) return; t3d.dragging = false;
+      if (!t3d.moved) {
+        var ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+        t3d.raycaster.setFromCamera(ndc, camera);
+        var chHits = t3d.raycaster.intersectObjects(t3d.hitChars, false);
+        if (chHits.length && chHits[0].object.userData.charId) { setFollow(chHits[0].object.userData.charId); return; }
+        var nHits = t3d.raycaster.intersectObjects(t3d.hitNodes, false);
+        if (nHits.length && nHits[0].object.userData.nodeId) { selectNode(nHits[0].object.userData.nodeId); return; }
+        setFollow(null);
+      }
+    });
+    wrap.addEventListener("wheel", function(e){ e.preventDefault(); t3d.tDist = Math.max(9.5, Math.min(34, t3d.tDist + e.deltaY * 0.01)); }, { passive:false });
+    window.addEventListener("resize", function(){ camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+    var proj = new THREE.Vector3();
+    function animate(ms){
+      requestAnimationFrame(animate);
+      var t = (ms || 0) * 0.001;
+      if (t3d.autoRotate && !t3d.dragging && !followCharId) t3d.tYaw += 0.0014;
+      t3d.yaw += (t3d.tYaw - t3d.yaw) * 0.08;
+      t3d.pitch += (t3d.tPitch - t3d.pitch) * 0.08;
+      t3d.dist += (t3d.tDist - t3d.dist) * 0.08;
+
+      var targetLookX = 0, targetLookY = 0.7, targetLookZ = 1.4;
+      if (followCharId && t3d.charGroups[followCharId]) {
+        var fg = t3d.charGroups[followCharId];
+        targetLookX = fg.position.x; targetLookY = 0.9; targetLookZ = fg.position.z;
+      }
+      t3d.lookX += (targetLookX - t3d.lookX) * 0.07;
+      t3d.lookY += (targetLookY - t3d.lookY) * 0.07;
+      t3d.lookZ += (targetLookZ - t3d.lookZ) * 0.07;
+      var effDist = followCharId ? Math.min(t3d.dist, 12.5) : t3d.dist;
+      camera.position.set(t3d.lookX + Math.cos(t3d.pitch)*Math.sin(t3d.yaw)*effDist, t3d.lookY + Math.sin(t3d.pitch)*effDist, t3d.lookZ + Math.cos(t3d.pitch)*Math.cos(t3d.yaw)*effDist);
+      camera.lookAt(t3d.lookX, t3d.lookY, t3d.lookZ);
+
+      var riverLvl = worldData ? Number(worldData.river_level || 0) : 0;
+      var targetRiverY = riverLvl >= 1 ? 0.08 : -0.32;
+      riverMesh.position.y += (targetRiverY - riverMesh.position.y) * 0.06;
+      riverMesh.material.color.setHex(riverLvl >= 1 ? 0x2c6b78 : 0x2379b5);
+
+      var w = window.innerWidth, h = window.innerHeight;
+      for (var id in t3d.nodeGroups) {
+        var np = NODE_POS[id];
+        proj.set(np.x, np.y + (id === "n_mill" ? 3.25 : 2.15), np.z); proj.project(camera);
+        var el = t3d.nodeLabels[id];
+        if (el) {
+          el.style.left = (proj.x*0.5+0.5)*w + "px"; el.style.top = (-proj.y*0.5+0.5)*h + "px";
+          el.style.opacity = proj.z < 1 ? "1" : "0";
+          el.classList.toggle("flooded", riverLvl >= 1 && id === "n_ford");
+        }
+      }
+      for (var cid in t3d.charGroups) {
+        var cg = t3d.charGroups[cid];
+        cg.position.x += (cg.userData.tx - cg.position.x) * 0.08;
+        cg.position.z += (cg.userData.tz - cg.position.z) * 0.08;
+        cg.position.y = Math.sin(t * 2.2 + cg.userData.ph) * 0.05;
+        proj.set(cg.position.x, cg.position.y + 1.5, cg.position.z); proj.project(camera);
+        var cl = t3d.charLabels[cid];
+        if (cl) { cl.style.left = (proj.x*0.5+0.5)*w + "px"; cl.style.top = (-proj.y*0.5+0.5)*h + "px"; cl.style.opacity = proj.z < 1 ? "1" : "0"; }
+      }
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+    syncTown3D();
+  } catch(err) { document.getElementById("t-fallback").classList.add("show"); }
+}
+
+function syncTown3D(){
+  if (!t3d.ready || !worldData) return;
+  var pwr = (worldData.resources || []).find(function(r){ return r.key === "power"; });
+  if (pwr && t3d.genLampMat) {
+    var col = pwr.infra_lamp === "down" ? 0xf85149 : (pwr.infra_lamp === "low" ? 0xd29922 : 0x3fb950);
+    t3d.genLampMat.color.setHex(col); t3d.genLampMat.emissive.setHex(col);
+  }
+  var counts = {};
+  (worldData.characters || []).forEach(function(c){
+    var nid = c.current_node || c.home_node || "n_plaza";
+    counts[nid] = (counts[nid] || 0) + 1;
+  });
+  for (var nid in NODE_POS) {
+    var ce = document.getElementById("ncnt-" + nid);
+    if (ce) ce.textContent = String(counts[nid] || 0);
+  }
+  var seen = {};
+  var overlay = document.getElementById("t3d-overlay");
+  (worldData.characters || []).forEach(function(c, idx){
+    var nid = c.current_node || c.home_node || "n_plaza";
+    var np = NODE_POS[nid] || NODE_POS.n_plaza;
+    var k = seen[nid] || 0; seen[nid] = k + 1;
+    var ang = k * 2.1 + 0.4;
+    var tx = np.x + Math.cos(ang) * (k === 0 ? 0.95 : 1.35);
+    var tz = np.z + Math.sin(ang) * (k === 0 ? 0.95 : 1.35);
+    if (!t3d.charGroups[c.char_id]) {
+      var cg = new THREE.Group();
+      var hex = parseInt(String(c.badge_color || "#3b82f6").replace("#",""), 16) || 0x3b82f6;
+      var body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.65, 8), new THREE.MeshStandardMaterial({ color:hex, roughness:0.45 }));
+      body.position.y = 0.42; body.userData.charId = c.char_id; cg.add(body); t3d.hitChars.push(body);
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshStandardMaterial({ color:0xf4dcc4, roughness:0.65 }));
+      head.position.y = 0.94; head.userData.charId = c.char_id; cg.add(head); t3d.hitChars.push(head);
+      var pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshStandardMaterial({ color:hex, emissive:hex, emissiveIntensity:0.85 }));
+      pin.position.y = 1.24; cg.add(pin);
+      cg.position.set(tx, 0, tz); cg.userData = { tx:tx, tz:tz, ph:idx*1.1 };
+      t3d.scene.add(cg); t3d.charGroups[c.char_id] = cg;
+
+      var cl = document.createElement("div"); cl.className = "clabel";
+      cl.innerHTML = '<div class="cname" style="border-color:' + esc(c.badge_color) + ';">' + esc(c.char_id) + '</div>';
+      (function(ch){ cl.addEventListener("click", function(ev){ ev.stopPropagation(); setFollow(ch.char_id); }); })(c);
+      overlay.appendChild(cl); t3d.charLabels[c.char_id] = cl;
+    } else {
+      t3d.charGroups[c.char_id].userData.tx = tx;
+      t3d.charGroups[c.char_id].userData.tz = tz;
+    }
+  });
+}
+
+async function fetchTown(){
+  if (document.hidden) return;
+  try {
+    var [wr, lr] = await Promise.all([
+      fetch("https://town.valege.cc.cd/api/world", { cache:"no-store" }),
+      fetch("https://town.valege.cc.cd/api/world/log?since_seq=" + lastLogSeq, { cache:"no-store" })
+    ]);
+    if (lr.ok) {
+      var ld = await lr.json();
+      if (ld.entries && ld.entries.length) {
+        logEntries = logEntries.concat(ld.entries).slice(-30);
+        lastLogSeq = Number(ld.latest_seq || lastLogSeq);
+      }
+    }
+    if (wr.ok) renderTownData(await wr.json());
+  } catch(e){}
+}
+
+document.getElementById("drawer-toggle").addEventListener("click", function(){ document.getElementById("drawer").classList.toggle("open"); });
+document.getElementById("drawer-close").addEventListener("click", function(){ document.getElementById("drawer").classList.remove("open"); });
+document.getElementById("t-reset-cam").addEventListener("click", function(){ setFollow(null); t3d.tYaw = 0.35; t3d.tPitch = 0.52; t3d.tDist = 21.5; });
+document.getElementById("pal-morning").addEventListener("click", function(){ applyPalette("morning"); });
+document.getElementById("pal-dusk").addEventListener("click", function(){ applyPalette("dusk"); });
+document.getElementById("pal-night").addEventListener("click", function(){ applyPalette("night"); });
+var tabs = document.querySelectorAll(".tab");
+for (var i = 0; i < tabs.length; i++){
+  tabs[i].addEventListener("click", function(){
+    for (var j = 0; j < tabs.length; j++) tabs[j].classList.remove("active");
+    var panes = document.querySelectorAll(".pane");
+    for (var k = 0; k < panes.length; k++) panes[k].classList.remove("active");
+    this.classList.add("active"); document.getElementById(this.dataset.pane).classList.add("active");
+  });
+}
+var sk = getKey(); if (sk) document.getElementById("t-key").value = sk;
+document.getElementById("t-save-key").addEventListener("click", function(){ var v = document.getElementById("t-key").value.trim(); try{ sessionStorage.setItem(KEY_STORE, v); }catch(e){} setToast("t-key-toast", v ? "已保存密钥" : "为空", !v); });
+document.getElementById("t-clear-key").addEventListener("click", function(){ try{ sessionStorage.removeItem(KEY_STORE); }catch(e){} document.getElementById("t-key").value = ""; setToast("t-key-toast", "已清除", false); });
+document.getElementById("t-due-at").value = new Date(Date.now() + 86400000).toISOString();
+document.addEventListener("visibilitychange", function(){ if (!document.hidden) fetchTown(); });
+window.addEventListener("load", function(){ initThree(); fetchTown(); });
+setInterval(fetchTown, 3500);
+
+</script>
+</body>
+</html>

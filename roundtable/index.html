@@ -89,6 +89,7 @@
   button.warn { background: rgba(210,153,34,0.18); color: #e3b341; border: 1px solid rgba(210,153,34,0.45); }
   button.danger { background: rgba(248,81,73,0.18); color: #ff7b72; border: 1px solid rgba(248,81,73,0.45); }
   button:hover { opacity: 0.92; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
   .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; }
   .tab { margin: 0; padding: 6px 4px; font-size: 11px; font-weight: 600; background: #0d121b; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
   .tab.active { background: rgba(88,166,255,0.18); color: #fff; border-color: var(--accent); }
@@ -419,6 +420,15 @@ function updateRtSyncBadge(){
   ss.classList.toggle("stale", stale);
   ss.textContent = "上次同步 " + fmtTime(new Date(lastSyncAt).toISOString()) + " · seq #" + lastSeq;
 }
+async function withBtnLock(btn, fn){
+  if (btn && btn.disabled) return null;
+  if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+  try {
+    return await fn();
+  } finally {
+    if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
+  }
+}
 async function rtPost(path, payload){
   try {
     var r = await fetchWithTimeout(RT_API + path, {
@@ -626,81 +636,97 @@ async function fetchBoard(){
 function startPoll(){ pollDelayMs = POLL_BASE_MS; scheduleNextPoll(); }
 function stopPoll(){ if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
 
-document.getElementById("reply-form").addEventListener("submit", async function(e){
+document.getElementById("reply-form").addEventListener("submit", function(e){
   e.preventDefault();
-  var toast = document.getElementById("reply-toast"), seat = currentSeat();
-  var res = await rtPost("/api/board/reply", {
-    card_id: document.getElementById("active-topic").value, role: seat.role, author: seat.name,
-    kind: document.getElementById("reply-kind").value, content: document.getElementById("reply-content").value.trim(),
-    raw_code: document.getElementById("reply-raw-code").value.trim() || undefined,
-    idempotency_key: "web-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8)
+  var btn = this.querySelector('button[type="submit"]');
+  withBtnLock(btn, async function(){
+    var toast = document.getElementById("reply-toast"), seat = currentSeat();
+    var res = await rtPost("/api/board/reply", {
+      card_id: document.getElementById("active-topic").value, role: seat.role, author: seat.name,
+      kind: document.getElementById("reply-kind").value, content: document.getElementById("reply-content").value.trim(),
+      raw_code: document.getElementById("reply-raw-code").value.trim() || undefined,
+      idempotency_key: "web-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8)
+    });
+    if (!res.ok) { toast.className = "toast err"; toast.textContent = "发送失败：" + res.errorMsg; return; }
+    toast.className = "toast"; toast.textContent = res.data.duplicate ? "已去重" : "已发布 seq #" + (res.data.message && res.data.message.seq);
+    document.getElementById("reply-content").value = ""; document.getElementById("reply-raw-code").value = "";
+    await fetchBoard();
   });
-  if (!res.ok) { toast.className = "toast err"; toast.textContent = "发送失败：" + res.errorMsg; return; }
-  toast.className = "toast"; toast.textContent = res.data.duplicate ? "已去重" : "已发布 seq #" + (res.data.message && res.data.message.seq);
-  document.getElementById("reply-content").value = ""; document.getElementById("reply-raw-code").value = "";
-  await fetchBoard();
 });
 
-document.getElementById("dissent-form").addEventListener("submit", async function(e){
+document.getElementById("dissent-form").addEventListener("submit", function(e){
   e.preventDefault();
-  var toast = document.getElementById("dissent-toast"), seat = currentSeat();
-  var res = await rtPost("/api/dissent", {
-    card_id: document.getElementById("active-topic").value, author: seat.name,
-    base_sha: document.getElementById("dissent-sha").value.trim(),
-    anchor: document.getElementById("dissent-anchor").value.trim(),
-    content: document.getElementById("dissent-content").value.trim()
+  var btn = this.querySelector('button[type="submit"]');
+  withBtnLock(btn, async function(){
+    var toast = document.getElementById("dissent-toast"), seat = currentSeat();
+    var res = await rtPost("/api/dissent", {
+      card_id: document.getElementById("active-topic").value, author: seat.name,
+      base_sha: document.getElementById("dissent-sha").value.trim(),
+      anchor: document.getElementById("dissent-anchor").value.trim(),
+      content: document.getElementById("dissent-content").value.trim()
+    });
+    if (!res.ok) { toast.className = "toast err"; toast.textContent = "提交失败：" + res.errorMsg; return; }
+    toast.className = "toast"; toast.textContent = "异议已挂起：" + (res.data.dissent && res.data.dissent.id);
+    document.getElementById("dissent-content").value = "";
+    await fetchBoard();
   });
-  if (!res.ok) { toast.className = "toast err"; toast.textContent = "提交失败：" + res.errorMsg; return; }
-  toast.className = "toast"; toast.textContent = "异议已挂起：" + (res.data.dissent && res.data.dissent.id);
-  document.getElementById("dissent-content").value = "";
-  await fetchBoard();
 });
 
-document.getElementById("claim-lease-btn").addEventListener("click", async function(){
-  var toast = document.getElementById("lease-toast"), seat = currentSeat();
-  var res = await rtPost("/api/lease/claim", {
-    card_id: document.getElementById("active-topic").value, resident: seat.role,
-    pending_patch_id: document.getElementById("lease-patch-id").value.trim() || undefined, ttl_seconds: 90
+document.getElementById("claim-lease-btn").addEventListener("click", function(){
+  withBtnLock(this, async function(){
+    var toast = document.getElementById("lease-toast"), seat = currentSeat();
+    var res = await rtPost("/api/lease/claim", {
+      card_id: document.getElementById("active-topic").value, resident: seat.role,
+      pending_patch_id: document.getElementById("lease-patch-id").value.trim() || undefined, ttl_seconds: 90
+    });
+    if (!res.ok) { toast.className = "toast err"; toast.textContent = "抢占失败：" + res.errorMsg; return; }
+    toast.className = "toast"; toast.textContent = "已取得 90s 租约，截至 " + fmtTime(res.data.lease_until);
+    await fetchBoard();
   });
-  if (!res.ok) { toast.className = "toast err"; toast.textContent = "抢占失败：" + res.errorMsg; return; }
-  toast.className = "toast"; toast.textContent = "已取得 90s 租约，截至 " + fmtTime(res.data.lease_until);
-  await fetchBoard();
 });
 
-document.getElementById("release-lease-btn").addEventListener("click", async function(){
-  var toast = document.getElementById("lease-toast"), seat = currentSeat();
-  var res = await rtPost("/api/lease/release", { resident: seat.role });
-  if (!res.ok) { toast.className = "toast err"; toast.textContent = "释放失败：" + res.errorMsg; return; }
-  toast.className = "toast"; toast.textContent = "已释放租约";
-  await fetchBoard();
+document.getElementById("release-lease-btn").addEventListener("click", function(){
+  withBtnLock(this, async function(){
+    var toast = document.getElementById("lease-toast"), seat = currentSeat();
+    var res = await rtPost("/api/lease/release", { resident: seat.role });
+    if (!res.ok) { toast.className = "toast err"; toast.textContent = "释放失败：" + res.errorMsg; return; }
+    toast.className = "toast"; toast.textContent = "已释放租约";
+    await fetchBoard();
+  });
 });
 
-document.getElementById("stage-form").addEventListener("submit", async function(e){
+document.getElementById("stage-form").addEventListener("submit", function(e){
   e.preventDefault();
-  var toast = document.getElementById("stage-toast"), cid = document.getElementById("active-topic").value;
-  var body = { stage: document.getElementById("stage-select").value, confidence_label: document.getElementById("stage-conf").value, test_mutated: Number(document.getElementById("stage-mutated").value) };
-  var v = document.getElementById("stage-verdict").value.trim(); if (v) body.verdict = v;
-  var sha = document.getElementById("stage-sha").value.trim(); if (sha) body.base_sha = sha;
-  var rc = document.getElementById("stage-raw-code").value.trim(); if (rc) body.raw_code = rc;
-  var res = await rtPost("/api/cards/" + encodeURIComponent(cid) + "/stage", body);
-  if (!res.ok) { toast.className = "toast err"; toast.textContent = "更新失败：" + res.errorMsg; return; }
-  toast.className = "toast"; toast.textContent = "已更新 " + cid + " → " + body.stage;
-  await fetchBoard();
+  var btn = this.querySelector('button[type="submit"]');
+  withBtnLock(btn, async function(){
+    var toast = document.getElementById("stage-toast"), cid = document.getElementById("active-topic").value;
+    var body = { stage: document.getElementById("stage-select").value, confidence_label: document.getElementById("stage-conf").value, test_mutated: Number(document.getElementById("stage-mutated").value) };
+    var v = document.getElementById("stage-verdict").value.trim(); if (v) body.verdict = v;
+    var sha = document.getElementById("stage-sha").value.trim(); if (sha) body.base_sha = sha;
+    var rc = document.getElementById("stage-raw-code").value.trim(); if (rc) body.raw_code = rc;
+    var res = await rtPost("/api/cards/" + encodeURIComponent(cid) + "/stage", body);
+    if (!res.ok) { toast.className = "toast err"; toast.textContent = "更新失败：" + res.errorMsg; return; }
+    toast.className = "toast"; toast.textContent = "已更新 " + cid + " → " + body.stage;
+    await fetchBoard();
+  });
 });
 
-document.getElementById("card-form").addEventListener("submit", async function(e){
+document.getElementById("card-form").addEventListener("submit", function(e){
   e.preventDefault();
-  var toast = document.getElementById("card-toast");
-  var res = await rtPost("/api/board/card", {
-    title: document.getElementById("card-title").value.trim(),
-    stage: document.getElementById("card-stage").value,
-    max_replies: Number(document.getElementById("card-max-replies").value || 30),
-    unresolved_dissent: document.getElementById("card-dissent").value.trim()
+  var btn = this.querySelector('button[type="submit"]');
+  withBtnLock(btn, async function(){
+    var toast = document.getElementById("card-toast");
+    var res = await rtPost("/api/board/card", {
+      title: document.getElementById("card-title").value.trim(),
+      stage: document.getElementById("card-stage").value,
+      max_replies: Number(document.getElementById("card-max-replies").value || 30),
+      unresolved_dissent: document.getElementById("card-dissent").value.trim()
+    });
+    if (!res.ok) { toast.className = "toast err"; toast.textContent = "创建失败：" + res.errorMsg; return; }
+    toast.className = "toast"; toast.textContent = "已创建 " + (res.data.card && res.data.card.id);
+    document.getElementById("card-title").value = ""; document.getElementById("card-dissent").value = "";
+    await fetchBoard();
   });
-  if (!res.ok) { toast.className = "toast err"; toast.textContent = "创建失败：" + res.errorMsg; return; }
-  toast.className = "toast"; toast.textContent = "已创建 " + (res.data.card && res.data.card.id);
-  document.getElementById("card-title").value = ""; document.getElementById("card-dissent").value = "";
-  await fetchBoard();
 });
 
 
@@ -713,7 +739,7 @@ var RT_SEATS = [
 ];
 var rtWorldState = { riverLevel: 0, spotlight: "", latestMsg: null, boardMessages: [] };
 var rt3d = {
-  ready: false, fallback: false, autoRotate: true, userDragging: false, dragMoved: false,
+  ready: false, fallback: false, contextLost: false, rafId: null, autoRotate: true, userDragging: false, dragMoved: false,
   yaw: 0.45, pitch: 0.48, dist: 10.6,
   targetYaw: 0.45, targetPitch: 0.48, targetDist: 10.6,
   pointerX: 0, pointerY: 0, downX: 0, downY: 0,
@@ -1139,7 +1165,8 @@ function rtInitThree() {
 
     var projVec = new THREE.Vector3();
     function animate(tMs) {
-      requestAnimationFrame(animate);
+      if (rt3d.contextLost) { rt3d.rafId = null; return; }
+      rt3d.rafId = requestAnimationFrame(animate);
       var t = (tMs || 0) * 0.001;
       if (rt3d.autoRotate && !rt3d.userDragging && !rtReducedMotion) rt3d.targetYaw += 0.0012;
       rt3d.yaw += (rt3d.targetYaw - rt3d.yaw) * 0.08;
@@ -1203,9 +1230,23 @@ function rtInitThree() {
       }
       renderer.render(scene, camera);
     }
+    renderer.domElement.addEventListener("webglcontextlost", function(e) {
+      e.preventDefault();
+      rt3d.contextLost = true;
+      if (rt3d.rafId) { cancelAnimationFrame(rt3d.rafId); rt3d.rafId = null; }
+      var fb = document.getElementById("rt3d-fallback");
+      if (fb) fb.classList.add("show");
+      if (!rt3d.fallback) rtInitFallback2D();
+    }, false);
+    renderer.domElement.addEventListener("webglcontextrestored", function() {
+      rt3d.contextLost = false;
+      var fb = document.getElementById("rt3d-fallback");
+      if (fb) fb.classList.remove("show");
+      if (!rt3d.rafId) rt3d.rafId = requestAnimationFrame(animate);
+    }, false);
     rtUpdateSeatHighlights();
     rtSyncOrbVisual();
-    requestAnimationFrame(animate);
+    rt3d.rafId = requestAnimationFrame(animate);
   } catch (err) {
     rtInitFallback2D();
   }

@@ -42,20 +42,22 @@
 ## 5. QA 验收结论
 
 - **Cycle 2 Live QA：`PASS`** — 全部 5 项检查通过，`mcp_enabled_tools: 16`，`world_log` / `encounters` / `rumors` 就绪，`infra_lamp: "ok"`，`0` secret leaks。
-- **Cycle 4 QA Review：`PASS`** — 全仓 4 文件语法与安全扫描通过；提出的 3 项优化点（2 × P1、1 × P2）已在 Cycle 5 落地。
-- **Cycle 5 QA Review：`PASS`** — 事件委托、`safeId()`、API 常量提升、`visibilitychange` 轮询控制与圆桌指数退避均验证通过；提出的 3 项加固项（1 × P1、2 × P2）已在 Cycle 6 落地。
-- **Cycle 6 QA Review：`PASS`** — `fetchWithTimeout(8s)`、`inFlight` 互斥锁、小镇指数退避、`Escape` / `:focus-visible` / `prefers-reduced-motion` 及门户响应式无障碍均通过；提出的 3 项收口项（2 × P1、1 × P2）已在 Cycle 7 落地。
+- **Cycle 4 QA Review：`PASS`** — 全仓 4 文件语法与安全扫描通过；提出的 3 项优化点已在 Cycle 5 落地。
+- **Cycle 5 QA Review：`PASS`** — 事件委托、`safeId()`、API 常量提升、`visibilitychange` 轮询控制与圆桌指数退避均验证通过；提出的 3 项加固项已在 Cycle 6 落地。
+- **Cycle 6 QA Review：`PASS`** — `fetchWithTimeout(8s)`、`inFlight` 互斥锁、小镇指数退避、`Escape` / `:focus-visible` / `prefers-reduced-motion` 及门户响应式无障碍均通过；提出的 3 项收口项已在 Cycle 7 落地。
+- **Cycle 7 QA Review：`PASS`** — 统一 `rtPost()`、`lastSyncAt` 陈旧提示、`online`/`offline` 监听及 `classifyErr()` 错误分类 toast（`aria-live="polite"`）均验证通过；提出的 3 项稳定性项已在 Cycle 8 落地。
 
-## 6. 迭代记录（Cycle 3–7）
+## 6. 迭代记录（Cycle 3–8）
 
 - **Cycle 3（`town/index.html`）**：3D 居民呼吸起伏与朝向 idle 动画、CORS/网络降级横幅、加固 `since_seq` 增量轮询、修复 `renderFallback2D()` 引号转义 bug。
 - **Cycle 4（`roundtable/index.html` + `index.html`）**：圆桌页 `node --check` 审计（`rc=0`）、CORS/网络降级横幅、5 名就座 3D 角色呼吸与光环脉动、门户实时状态徽章。
 - **Cycle 5（`town/index.html` + `roundtable/index.html`）**：圆桌页隐藏暂停轮询、`town/` 移除内联 `onclick` 改用 `data-node-id` 事件委托 + `safeId()`、抽出 `TOWN_API` / `RT_API`、圆桌指数退避与 `mode: "cors"`。
 - **Cycle 6（全仓 3 个 HTML + `DEV_BOOK.md`）**：移植指数退避到 `town/`、双站新增 `8s` `fetchWithTimeout` 与 `inFlight` 互斥锁、`Escape` / `:focus-visible` / `prefers-reduced-motion`、门户移动端 `@media (max-width: 600px)` 与 ARIA 地标/实时区域。
-- **Cycle 7（`town/index.html` + `roundtable/index.html` + `DEV_BOOK.md`）**：
-  - **P1（统一 `rtPost()`）**：`roundtable/index.html` 全部 6 个 `POST` 写请求（`/api/board/reply`、`/api/dissent`、`/api/lease/claim`、`/api/lease/release`、`/api/cards/:id/stage`、`/api/board/card`）统一经由 `rtPost(path, payload)` 调用（内建 `fetchWithTimeout` `8s` `AbortController`、`mode: "cors"`、Bearer 请求头）。
-  - **P1（陈旧时间戳 + `online`/`offline`）**：双站追踪 `lastSyncAt` 并显示 `"上次同步 HH:MM:SS"`（超过 `15s` 标记琥珀色 `.stale`）；监听 `window` `offline`（暂停轮询、提示离线）与 `online`（重置退避并立即刷新）。
-  - **P2（可操作错误分类 Toast）**：双站全部状态/错误 toast 增加 `role="status" aria-live="polite"`；`classifyErr()` 精确映射 `401`（`密钥缺失或无效`）、`409`（`租约或状态冲突`）、`429`（`冷却中或触发限流`）、`503`（`后端暂不可用`）与 `AbortError`（`请求超时 8s`）。
+- **Cycle 7（`town/index.html` + `roundtable/index.html` + `DEV_BOOK.md`）**：`roundtable/` 6 个 `POST` 统一经由 `rtPost()`；双站新增 `lastSyncAt` 陈旧提示（`> 15s` 琥珀色）与 `online`/`offline` 监听；全部 toast 增加 `role="status" aria-live="polite"` 及 `classifyErr()` 状态码映射。
+- **Cycle 8（`town/index.html` + `roundtable/index.html` + `DEV_BOOK.md`）**：
+  - **P1（WebGL 上下文恢复）**：双站 `renderer.domElement` 监听 `webglcontextlost`（`preventDefault()`、暂停渲染循环、切换 2D 兜底 UI）与 `webglcontextrestored`（隐藏兜底 UI、恢复动画循环）。
+  - **P1（防双击提交锁）**：双站新增 `withBtnLock(btn, fn)`（`disabled = true` + `aria-busy="true"`，`finally` 恢复），覆盖全部写操作按钮（`move`、`newcomer`、`event`、`tick`、`tx`、`iou`、`act`、`gossip`、`reply`、`dissent`、`claim/release lease`、`stage`、`create card`）。
+  - **P2（客户端 `idempotency_key` 自动生成）**：`town/index.html` 新增 `makeIdempotencyKey()`（优先 `crypto.randomUUID()`，回退时间戳 + 随机串），`apiPost()` 对 `/api/world/tx` 与 `/api/world/act` 缺失 `idempotency_key` 时自动注入。
 - **剩余 P0 待办**：
   - 在 Cloudflare Dashboard（`ai-town-kanban` → Settings → Variables and Secrets）设置 **`MCP_API_KEY`**。
   - 密钥就绪后执行一轮**鉴权写入验证（authenticated write pass）**。

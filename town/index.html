@@ -42,6 +42,7 @@ input,select{width:100%;padding:6px 8px;border-radius:6px;border:1px solid var(-
 button.act{width:100%;margin-top:7px;padding:7px 9px;border-radius:7px;border:1px solid rgba(63,185,80,.55);background:rgba(63,185,80,.2);color:#c2f7cb;font-size:12px;font-weight:700;cursor:pointer}
 button.sec{width:100%;margin-top:5px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:11px;cursor:pointer}
 button.warn{border-color:rgba(210,153,34,.55);background:rgba(210,153,34,.15);color:#ffe4a3}
+button:disabled{opacity:.55;cursor:not-allowed}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0}
 .tab{padding:5px 3px;font-size:10px;border-radius:6px;border:1px solid var(--border);background:#0d1512;color:var(--muted);cursor:pointer}
@@ -106,31 +107,31 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   <div class="pane active" id="pane-mv">
     <label>居民</label><select id="mv-char"></select>
     <label>目标节点</label><select id="mv-to"></select>
-    <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/move',{char_id:document.getElementById('mv-char').value,to_node:document.getElementById('mv-to').value},'t-mv-toast','移动成功')">移动角色</button>
+    <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/move',{char_id:document.getElementById('mv-char').value,to_node:document.getElementById('mv-to').value},'t-mv-toast','移动成功',this)">移动角色</button>
     <div class="toast" id="t-mv-toast" role="status" aria-live="polite"></div>
     <label>新人入谷（n_bridge）</label>
     <div class="row2"><input id="nc-id" placeholder="c_new1" /><input id="nc-role" placeholder="Ferryman" /></div>
-    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/newcomer',{char_id:document.getElementById('nc-id').value.trim(),role:document.getElementById('nc-role').value.trim()},'t-mv-toast','新人入谷')">接纳新人</button>
+    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/newcomer',{char_id:document.getElementById('nc-id').value.trim(),role:document.getElementById('nc-role').value.trim()},'t-mv-toast','新人入谷',this)">接纳新人</button>
   </div>
   <div class="pane" id="pane-ev">
     <select id="ev-id"><option value="ev_flash_flood">山洪涨水 (24h冷却)</option><option value="ev_gen_brownout">山脊降压 (12h冷却)</option><option value="ev_missing_sack">南仓缺袋 (18h冷却)</option><option value="ev_drift_note">北岸漂流纸条 (6h冷却)</option></select>
-    <div class="row2"><button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/event',{event_id:document.getElementById('ev-id').value,action:'trigger'},'t-ev-toast','已触发')">触发</button><button type="button" class="sec warn" style="margin-top:7px;" onclick="apiPost(TOWN_API + '/api/world/event',{event_id:document.getElementById('ev-id').value,action:'resolve'},'t-ev-toast','已解除')">解除</button></div>
-    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/tick',{},'t-ev-toast','Tick完成')">推进世界 Tick</button>
+    <div class="row2"><button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/event',{event_id:document.getElementById('ev-id').value,action:'trigger'},'t-ev-toast','已触发',this)">触发</button><button type="button" class="sec warn" style="margin-top:7px;" onclick="apiPost(TOWN_API + '/api/world/event',{event_id:document.getElementById('ev-id').value,action:'resolve'},'t-ev-toast','已解除',this)">解除</button></div>
+    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/tick',{},'t-ev-toast','Tick完成',this)">推进世界 Tick</button>
     <div class="toast" id="t-ev-toast" role="status" aria-live="polite"></div>
   </div>
   <div class="pane" id="pane-tx">
     <div class="row2"><select id="tx-key"><option value="water">water</option><option value="power">power</option><option value="food">food</option></select><input id="tx-delta" type="number" value="-2" /></div>
-    <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/tx',{resource_key:document.getElementById('tx-key').value,delta:Number(document.getElementById('tx-delta').value),actor_id:document.getElementById('mv-char').value,idempotency_key:'town-'+Date.now()},'t-tx-toast','已入账')">提交交易</button>
+    <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/tx',{resource_key:document.getElementById('tx-key').value,delta:Number(document.getElementById('tx-delta').value),actor_id:document.getElementById('mv-char').value},'t-tx-toast','已入账',this)">提交交易</button>
     <div class="toast" id="t-tx-toast" role="status" aria-live="polite"></div>
     <div class="row2" style="margin-top:6px;"><input id="iou-d" value="c_ye" /><input id="iou-c" value="c_chen" /></div>
     <div class="row2" style="margin-top:4px;"><input id="iou-amt" type="number" value="2" /><input id="t-due-at" /></div>
-    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/iou',{debtor_id:document.getElementById('iou-d').value.trim(),creditor_id:document.getElementById('iou-c').value.trim(),resource_key:document.getElementById('tx-key').value,amount:Number(document.getElementById('iou-amt').value),due_at:document.getElementById('t-due-at').value.trim()},'t-tx-toast','欠条已登记')">登记欠条</button>
+    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/iou',{debtor_id:document.getElementById('iou-d').value.trim(),creditor_id:document.getElementById('iou-c').value.trim(),resource_key:document.getElementById('tx-key').value,amount:Number(document.getElementById('iou-amt').value),due_at:document.getElementById('t-due-at').value.trim()},'t-tx-toast','欠条已登记',this)">登记欠条</button>
   </div>
   <div class="pane" id="pane-say">
     <input id="act-text" placeholder="输入居民行动或台词" />
-    <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/act',{actor_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('act-text').value.trim(),idempotency_key:'act-'+Date.now()},'t-say-toast','已写入日志')">记录行动/台词</button>
+    <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/act',{actor_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('act-text').value.trim()},'t-say-toast','已写入日志',this)">记录行动/台词</button>
     <input id="gos-text" style="margin-top:6px;" maxlength="15" placeholder="散播风声（<=15字）" />
-    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/gossip',{author_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('gos-text').value.trim()},'t-say-toast','风声已挂出')">发布风声</button>
+    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/gossip',{author_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('gos-text').value.trim()},'t-say-toast','风声已挂出',this)">发布风声</button>
     <div class="toast" id="t-say-toast" role="status" aria-live="polite"></div>
   </div>
 </aside>
@@ -211,7 +212,7 @@ var PALETTES = {
 };
 var worldData = null, logEntries = [], lastLogSeq = 0, selectedNodeId = "n_plaza", followCharId = null, curPalette = "dusk";
 var t3d = {
-  ready:false, autoRotate:false, dragging:false, moved:false,
+  ready:false, contextLost:false, rafId:null, autoRotate:false, dragging:false, moved:false,
   yaw:0.35, pitch:0.52, dist:21.5, tYaw:0.35, tPitch:0.52, tDist:21.5,
   lookX:0, lookY:0.7, lookZ:1.4, px:0, py:0, dx:0, dy:0,
   scene:null, camera:null, renderer:null, riverMesh:null, genLampMat:null, sunLight:null, hemiLight:null, winMat:null,
@@ -338,15 +339,39 @@ function renderFallback2D(){
   }).join("");
 }
 
-async function apiPost(path, body, toastId, okLabel){
+function makeIdempotencyKey(prefix){
+  var p = prefix || "town";
   try {
-    var r = await fetchWithTimeout(path, { method:"POST", mode:"cors", headers:authHdr(), body:JSON.stringify(body) });
-    var o = await r.json().catch(function(){ return {}; });
-    if (!r.ok) { setToast(toastId, classifyErr(r.status, null, o.error || o.message || "拒绝"), true); return null; }
-    setToast(toastId, okLabel, false);
-    await fetchTown();
-    return o;
-  } catch(e){ setToast(toastId, classifyErr(0, e, ""), true); return null; }
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return p + "-" + crypto.randomUUID();
+    }
+  } catch (e) {}
+  return p + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+}
+async function withBtnLock(btn, fn){
+  if (btn && btn.disabled) return null;
+  if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+  try {
+    return await fn();
+  } finally {
+    if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
+  }
+}
+async function apiPost(path, body, toastId, okLabel, btn){
+  var payload = Object.assign({}, body || {});
+  if (/\/api\/world\/(tx|act)\b/.test(String(path)) && !payload.idempotency_key) {
+    payload.idempotency_key = makeIdempotencyKey(/\/act\b/.test(String(path)) ? "act" : "tx");
+  }
+  return withBtnLock(btn, async function(){
+    try {
+      var r = await fetchWithTimeout(path, { method:"POST", mode:"cors", headers:authHdr(), body:JSON.stringify(payload) });
+      var o = await r.json().catch(function(){ return {}; });
+      if (!r.ok) { setToast(toastId, classifyErr(r.status, null, o.error || o.message || "拒绝"), true); return null; }
+      setToast(toastId, okLabel, false);
+      await fetchTown();
+      return o;
+    } catch(e){ setToast(toastId, classifyErr(0, e, ""), true); return null; }
+  });
 }
 
 function initThree(){
@@ -474,7 +499,8 @@ function initThree(){
 
     var proj = new THREE.Vector3();
     function animate(ms){
-      requestAnimationFrame(animate);
+      if (t3d.contextLost) { t3d.rafId = null; return; }
+      t3d.rafId = requestAnimationFrame(animate);
       var t = (ms || 0) * 0.001;
       if (t3d.autoRotate && !t3d.dragging && !followCharId && !townReducedMotion) t3d.tYaw += 0.0014;
       t3d.yaw += (t3d.tYaw - t3d.yaw) * 0.08;
@@ -536,7 +562,21 @@ function initThree(){
       }
       renderer.render(scene, camera);
     }
-    requestAnimationFrame(animate);
+    renderer.domElement.addEventListener("webglcontextlost", function(e){
+      e.preventDefault();
+      t3d.contextLost = true;
+      if (t3d.rafId) { cancelAnimationFrame(t3d.rafId); t3d.rafId = null; }
+      var fb = document.getElementById("t-fallback");
+      if (fb) fb.classList.add("show");
+      renderFallback2D();
+    }, false);
+    renderer.domElement.addEventListener("webglcontextrestored", function(){
+      t3d.contextLost = false;
+      var fb = document.getElementById("t-fallback");
+      if (fb) fb.classList.remove("show");
+      if (!t3d.rafId) t3d.rafId = requestAnimationFrame(animate);
+    }, false);
+    t3d.rafId = requestAnimationFrame(animate);
     syncTown3D();
   } catch(err) { document.getElementById("t-fallback").classList.add("show"); }
 }

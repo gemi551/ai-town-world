@@ -104,6 +104,18 @@
     footer nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     footer a { color: #b7c4d6; text-decoration: none; border-bottom: 1px dashed #4a5c76; }
     footer a:hover { color: var(--text); }
+    .refresh-btn {
+      font: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 9px;
+      cursor: pointer;
+    }
+    .refresh-btn:hover:not(:disabled) { border-color: var(--accent-rt); }
+    .refresh-btn:disabled { opacity: 0.6; cursor: wait; }
     @media (max-width: 600px) {
       body { padding: 16px; align-items: flex-start; }
       header { margin-bottom: 18px; }
@@ -137,6 +149,7 @@
         <div class="status-row" role="status" aria-live="polite" aria-label="AI Town 实时状态">
           <span class="status-pill" id="town-status-pill">检测小镇状态中...</span>
           <span class="status-pill" id="town-river-pill">river_level: --</span>
+          <span class="status-pill" id="town-lamp-pill">lamp: --</span>
         </div>
         <h2>AI Town（3D 小镇）</h2>
         <p>可游玩的 3D 河谷小镇：10 个节点、5 名居民、河流与涨水浅滩、实时事件与资源经济。</p>
@@ -154,7 +167,7 @@
       </a>
     </section>
     <footer role="contentinfo">
-      <span>静态门户镜像 · GitHub Pages 就绪</span>
+      <span>静态门户镜像 · GitHub Pages 就绪 · <span id="portal-updated-at">检查中…</span> <button type="button" class="refresh-btn" id="portal-refresh-btn" aria-label="重新检测线上状态">刷新状态</button></span>
       <nav aria-label="相关链接">
         <a href="./DEV_BOOK.md">DEV_BOOK.md（开发书）</a>
         <a href="https://town.valege.cc.cd/" target="_blank" rel="noopener">Live Town</a>
@@ -163,35 +176,70 @@
     </footer>
   </main>
   <script>
+    var PORTAL_TIMEOUT_MS = 8000;
+    var portalInFlight = false;
     function setPill(id, text, cls) {
       var el = document.getElementById(id);
       if (!el) return;
       el.textContent = text;
       el.className = "status-pill" + (cls ? " " + cls : "");
     }
-    async function loadPortalStatus() {
+    async function fetchJsonWithTimeout(url) {
+      var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, PORTAL_TIMEOUT_MS) : null;
       try {
-        var r = await fetch("https://roundtable.valege.cc.cd/api/health", { cache: "no-store", mode: "cors" });
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        var h = await r.json();
+        var opts = { cache: "no-store", mode: "cors" };
+        if (ctrl) opts.signal = ctrl.signal;
+        var res = await fetch(url, opts);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return await res.json();
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    async function checkRoundtable() {
+      try {
+        var h = await fetchJsonWithTimeout("https://roundtable.valege.cc.cd/api/health");
         setPill("rt-status-pill", "在线", "ok");
         setPill("rt-auth-pill", h.auth_configured ? "auth: 已配置" : "auth: 待设密钥", h.auth_configured ? "ok" : "warn");
       } catch (e) {
         setPill("rt-status-pill", "状态不可达", "warn");
         setPill("rt-auth-pill", "auth: 未知", "");
       }
+    }
+    async function checkTown() {
       try {
-        var w = await fetch("https://town.valege.cc.cd/api/world", { cache: "no-store", mode: "cors" });
-        if (!w.ok) throw new Error("HTTP " + w.status);
-        var d = await w.json();
+        var d = await fetchJsonWithTimeout("https://town.valege.cc.cd/api/world");
         var rl = Number(d.river_level || 0);
+        var lamp = String(d.infra_lamp || "--");
         setPill("town-status-pill", "在线", "ok");
         setPill("town-river-pill", "river_level: " + rl + (rl >= 1 ? " (涨水)" : ""), rl >= 1 ? "err" : "ok");
+        setPill("town-lamp-pill", "lamp: " + lamp, lamp === "ok" ? "ok" : "warn");
       } catch (e) {
         setPill("town-status-pill", "状态不可达", "warn");
         setPill("town-river-pill", "river_level: --", "");
+        setPill("town-lamp-pill", "lamp: --", "");
       }
     }
+    async function loadPortalStatus() {
+      if (portalInFlight) return;
+      portalInFlight = true;
+      var btn = document.getElementById("portal-refresh-btn");
+      var ts = document.getElementById("portal-updated-at");
+      if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+      try {
+        await Promise.all([checkRoundtable(), checkTown()]);
+        if (ts) {
+          var now = new Date();
+          ts.textContent = "已更新 " + now.toTimeString().slice(0, 8);
+        }
+      } finally {
+        portalInFlight = false;
+        if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
+      }
+    }
+    var refreshBtn = document.getElementById("portal-refresh-btn");
+    if (refreshBtn) refreshBtn.addEventListener("click", loadPortalStatus);
     loadPortalStatus();
   </script>
 </body>

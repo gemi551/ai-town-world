@@ -32,6 +32,8 @@
   .cors-banner.show { display: flex; }
   .cors-banner a { color: #fff; font-weight: 700; text-decoration: underline; }
   .cors-banner button { margin: 0; width: auto; padding: 0 4px; background: none; border: none; color: #ffe4a3; cursor: pointer; font-size: 15px; line-height: 1; }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid #6fa8ff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
   main { max-width: 1360px; margin: 0 auto; padding: 16px 20px 56px; display: grid; grid-template-columns: 1fr 390px; gap: 18px; }
   @media (max-width: 1020px) { main { grid-template-columns: 1fr; } }
   .brief { grid-column: 1 / -1; background: linear-gradient(135deg, #161d2b 0%, #101622 100%); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 13px 16px; }
@@ -389,7 +391,26 @@
 const RT_API = "https://roundtable.valege.cc.cd";
 const POLL_BASE_MS = 3000;
 const POLL_MAX_MS = 30000;
+const FETCH_TIMEOUT_MS = 8000;
 var pollDelayMs = POLL_BASE_MS;
+var rtInFlight = false;
+var rtReducedMotionMQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+var rtReducedMotion = !!(rtReducedMotionMQ && rtReducedMotionMQ.matches);
+if (rtReducedMotionMQ && typeof rtReducedMotionMQ.addEventListener === "function") {
+  rtReducedMotionMQ.addEventListener("change", function(ev){ rtReducedMotion = !!ev.matches; });
+}
+async function fetchWithTimeout(url, opts, timeoutMs){
+  var ms = timeoutMs || FETCH_TIMEOUT_MS;
+  var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var tid = ctrl ? setTimeout(function(){ ctrl.abort(); }, ms) : null;
+  try {
+    var o = Object.assign({}, opts || {});
+    if (ctrl && !o.signal) o.signal = ctrl.signal;
+    return await fetch(url, o);
+  } finally {
+    if (tid) clearTimeout(tid);
+  }
+}
 var STORAGE_KEY = "ai_town_mcp_api_key";
 var SEAT_KEY = "ai_town_roundtable_seat";
 var STEP_DEFS = [{key:"claim",label:"抢话"},{key:"debate",label:"互怼"},{key:"patch",label:"改码"},{key:"verify",label:"验货"},{key:"done",label:"结案/熔断"}];
@@ -543,7 +564,7 @@ function scheduleNextPoll(){
 async function fetchBoard(){
   if (document.hidden) return;
   try {
-    var r = await fetch(RT_API + "/api/board", { cache: "no-store", mode: "cors" });
+    var r = await fetchWithTimeout(RT_API + "/api/board", { cache: "no-store", mode: "cors" });
     if (!r.ok) {
       if (r.status >= 500) {
         pollDelayMs = Math.min(POLL_MAX_MS, pollDelayMs * 2);
@@ -1096,7 +1117,7 @@ function rtInitThree() {
     function animate(tMs) {
       requestAnimationFrame(animate);
       var t = (tMs || 0) * 0.001;
-      if (rt3d.autoRotate && !rt3d.userDragging) rt3d.targetYaw += 0.0012;
+      if (rt3d.autoRotate && !rt3d.userDragging && !rtReducedMotion) rt3d.targetYaw += 0.0012;
       rt3d.yaw += (rt3d.targetYaw - rt3d.yaw) * 0.08;
       rt3d.pitch += (rt3d.targetPitch - rt3d.pitch) * 0.08;
       rt3d.dist += (rt3d.targetDist - rt3d.dist) * 0.08;
@@ -1108,29 +1129,39 @@ function rtInitThree() {
       camera.lookAt(0, 1.05, 0);
 
       // Animate center orb
-      orb.rotation.y = t * 0.65;
-      orb.rotation.x = Math.sin(t * 0.8) * 0.2;
-      orb.position.y = 1.56 + Math.sin(t * 1.8) * 0.05;
-      orbRing.rotation.z = -t * 0.9;
-      orbRing.position.y = orb.position.y;
-      var pulse = rtWorldState.spotlight ? (1 + Math.sin(t * 5) * 0.14) : (Number(rtWorldState.riverLevel || 0) >= 1 ? 1 + Math.sin(t * 3.5) * 0.09 : 1);
-      orb.scale.set(pulse, pulse, pulse);
+      if (rtReducedMotion) {
+        orb.rotation.y = 0;
+        orb.rotation.x = 0;
+        orb.position.y = 1.56;
+        orbRing.rotation.z = 0;
+        orbRing.position.y = 1.56;
+        orb.scale.set(1, 1, 1);
+      } else {
+        orb.rotation.y = t * 0.65;
+        orb.rotation.x = Math.sin(t * 0.8) * 0.2;
+        orb.position.y = 1.56 + Math.sin(t * 1.8) * 0.05;
+        orbRing.rotation.z = -t * 0.9;
+        orbRing.position.y = orb.position.y;
+        var pulse = rtWorldState.spotlight ? (1 + Math.sin(t * 5) * 0.14) : (Number(rtWorldState.riverLevel || 0) >= 1 ? 1 + Math.sin(t * 3.5) * 0.09 : 1);
+        orb.scale.set(pulse, pulse, pulse);
+      }
 
       var speakingRole = rtMatchSeatRole(rtWorldState.latestMsg);
       var w = wrap.clientWidth || 800, h = wrap.clientHeight || 420;
       for (var i = 0; i < RT_SEATS.length; i++) {
         var s = RT_SEATS[i], av = rt3d.avatars[s.role];
         var isSpeak = speakingRole === s.role && !!rtWorldState.latestMsg;
-        var breath = Math.sin(t * 1.7 + av.phase);
-        av.bodyGroup.position.y = 0.56 + (isSpeak ? Math.abs(Math.sin(t * 4.5)) * 0.08 : breath * 0.028);
-        av.headGroup.rotation.x = isSpeak ? Math.sin(t * 6.5) * 0.14 : Math.sin(t * 1.15 + av.phase) * 0.045;
-        av.headGroup.rotation.y = isSpeak ? Math.sin(t * 2.2) * 0.08 : Math.sin(t * 0.6 + av.phase * 1.4) * 0.12;
-        var sScale = isSpeak ? (1 + Math.sin(t * 5.0) * 0.04) : (1 + breath * 0.018);
+        var breath = rtReducedMotion ? 0 : Math.sin(t * 1.7 + av.phase);
+        av.bodyGroup.position.y = 0.56 + (rtReducedMotion ? 0 : (isSpeak ? Math.abs(Math.sin(t * 4.5)) * 0.08 : breath * 0.028));
+        av.headGroup.rotation.x = rtReducedMotion ? 0 : (isSpeak ? Math.sin(t * 6.5) * 0.14 : Math.sin(t * 1.15 + av.phase) * 0.045);
+        av.headGroup.rotation.y = rtReducedMotion ? 0 : (isSpeak ? Math.sin(t * 2.2) * 0.08 : Math.sin(t * 0.6 + av.phase * 1.4) * 0.12);
+        var sScale = rtReducedMotion ? 1 : (isSpeak ? (1 + Math.sin(t * 5.0) * 0.04) : (1 + breath * 0.018));
         av.bodyGroup.scale.set(sScale, sScale, sScale);
         if (!isSpeak && av.ringMat) {
           var isMeSeat = currentSeat().role === s.role;
-          av.ringMat.emissiveIntensity = (isMeSeat ? 0.8 : 0.22) + (Math.sin(t * 1.5 + av.phase) * 0.5 + 0.5) * 0.24;
-          av.ringMat.opacity = (isMeSeat ? 0.68 : 0.26) + (Math.sin(t * 1.5 + av.phase) * 0.5 + 0.5) * 0.1;
+          var rPulse = rtReducedMotion ? 0.5 : (Math.sin(t * 1.5 + av.phase) * 0.5 + 0.5);
+          av.ringMat.emissiveIntensity = (isMeSeat ? 0.8 : 0.22) + rPulse * 0.24;
+          av.ringMat.opacity = (isMeSeat ? 0.68 : 0.26) + rPulse * 0.1;
         }
 
         // Project label above avatar head
@@ -1244,7 +1275,7 @@ function renderWorld(data) {
 async function fetchWorld() {
   if (document.hidden) return;
   try {
-    var r = await fetch(RT_API + "/api/world", { cache: "no-store", mode: "cors" });
+    var r = await fetchWithTimeout(RT_API + "/api/world", { cache: "no-store", mode: "cors" });
     if (!r.ok) return;
     renderWorld(await r.json());
   } catch (e) {}
@@ -1291,7 +1322,7 @@ function showRtCorsBanner(show) {
 async function checkRtHealth() {
   if (document.hidden) return;
   try {
-    var r = await fetch(RT_API + "/api/health", { cache: "no-store", mode: "cors" });
+    var r = await fetchWithTimeout(RT_API + "/api/health", { cache: "no-store", mode: "cors" });
     showRtCorsBanner(!r.ok);
   } catch (e) {
     showRtCorsBanner(true);
@@ -1301,9 +1332,31 @@ async function checkRtHealth() {
 var _origFetchBoard = typeof fetchBoard === "function" ? fetchBoard : null;
 if (_origFetchBoard) {
   fetchBoard = async function() {
-    await Promise.all([_origFetchBoard(), fetchWorld(), checkRtHealth()]);
+    if (document.hidden || rtInFlight) return;
+    rtInFlight = true;
+    try {
+      await Promise.all([_origFetchBoard(), fetchWorld(), checkRtHealth()]);
+    } finally {
+      rtInFlight = false;
+    }
   };
 }
+document.addEventListener("keydown", function(ev) {
+  if (ev.key === "Escape") {
+    var openPanels = document.querySelectorAll(".drawer.open, .modal.open");
+    for (var i = 0; i < openPanels.length; i++) openPanels[i].classList.remove("open");
+    var cb = document.getElementById("rt-cors-banner");
+    if (cb && cb.classList.contains("show")) cb.classList.remove("show");
+    var sel = document.querySelectorAll(".selected, [aria-selected='true']");
+    for (var j = 0; j < sel.length; j++) {
+      sel[j].classList.remove("selected");
+      sel[j].setAttribute("aria-selected", "false");
+    }
+    if (document.activeElement && typeof document.activeElement.blur === "function") {
+      document.activeElement.blur();
+    }
+  }
+});
 
 window.addEventListener("load", function() {
   rtInitThree();

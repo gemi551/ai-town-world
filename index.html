@@ -52,6 +52,13 @@
     a.card:hover { transform: translateY(-2px); }
     a.card.town:hover { border-color: var(--accent-town); }
     a.card.rt:hover { border-color: var(--accent-rt); }
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--accent-rt);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+    a.card.town:focus-visible { outline-color: var(--accent-town); border-color: var(--accent-town); }
+    a.card.rt:focus-visible { outline-color: var(--accent-rt); border-color: var(--accent-rt); }
     .badge {
       display: inline-block;
       font-size: 11px;
@@ -82,7 +89,7 @@
     .status-pill.err { color: var(--danger); border-color: rgba(248, 81, 73, 0.45); }
     .card h2 { margin: 0 0 8px; font-size: 20px; }
     .card p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.55; }
-    .meta { font-size: 12px; color: #b7c4d6; opacity: 0.9; }
+    .meta { font-size: 12px; color: #b7c4d6; opacity: 0.9; overflow-wrap: anywhere; }
     footer {
       display: flex;
       flex-wrap: wrap;
@@ -94,20 +101,40 @@
       border-top: 1px solid var(--border);
       padding-top: 14px;
     }
+    footer nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     footer a { color: #b7c4d6; text-decoration: none; border-bottom: 1px dashed #4a5c76; }
     footer a:hover { color: var(--text); }
+    @media (max-width: 600px) {
+      body { padding: 16px; align-items: flex-start; }
+      header { margin-bottom: 18px; }
+      h1 { font-size: 22px; }
+      p.sub { font-size: 13px; }
+      .grid { grid-template-columns: 1fr; gap: 12px; }
+      a.card { padding: 16px; border-radius: 12px; }
+      .card h2 { font-size: 18px; }
+      footer { flex-direction: column; align-items: flex-start; gap: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      a.card:hover { transform: none; }
+    }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <header>
+  <main class="wrap" role="main" aria-label="AI Town World 门户">
+    <header role="banner">
       <h1>AI Town World</h1>
       <p class="sub">严格云端部署（Cloudflare Workers + D1 <code>ai-town-kanban</code> · 零 R2 · 零本地 PC）。从下方进入 3D 小镇、3D 圆桌会议或查看活文档《开发书》。</p>
     </header>
-    <section class="grid">
-      <a class="card town" href="./town/">
+    <section class="grid" aria-label="应用入口">
+      <a class="card town" href="./town/" aria-label="进入 AI Town 3D 小镇">
         <span class="badge">游玩 Loop · 3D 小镇</span>
-        <div class="status-row">
+        <div class="status-row" role="status" aria-live="polite" aria-label="AI Town 实时状态">
           <span class="status-pill" id="town-status-pill">检测小镇状态中...</span>
           <span class="status-pill" id="town-river-pill">river_level: --</span>
         </div>
@@ -115,9 +142,9 @@
         <p>可游玩的 3D 河谷小镇：10 个节点、5 名居民、河流与涨水浅滩、实时事件与资源经济。</p>
         <div class="meta">后端 API：<code>https://town.valege.cc.cd/api/*</code></div>
       </a>
-      <a class="card rt" href="./roundtable/">
+      <a class="card rt" href="./roundtable/" aria-label="进入 AI Town Roundtable 3D 圆桌会议">
         <span class="badge">讨论 Loop · 评审与验收</span>
-        <div class="status-row">
+        <div class="status-row" role="status" aria-live="polite" aria-label="圆桌会议实时状态">
           <span class="status-pill" id="rt-status-pill">检测圆桌状态中...</span>
           <span class="status-pill" id="rt-auth-pill">auth: --</span>
         </div>
@@ -126,13 +153,13 @@
         <div class="meta">后端 API：<code>https://roundtable.valege.cc.cd/api/*</code></div>
       </a>
     </section>
-    <footer>
+    <footer role="contentinfo">
       <span>静态门户镜像 · GitHub Pages 就绪</span>
-      <div>
-        <a href="./DEV_BOOK.md">DEV_BOOK.md（开发书）</a> ·
-        <a href="https://town.valege.cc.cd/" target="_blank" rel="noopener">Live Town</a> ·
+      <nav aria-label="相关链接">
+        <a href="./DEV_BOOK.md">DEV_BOOK.md（开发书）</a>
+        <a href="https://town.valege.cc.cd/" target="_blank" rel="noopener">Live Town</a>
         <a href="https://roundtable.valege.cc.cd/" target="_blank" rel="noopener">Live Roundtable</a>
-      </div>
+      </nav>
     </footer>
   </main>
   <script>

@@ -47,7 +47,7 @@
 - **Cycle 6 QA Review：`PASS`** — `fetchWithTimeout(8s)`、`inFlight` 互斥锁、小镇指数退避、`Escape` / `:focus-visible` / `prefers-reduced-motion` 及门户响应式无障碍均通过；提出的 3 项收口项已在 Cycle 7 落地。
 - **Cycle 7 QA Review：`PASS`** — 统一 `rtPost()`、`lastSyncAt` 陈旧提示、`online`/`offline` 监听及 `classifyErr()` 错误分类 toast（`aria-live="polite"`）均验证通过；提出的 3 项稳定性项已在 Cycle 8 落地。
 
-## 6. 迭代记录（Cycle 3–8）
+## 6. 迭代记录（Cycle 3–9）
 
 - **Cycle 3（`town/index.html`）**：3D 居民呼吸起伏与朝向 idle 动画、CORS/网络降级横幅、加固 `since_seq` 增量轮询、修复 `renderFallback2D()` 引号转义 bug。
 - **Cycle 4（`roundtable/index.html` + `index.html`）**：圆桌页 `node --check` 审计（`rc=0`）、CORS/网络降级横幅、5 名就座 3D 角色呼吸与光环脉动、门户实时状态徽章。
@@ -58,6 +58,10 @@
   - **P1（WebGL 上下文恢复）**：双站 `renderer.domElement` 监听 `webglcontextlost`（`preventDefault()`、暂停渲染循环、切换 2D 兜底 UI）与 `webglcontextrestored`（隐藏兜底 UI、恢复动画循环）。
   - **P1（防双击提交锁）**：双站新增 `withBtnLock(btn, fn)`（`disabled = true` + `aria-busy="true"`，`finally` 恢复），覆盖全部写操作按钮（`move`、`newcomer`、`event`、`tick`、`tx`、`iou`、`act`、`gossip`、`reply`、`dissent`、`claim/release lease`、`stage`、`create card`）。
   - **P2（客户端 `idempotency_key` 自动生成）**：`town/index.html` 新增 `makeIdempotencyKey()`（优先 `crypto.randomUUID()`，回退时间戳 + 随机串），`apiPost()` 对 `/api/world/tx` 与 `/api/world/act` 缺失 `idempotency_key` 时自动注入。
+- **Cycle 9（定时巡检 / `DEV_BOOK.md`）**：
+  - **巡检时间**：`2026-12-25T18:45:40Z`（纯云端只读 HTTPS 检查，零本地 PC / 零 R2 / 零 DNS 变更）。
+  - **三端状态**：`/api/health`、`/api/world`、`/api/world/log?since_seq=0` 均为 HTTP `200`；`infra_lamp: "ok"`、`river_level: 0`、`events_runtime: []`（无活跃事件）、`violations: 0`、`ious: 0`、`map_nodes_count: 10`、`characters_count: 5`、`latest_seq: 6`（圆桌）/ `latest_log_seq: 1`（小镇）、`mcp_enabled_tools: 16`、`budget: 4/60`。
+  - **安全与鉴权**：`auth_configured: false`（尚未翻转，等待 Cloudflare 注入 `MCP_API_KEY`）；`/api/world` 与 `/api/world/log` 均确认 **0 `char_secrets` 泄露**。
 - **剩余 P0 待办**：
   - 在 Cloudflare Dashboard（`ai-town-kanban` → Settings → Variables and Secrets）设置 **`MCP_API_KEY`**。
   - 密钥就绪后执行一轮**鉴权写入验证（authenticated write pass）**。

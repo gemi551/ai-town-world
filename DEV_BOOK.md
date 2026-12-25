@@ -47,7 +47,7 @@
 - **Cycle 6 QA Review：`PASS`** — `fetchWithTimeout(8s)`、`inFlight` 互斥锁、小镇指数退避、`Escape` / `:focus-visible` / `prefers-reduced-motion` 及门户响应式无障碍均通过；提出的 3 项收口项已在 Cycle 7 落地。
 - **Cycle 7 QA Review：`PASS`** — 统一 `rtPost()`、`lastSyncAt` 陈旧提示、`online`/`offline` 监听及 `classifyErr()` 错误分类 toast（`aria-live="polite"`）均验证通过；提出的 3 项稳定性项已在 Cycle 8 落地。
 
-## 6. 迭代记录（Cycle 3–11）
+## 6. 迭代记录（Cycle 3–12）
 
 - **Cycle 3（`town/index.html`）**：3D 居民呼吸起伏与朝向 idle 动画、CORS/网络降级横幅、加固 `since_seq` 增量轮询、修复 `renderFallback2D()` 引号转义 bug。
 - **Cycle 4（`roundtable/index.html` + `index.html`）**：圆桌页 `node --check` 审计（`rc=0`）、CORS/网络降级横幅、5 名就座 3D 角色呼吸与光环脉动、门户实时状态徽章。
@@ -67,6 +67,10 @@
   - **巡检时间**：`2026-12-25T20:54:28Z`（纯云端只读 HTTPS 检查，零本地 PC / 零 R2 / 零 DNS 变更）。
   - **三端状态**：`/api/health`、`/api/world`、`/api/world/log?since_seq=0` 均为 HTTP `200`；`infra_lamp: "ok"`、`river_level: 0`、`events_runtime: []`、`violations: 0`、`ious: 0`、`rumors: 0`、`encounters: 0`、`map_nodes_count: 10`、`characters_count: 5`、`latest_seq: 6`（圆桌）/ `latest_log_seq: 1`（小镇）、`mcp_enabled_tools: 16`、`budget: 4/60`。
   - **安全与鉴权**：`auth_configured: false`（尚未翻转，等待 Cloudflare 注入 `MCP_API_KEY`）；`/api/world` 与 `/api/world/log` 均确认 **0 `char_secrets` 泄露**。
+- **Cycle 12（定时巡检 + 三端静态审计 / `DEV_BOOK.md`）**：
+  - **巡检时间**：`2026-12-25T21:03:18Z`（纯云端只读 HTTPS 检查，零本地 PC / 零 R2 / 零 DNS 变更）。
+  - **三端状态**：`/api/health`、`/api/world`、`/api/world/log?since_seq=0` 均为 HTTP `200`；`infra_lamp: "ok"`、`river_level: 0`、`events_runtime: []`、`map_nodes_count: 10`、`characters_count: 5`、`latest_seq: 6`（圆桌）/ `latest_log_seq: 1`（小镇）、`mcp_enabled_tools: 16`、`budget: 4/60`，**0 `char_secrets` 泄露**，`auth_configured: false`。
+  - **全仓静态审计**：`index.html`、`roundtable/index.html`、`town/index.html` 均通过 `node --check OK`，`secret_hits: 0`，均已具备 `aria-live` 与 `prefers-reduced-motion`；发现 3 页均缺少 `<meta name="description">`（可作为后续轻量前端优化项）。
 - **剩余 P0 待办**：
   - 在 Cloudflare Dashboard（`ai-town-kanban` → Settings → Variables and Secrets）设置 **`MCP_API_KEY`**。
   - 密钥就绪后执行一轮**鉴权写入验证（authenticated write pass）**。

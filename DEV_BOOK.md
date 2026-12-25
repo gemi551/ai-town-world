@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | **AI Town（3D 小镇）** | `https://town.valege.cc.cd/` | `./town/index.html`（`/api/*` 指向 `https://town.valege.cc.cd/api/*`） |
 | **AI Town Roundtable（圆桌会议）** | `https://roundtable.valege.cc.cd/` | `./roundtable/index.html`（`/api/*` 指向 `https://roundtable.valege.cc.cd/api/*`） |
-| **门户入口** | — | `./index.html` |
+| **门户入口** | — | `./index.html`（含实时在线 / auth / `river_level` 状态徽章） |
 
 ## 3. 三条独立循环（Three Separate Loops）
 
@@ -48,14 +48,20 @@
   - 安全审计：**`0` secret leaks**（零 `char_secrets`、零明文密钥）
 - **静态镜像仓库**：[https://github.com/gemi551/ai-town-world](https://github.com/gemi551/ai-town-world)（public，GitHub Pages 就绪）
 
-## 6. Cycle 3 前端迭代与待办（P0）
+## 6. 迭代记录（Cycle 3 & Cycle 4）
 
-- **本轮前端迭代（`town/index.html`）**：
+- **Cycle 3（`town/index.html`）**：
   - 为 5 名 3D 居民增加柔和的呼吸起伏、轻微缩放与朝向/环顾 idle 动画。
   - 增加非侵入式 CORS / 网络异常降级横幅，直链 `https://town.valege.cc.cd/`。
   - 加固 `since_seq` 增量轮询：空 `entries: []` 不破坏 Live Ticker 与已有日志。
   - 修复 2D 降级卡片 `renderFallback2D()` 中的预存引号转义语法错误（`node --check` 通过）。
-- **剩余 Cycle 3 P0 项**：
+- **Cycle 4（`roundtable/index.html` + `index.html`）**：
+  - 对 `roundtable/index.html` 内联 `<script>` 执行 `node --check` 语法审计（`rc=0`，零语法错误）。
+  - 在圆桌页增加可关闭的 CORS / 网络降级横幅（检测 `https://roundtable.valege.cc.cd/api/health`，直链 `https://roundtable.valege.cc.cd/`）。
+  - 为圆桌 5 名就座 3D 角色增强呼吸起伏、轻微转头与座位光环脉动呼吸效果。
+  - 在门户 `index.html` 增加轻量只读状态徽章（圆桌 `在线 / auth` 与小镇 `在线 / river_level`，CORS 异常优雅降级）。
+  - 全仓 4 文件（`index.html`、`town/index.html`、`roundtable/index.html`、`DEV_BOOK.md`）秘密扫描：**`0` leaks**。
+- **剩余 P0 待办**：
   - 在 Cloudflare Dashboard（`ai-town-kanban` → Settings → Variables and Secrets）设置 **`MCP_API_KEY`**。
   - 密钥就绪后执行一轮**鉴权写入验证（authenticated write pass）**。
 

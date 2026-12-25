@@ -28,6 +28,10 @@
   .pill.auth-missing { color: var(--warn); border-color: rgba(210,153,34,0.5); }
   .pill-btn { cursor: pointer; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 4px 10px; border-radius: 999px; font-size: 12px; width: auto; margin: 0; font-weight: 600; }
   .pill-btn:hover { border-color: var(--accent); }
+  .cors-banner { display: none; align-items: center; justify-content: center; gap: 10px; max-width: 1320px; margin: 12px auto 0; padding: 8px 14px; border-radius: 10px; background: rgba(56,38,10,0.92); border: 1px solid rgba(210,153,34,0.7); color: #ffe4a3; font-size: 12px; }
+  .cors-banner.show { display: flex; }
+  .cors-banner a { color: #fff; font-weight: 700; text-decoration: underline; }
+  .cors-banner button { margin: 0; width: auto; padding: 0 4px; background: none; border: none; color: #ffe4a3; cursor: pointer; font-size: 15px; line-height: 1; }
   main { max-width: 1360px; margin: 0 auto; padding: 16px 20px 56px; display: grid; grid-template-columns: 1fr 390px; gap: 18px; }
   @media (max-width: 1020px) { main { grid-template-columns: 1fr; } }
   .brief { grid-column: 1 / -1; background: linear-gradient(135deg, #161d2b 0%, #101622 100%); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 13px 16px; }
@@ -179,6 +183,7 @@
     </div>
   </div>
 </header>
+<div class="cors-banner" id="rt-cors-banner" role="status"><span>无法直连实时健康检查/接口（可能是跨域 CORS 或网络限制）。请直接访问主站：<a href="https://roundtable.valege.cc.cd/" target="_blank" rel="noopener">roundtable.valege.cc.cd</a></span><button type="button" aria-label="关闭提示" onclick="document.getElementById('rt-cors-banner').classList.remove('show')">×</button></div>
 <main>
   <section class="rt3d-hero" id="rt3d-hero" aria-label="3D 圆桌会议大厅">
     <div id="rt3d-canvas-wrap"></div>
@@ -1092,10 +1097,17 @@ function rtInitThree() {
       for (var i = 0; i < RT_SEATS.length; i++) {
         var s = RT_SEATS[i], av = rt3d.avatars[s.role];
         var isSpeak = speakingRole === s.role && !!rtWorldState.latestMsg;
-        av.bodyGroup.position.y = 0.56 + (isSpeak ? Math.abs(Math.sin(t * 4.5)) * 0.08 : Math.sin(t * 1.3 + av.phase) * 0.02);
-        av.headGroup.rotation.x = isSpeak ? Math.sin(t * 6.5) * 0.14 : Math.sin(t * 1.1 + av.phase) * 0.03;
-        var sScale = isSpeak ? (1 + Math.sin(t * 5.0) * 0.04) : 1;
+        var breath = Math.sin(t * 1.7 + av.phase);
+        av.bodyGroup.position.y = 0.56 + (isSpeak ? Math.abs(Math.sin(t * 4.5)) * 0.08 : breath * 0.028);
+        av.headGroup.rotation.x = isSpeak ? Math.sin(t * 6.5) * 0.14 : Math.sin(t * 1.15 + av.phase) * 0.045;
+        av.headGroup.rotation.y = isSpeak ? Math.sin(t * 2.2) * 0.08 : Math.sin(t * 0.6 + av.phase * 1.4) * 0.12;
+        var sScale = isSpeak ? (1 + Math.sin(t * 5.0) * 0.04) : (1 + breath * 0.018);
         av.bodyGroup.scale.set(sScale, sScale, sScale);
+        if (!isSpeak && av.ringMat) {
+          var isMeSeat = currentSeat().role === s.role;
+          av.ringMat.emissiveIntensity = (isMeSeat ? 0.8 : 0.22) + (Math.sin(t * 1.5 + av.phase) * 0.5 + 0.5) * 0.24;
+          av.ringMat.opacity = (isMeSeat ? 0.68 : 0.26) + (Math.sin(t * 1.5 + av.phase) * 0.5 + 0.5) * 0.1;
+        }
 
         // Project label above avatar head
         projVec.set(av.group.position.x, isSpeak ? 2.28 : 2.1, av.group.position.z);
@@ -1246,16 +1258,31 @@ if (_origSaveSeat) {
   };
 }
 
+function showRtCorsBanner(show) {
+  var b = document.getElementById("rt-cors-banner");
+  if (b) b.classList.toggle("show", !!show);
+}
+
+async function checkRtHealth() {
+  try {
+    var r = await fetch("https://roundtable.valege.cc.cd/api/health", { cache: "no-store", mode: "cors" });
+    showRtCorsBanner(!r.ok);
+  } catch (e) {
+    showRtCorsBanner(true);
+  }
+}
+
 var _origFetchBoard = typeof fetchBoard === "function" ? fetchBoard : null;
 if (_origFetchBoard) {
   fetchBoard = async function() {
-    await Promise.all([_origFetchBoard(), fetchWorld()]);
+    await Promise.all([_origFetchBoard(), fetchWorld(), checkRtHealth()]);
   };
 }
 
 window.addEventListener("load", function() {
   rtInitThree();
   fetchWorld();
+  checkRtHealth();
 });
 
 fetchBoard();

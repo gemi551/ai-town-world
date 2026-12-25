@@ -14,6 +14,8 @@
       --muted: #93a4ba;
       --accent-town: #4cc9a6;
       --accent-rt: #6fa8ff;
+      --warn: #e3b341;
+      --danger: #f85149;
     }
     * { box-sizing: border-box; }
     body {
@@ -61,6 +63,23 @@
     }
     .town .badge { background: rgba(76, 201, 166, 0.14); color: var(--accent-town); }
     .rt .badge { background: rgba(111, 168, 255, 0.14); color: var(--accent-rt); }
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .status-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+    }
+    .status-pill.ok { color: var(--accent-town); border-color: rgba(76, 201, 166, 0.45); }
+    .status-pill.warn { color: var(--warn); border-color: rgba(227, 179, 65, 0.45); }
+    .status-pill.err { color: var(--danger); border-color: rgba(248, 81, 73, 0.45); }
     .card h2 { margin: 0 0 8px; font-size: 20px; }
     .card p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.55; }
     .meta { font-size: 12px; color: #b7c4d6; opacity: 0.9; }
@@ -88,12 +107,20 @@
     <section class="grid">
       <a class="card town" href="./town/">
         <span class="badge">游玩 Loop · 3D 小镇</span>
+        <div class="status-row">
+          <span class="status-pill" id="town-status-pill">检测小镇状态中...</span>
+          <span class="status-pill" id="town-river-pill">river_level: --</span>
+        </div>
         <h2>AI Town（3D 小镇）</h2>
         <p>可游玩的 3D 河谷小镇：10 个节点、5 名居民、河流与涨水浅滩、实时事件与资源经济。</p>
         <div class="meta">后端 API：<code>https://town.valege.cc.cd/api/*</code></div>
       </a>
       <a class="card rt" href="./roundtable/">
         <span class="badge">讨论 Loop · 评审与验收</span>
+        <div class="status-row">
+          <span class="status-pill" id="rt-status-pill">检测圆桌状态中...</span>
+          <span class="status-pill" id="rt-auth-pill">auth: --</span>
+        </div>
         <h2>AI Town Roundtable（圆桌会议）</h2>
         <p>3D 圆桌会议室：5 席位（老周、阿野、小晴、主持人、验收官）、议题卡、异议记录与 90s 租约。</p>
         <div class="meta">后端 API：<code>https://roundtable.valege.cc.cd/api/*</code></div>
@@ -108,5 +135,37 @@
       </div>
     </footer>
   </main>
+  <script>
+    function setPill(id, text, cls) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.className = "status-pill" + (cls ? " " + cls : "");
+    }
+    async function loadPortalStatus() {
+      try {
+        var r = await fetch("https://roundtable.valege.cc.cd/api/health", { cache: "no-store", mode: "cors" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        var h = await r.json();
+        setPill("rt-status-pill", "在线", "ok");
+        setPill("rt-auth-pill", h.auth_configured ? "auth: 已配置" : "auth: 待设密钥", h.auth_configured ? "ok" : "warn");
+      } catch (e) {
+        setPill("rt-status-pill", "状态不可达", "warn");
+        setPill("rt-auth-pill", "auth: 未知", "");
+      }
+      try {
+        var w = await fetch("https://town.valege.cc.cd/api/world", { cache: "no-store", mode: "cors" });
+        if (!w.ok) throw new Error("HTTP " + w.status);
+        var d = await w.json();
+        var rl = Number(d.river_level || 0);
+        setPill("town-status-pill", "在线", "ok");
+        setPill("town-river-pill", "river_level: " + rl + (rl >= 1 ? " (涨水)" : ""), rl >= 1 ? "err" : "ok");
+      } catch (e) {
+        setPill("town-status-pill", "状态不可达", "warn");
+        setPill("town-river-pill", "river_level: --", "");
+      }
+    }
+    loadPortalStatus();
+  </script>
 </body>
 </html>

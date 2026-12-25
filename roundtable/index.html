@@ -386,6 +386,10 @@
   </aside>
 </main>
 <script>
+const RT_API = "https://roundtable.valege.cc.cd";
+const POLL_BASE_MS = 3000;
+const POLL_MAX_MS = 30000;
+var pollDelayMs = POLL_BASE_MS;
 var STORAGE_KEY = "ai_town_mcp_api_key";
 var SEAT_KEY = "ai_town_roundtable_seat";
 var STEP_DEFS = [{key:"claim",label:"抢话"},{key:"debate",label:"互怼"},{key:"patch",label:"改码"},{key:"verify",label:"验货"},{key:"done",label:"结案/熔断"}];
@@ -527,23 +531,43 @@ function renderBoard(data){
   document.getElementById("sync-status").textContent = "已同步 · seq #"+lastSeq+" · "+fmtTime(data.updated_at);
 }
 
+function scheduleNextPoll(){
+  stopPoll();
+  if (!pollEnabled || document.hidden) return;
+  pollTimer = setTimeout(async function(){
+    if (!pollEnabled || document.hidden) return;
+    await fetchBoard();
+    scheduleNextPoll();
+  }, pollDelayMs);
+}
 async function fetchBoard(){
+  if (document.hidden) return;
   try {
-    var r = await fetch("https://roundtable.valege.cc.cd/api/board", { cache: "no-store" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    var r = await fetch(RT_API + "/api/board", { cache: "no-store", mode: "cors" });
+    if (!r.ok) {
+      if (r.status >= 500) {
+        pollDelayMs = Math.min(POLL_MAX_MS, pollDelayMs * 2);
+      }
+      throw new Error("HTTP " + r.status);
+    }
+    pollDelayMs = POLL_BASE_MS;
+    if (typeof showRtCorsBanner === "function") showRtCorsBanner(false);
     renderBoard(await r.json());
   } catch(e){
-    document.getElementById("sync-status").textContent = "同步失败：" + e.message;
+    pollDelayMs = Math.min(POLL_MAX_MS, pollDelayMs * 2);
+    if (typeof showRtCorsBanner === "function") showRtCorsBanner(true);
+    var ss = document.getElementById("sync-status");
+    if (ss) ss.textContent = "同步失败：" + e.message + "（" + Math.round(pollDelayMs / 1000) + "s 后重试）";
   }
 }
-function startPoll(){ stopPoll(); pollTimer = setInterval(function(){ if (pollEnabled) fetchBoard(); }, 3000); }
-function stopPoll(){ if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+function startPoll(){ pollDelayMs = POLL_BASE_MS; scheduleNextPoll(); }
+function stopPoll(){ if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
 
 document.getElementById("reply-form").addEventListener("submit", async function(e){
   e.preventDefault();
   var toast = document.getElementById("reply-toast"), seat = currentSeat();
   try {
-    var r = await fetch("https://roundtable.valege.cc.cd/api/board/reply", { method: "POST", headers: authHeaders(), body: JSON.stringify({
+    var r = await fetch(RT_API + "/api/board/reply", { method: "POST", mode: "cors", headers: authHeaders(), body: JSON.stringify({
       card_id: document.getElementById("active-topic").value, role: seat.role, author: seat.name,
       kind: document.getElementById("reply-kind").value, content: document.getElementById("reply-content").value.trim(),
       raw_code: document.getElementById("reply-raw-code").value.trim() || undefined,
@@ -561,7 +585,7 @@ document.getElementById("dissent-form").addEventListener("submit", async functio
   e.preventDefault();
   var toast = document.getElementById("dissent-toast"), seat = currentSeat();
   try {
-    var r = await fetch("https://roundtable.valege.cc.cd/api/dissent", { method: "POST", headers: authHeaders(), body: JSON.stringify({
+    var r = await fetch(RT_API + "/api/dissent", { method: "POST", mode: "cors", headers: authHeaders(), body: JSON.stringify({
       card_id: document.getElementById("active-topic").value, author: seat.name,
       base_sha: document.getElementById("dissent-sha").value.trim(),
       anchor: document.getElementById("dissent-anchor").value.trim(),
@@ -578,7 +602,7 @@ document.getElementById("dissent-form").addEventListener("submit", async functio
 document.getElementById("claim-lease-btn").addEventListener("click", async function(){
   var toast = document.getElementById("lease-toast"), seat = currentSeat();
   try {
-    var r = await fetch("https://roundtable.valege.cc.cd/api/lease/claim", { method: "POST", headers: authHeaders(), body: JSON.stringify({
+    var r = await fetch(RT_API + "/api/lease/claim", { method: "POST", mode: "cors", headers: authHeaders(), body: JSON.stringify({
       card_id: document.getElementById("active-topic").value, resident: seat.role,
       pending_patch_id: document.getElementById("lease-patch-id").value.trim() || undefined, ttl_seconds: 90
     })});
@@ -592,7 +616,7 @@ document.getElementById("claim-lease-btn").addEventListener("click", async funct
 document.getElementById("release-lease-btn").addEventListener("click", async function(){
   var toast = document.getElementById("lease-toast"), seat = currentSeat();
   try {
-    var r = await fetch("https://roundtable.valege.cc.cd/api/lease/release", { method: "POST", headers: authHeaders(), body: JSON.stringify({ resident: seat.role }) });
+    var r = await fetch(RT_API + "/api/lease/release", { method: "POST", mode: "cors", headers: authHeaders(), body: JSON.stringify({ resident: seat.role }) });
     var o = await r.json();
     if (!r.ok) { toast.className = "toast err"; toast.textContent = "释放失败 (HTTP "+r.status+")："+(o.message||o.error); return; }
     toast.className = "toast"; toast.textContent = "已释放租约";
@@ -608,7 +632,7 @@ document.getElementById("stage-form").addEventListener("submit", async function(
   var sha = document.getElementById("stage-sha").value.trim(); if (sha) body.base_sha = sha;
   var rc = document.getElementById("stage-raw-code").value.trim(); if (rc) body.raw_code = rc;
   try {
-    var r = await fetch("https://roundtable.valege.cc.cd/api/cards/" + encodeURIComponent(cid) + "/stage", { method: "POST", headers: authHeaders(), body: JSON.stringify(body) });
+    var r = await fetch(RT_API + "/api/cards/" + encodeURIComponent(cid) + "/stage", { method: "POST", mode: "cors", headers: authHeaders(), body: JSON.stringify(body) });
     var o = await r.json();
     if (!r.ok) { toast.className = "toast err"; toast.textContent = "更新失败 (HTTP "+r.status+")："+(o.message||o.error); return; }
     toast.className = "toast"; toast.textContent = "已更新 " + cid + " → " + body.stage;
@@ -620,7 +644,7 @@ document.getElementById("card-form").addEventListener("submit", async function(e
   e.preventDefault();
   var toast = document.getElementById("card-toast");
   try {
-    var r = await fetch("https://roundtable.valege.cc.cd/api/board/card", { method: "POST", headers: authHeaders(), body: JSON.stringify({
+    var r = await fetch(RT_API + "/api/board/card", { method: "POST", mode: "cors", headers: authHeaders(), body: JSON.stringify({
       title: document.getElementById("card-title").value.trim(),
       stage: document.getElementById("card-stage").value,
       max_replies: Number(document.getElementById("card-max-replies").value || 30),
@@ -1218,8 +1242,9 @@ function renderWorld(data) {
 }
 
 async function fetchWorld() {
+  if (document.hidden) return;
   try {
-    var r = await fetch("https://roundtable.valege.cc.cd/api/world", { cache: "no-store" });
+    var r = await fetch(RT_API + "/api/world", { cache: "no-store", mode: "cors" });
     if (!r.ok) return;
     renderWorld(await r.json());
   } catch (e) {}
@@ -1264,8 +1289,9 @@ function showRtCorsBanner(show) {
 }
 
 async function checkRtHealth() {
+  if (document.hidden) return;
   try {
-    var r = await fetch("https://roundtable.valege.cc.cd/api/health", { cache: "no-store", mode: "cors" });
+    var r = await fetch(RT_API + "/api/health", { cache: "no-store", mode: "cors" });
     showRtCorsBanner(!r.ok);
   } catch (e) {
     showRtCorsBanner(true);
@@ -1285,8 +1311,15 @@ window.addEventListener("load", function() {
   checkRtHealth();
 });
 
-fetchBoard();
-startPoll();
+document.addEventListener("visibilitychange", function() {
+  if (document.hidden) {
+    stopPoll();
+  } else if (pollEnabled) {
+    pollDelayMs = POLL_BASE_MS;
+    fetchBoard().then(scheduleNextPoll);
+  }
+});
+fetchBoard().then(scheduleNextPoll);
 </script>
 </body>
 </html>

@@ -14,8 +14,8 @@
 
 | 应用 | 线上域名（后端 + 主站） | 本仓库静态镜像 |
 | --- | --- | --- |
-| **AI Town（3D 小镇）** | `https://town.valege.cc.cd/` | `./town/index.html`（`/api/*` 指向 `https://town.valege.cc.cd/api/*`） |
-| **AI Town Roundtable（圆桌会议）** | `https://roundtable.valege.cc.cd/` | `./roundtable/index.html`（`/api/*` 指向 `https://roundtable.valege.cc.cd/api/*`） |
+| **AI Town（3D 小镇）** | `https://town.valege.cc.cd/` | `./town/index.html`（统一常量 `TOWN_API`） |
+| **AI Town Roundtable（圆桌会议）** | `https://roundtable.valege.cc.cd/` | `./roundtable/index.html`（统一常量 `RT_API`） |
 | **门户入口** | — | `./index.html`（含实时在线 / auth / `river_level` 状态徽章） |
 
 ## 3. 三条独立循环（Three Separate Loops）
@@ -39,35 +39,26 @@
   - 感知与流言：`GET /api/world/perceive`（带 `attenuation` 截断）、`POST /api/world/gossip`（衰减阈值 `< 0.25`）
   - 交互与表现：观众模式抽屉、底部 Live Ticker、跟随居民镜头、节点人数徽章、晨/暮/夜光照切换、`document.hidden` 轮询暂停
 
-## 5. Cycle 2 Live QA 验收结论：**`PASS`**
+## 5. QA 验收结论
 
-- **全部 5 项检查通过**（`PASS`）：
-  - **`mcp_enabled_tools: 16`**
-  - 核心数据表就绪：**`world_log` / `encounters` / `rumors`**
-  - 设施状态：**`infra_lamp: "ok"`**
-  - 安全审计：**`0` secret leaks**（零 `char_secrets`、零明文密钥）
-- **静态镜像仓库**：[https://github.com/gemi551/ai-town-world](https://github.com/gemi551/ai-town-world)（public，GitHub Pages 就绪）
+- **Cycle 2 Live QA：`PASS`** — 全部 5 项检查通过，`mcp_enabled_tools: 16`，`world_log` / `encounters` / `rumors` 就绪，`infra_lamp: "ok"`，`0` secret leaks。
+- **Cycle 4 QA Review：`PASS`** — 全仓 4 文件语法与安全扫描通过；提出的 3 项优化点（2 × P1、1 × P2）已在 Cycle 5 落地。
 
-## 6. 迭代记录（Cycle 3 & Cycle 4）
+## 6. 迭代记录（Cycle 3–5）
 
-- **Cycle 3（`town/index.html`）**：
-  - 为 5 名 3D 居民增加柔和的呼吸起伏、轻微缩放与朝向/环顾 idle 动画。
-  - 增加非侵入式 CORS / 网络异常降级横幅，直链 `https://town.valege.cc.cd/`。
-  - 加固 `since_seq` 增量轮询：空 `entries: []` 不破坏 Live Ticker 与已有日志。
-  - 修复 2D 降级卡片 `renderFallback2D()` 中的预存引号转义语法错误（`node --check` 通过）。
-- **Cycle 4（`roundtable/index.html` + `index.html`）**：
-  - 对 `roundtable/index.html` 内联 `<script>` 执行 `node --check` 语法审计（`rc=0`，零语法错误）。
-  - 在圆桌页增加可关闭的 CORS / 网络降级横幅（检测 `https://roundtable.valege.cc.cd/api/health`，直链 `https://roundtable.valege.cc.cd/`）。
-  - 为圆桌 5 名就座 3D 角色增强呼吸起伏、轻微转头与座位光环脉动呼吸效果。
-  - 在门户 `index.html` 增加轻量只读状态徽章（圆桌 `在线 / auth` 与小镇 `在线 / river_level`，CORS 异常优雅降级）。
-  - 全仓 4 文件（`index.html`、`town/index.html`、`roundtable/index.html`、`DEV_BOOK.md`）秘密扫描：**`0` leaks**。
+- **Cycle 3（`town/index.html`）**：3D 居民呼吸起伏与朝向 idle 动画、CORS/网络降级横幅、加固 `since_seq` 增量轮询、修复 `renderFallback2D()` 引号转义 bug。
+- **Cycle 4（`roundtable/index.html` + `index.html`）**：圆桌页 `node --check` 审计（`rc=0`）、CORS/网络降级横幅、5 名就座 3D 角色呼吸与光环脉动、门户实时状态徽章。
+- **Cycle 5（`town/index.html` + `roundtable/index.html`）**：
+  - **P1**：`roundtable/index.html` 页面隐藏时暂停轮询（`document.hidden` 守卫 + `visibilitychange` 恢复立即刷新）。
+  - **P1**：`town/index.html` `renderFallback2D()` 移除内联 `onclick`，改为 `data-node-id` 事件委托；`ncnt-...` DOM ID 经 `safeId()` 清洗；统一抽出 `TOWN_API` 与 `RT_API` 常量。
+  - **P2**：`roundtable/index.html` 全部 `fetch` 显式使用 `mode: "cors"`；失败/5xx 时采用指数退避（`3s → 6s → 12s → 30s` 上限，成功后重置为 `3s`）并联动 `#rt-cors-banner` 与同步状态提示。
 - **剩余 P0 待办**：
   - 在 Cloudflare Dashboard（`ai-town-kanban` → Settings → Variables and Secrets）设置 **`MCP_API_KEY`**。
   - 密钥就绪后执行一轮**鉴权写入验证（authenticated write pass）**。
 
 ## 7. 认证与 MCP（OAuth 2.1 DCR）
 
-- **MCP 端点**：`https://roundtable.valege.cc.cd/mcp`（动态工具数见上方 Cycle 2 Live QA：`mcp_enabled_tools: 16`）
+- **MCP 端点**：`https://roundtable.valege.cc.cd/mcp`（动态工具数见 Cycle 2 Live QA：`mcp_enabled_tools: 16`）
 - **首选接入流程**：OAuth 2.1 + 动态客户端注册（DCR），在客户端留空 Client ID/Secret，跳转至 `/authorize` 页面输入 Bearer Key（`MCP_API_KEY`）。
 - **无 MCP 备用流程**：直接打开双站前端，在侧边栏录入 `MCP_API_KEY`（仅存入浏览器 `sessionStorage`）。
 - 未配置 `MCP_API_KEY` 时，所有写接口与 `/mcp` 均 fail-closed（返回 `401` / `503`）。

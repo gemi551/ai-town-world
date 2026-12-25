@@ -58,7 +58,7 @@ button.warn{border-color:rgba(210,153,34,.55);background:rgba(210,153,34,.15);co
 .cors-banner button{background:none;border:none;color:#ffe4a3;cursor:pointer;font-size:13px;padding:0 2px;line-height:1}
 .tfallback{position:fixed;inset:0;display:none;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:64px 20px;background:rgba(10,16,14,.94);z-index:2}
 .tfallback.show{display:flex}
-.fb-node{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:11px;cursor:pointer}
+.fb-node{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-size:11px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -102,37 +102,39 @@ button.warn{border-color:rgba(210,153,34,.55);background:rgba(210,153,34,.15);co
   <div class="pane active" id="pane-mv">
     <label>居民</label><select id="mv-char"></select>
     <label>目标节点</label><select id="mv-to"></select>
-    <button type="button" class="act" onclick="apiPost('https://town.valege.cc.cd/api/world/move',{char_id:document.getElementById('mv-char').value,to_node:document.getElementById('mv-to').value},'t-mv-toast','移动成功')">移动角色</button>
+    <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/move',{char_id:document.getElementById('mv-char').value,to_node:document.getElementById('mv-to').value},'t-mv-toast','移动成功')">移动角色</button>
     <div class="toast" id="t-mv-toast"></div>
     <label>新人入谷（n_bridge）</label>
     <div class="row2"><input id="nc-id" placeholder="c_new1" /><input id="nc-role" placeholder="Ferryman" /></div>
-    <button type="button" class="sec" onclick="apiPost('https://town.valege.cc.cd/api/world/newcomer',{char_id:document.getElementById('nc-id').value.trim(),role:document.getElementById('nc-role').value.trim()},'t-mv-toast','新人入谷')">接纳新人</button>
+    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/newcomer',{char_id:document.getElementById('nc-id').value.trim(),role:document.getElementById('nc-role').value.trim()},'t-mv-toast','新人入谷')">接纳新人</button>
   </div>
   <div class="pane" id="pane-ev">
     <select id="ev-id"><option value="ev_flash_flood">山洪涨水 (24h冷却)</option><option value="ev_gen_brownout">山脊降压 (12h冷却)</option><option value="ev_missing_sack">南仓缺袋 (18h冷却)</option><option value="ev_drift_note">北岸漂流纸条 (6h冷却)</option></select>
-    <div class="row2"><button type="button" class="act" onclick="apiPost('https://town.valege.cc.cd/api/world/event',{event_id:document.getElementById('ev-id').value,action:'trigger'},'t-ev-toast','已触发')">触发</button><button type="button" class="sec warn" style="margin-top:7px;" onclick="apiPost('https://town.valege.cc.cd/api/world/event',{event_id:document.getElementById('ev-id').value,action:'resolve'},'t-ev-toast','已解除')">解除</button></div>
-    <button type="button" class="sec" onclick="apiPost('https://town.valege.cc.cd/api/world/tick',{},'t-ev-toast','Tick完成')">推进世界 Tick</button>
+    <div class="row2"><button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/event',{event_id:document.getElementById('ev-id').value,action:'trigger'},'t-ev-toast','已触发')">触发</button><button type="button" class="sec warn" style="margin-top:7px;" onclick="apiPost(TOWN_API + '/api/world/event',{event_id:document.getElementById('ev-id').value,action:'resolve'},'t-ev-toast','已解除')">解除</button></div>
+    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/tick',{},'t-ev-toast','Tick完成')">推进世界 Tick</button>
     <div class="toast" id="t-ev-toast"></div>
   </div>
   <div class="pane" id="pane-tx">
     <div class="row2"><select id="tx-key"><option value="water">water</option><option value="power">power</option><option value="food">food</option></select><input id="tx-delta" type="number" value="-2" /></div>
-    <button type="button" class="act" onclick="apiPost('https://town.valege.cc.cd/api/world/tx',{resource_key:document.getElementById('tx-key').value,delta:Number(document.getElementById('tx-delta').value),actor_id:document.getElementById('mv-char').value,idempotency_key:'town-'+Date.now()},'t-tx-toast','已入账')">提交交易</button>
+    <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/tx',{resource_key:document.getElementById('tx-key').value,delta:Number(document.getElementById('tx-delta').value),actor_id:document.getElementById('mv-char').value,idempotency_key:'town-'+Date.now()},'t-tx-toast','已入账')">提交交易</button>
     <div class="toast" id="t-tx-toast"></div>
     <div class="row2" style="margin-top:6px;"><input id="iou-d" value="c_ye" /><input id="iou-c" value="c_chen" /></div>
     <div class="row2" style="margin-top:4px;"><input id="iou-amt" type="number" value="2" /><input id="t-due-at" /></div>
-    <button type="button" class="sec" onclick="apiPost('https://town.valege.cc.cd/api/world/iou',{debtor_id:document.getElementById('iou-d').value.trim(),creditor_id:document.getElementById('iou-c').value.trim(),resource_key:document.getElementById('tx-key').value,amount:Number(document.getElementById('iou-amt').value),due_at:document.getElementById('t-due-at').value.trim()},'t-tx-toast','欠条已登记')">登记欠条</button>
+    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/iou',{debtor_id:document.getElementById('iou-d').value.trim(),creditor_id:document.getElementById('iou-c').value.trim(),resource_key:document.getElementById('tx-key').value,amount:Number(document.getElementById('iou-amt').value),due_at:document.getElementById('t-due-at').value.trim()},'t-tx-toast','欠条已登记')">登记欠条</button>
   </div>
   <div class="pane" id="pane-say">
     <input id="act-text" placeholder="输入居民行动或台词" />
-    <button type="button" class="act" onclick="apiPost('https://town.valege.cc.cd/api/world/act',{actor_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('act-text').value.trim(),idempotency_key:'act-'+Date.now()},'t-say-toast','已写入日志')">记录行动/台词</button>
+    <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/act',{actor_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('act-text').value.trim(),idempotency_key:'act-'+Date.now()},'t-say-toast','已写入日志')">记录行动/台词</button>
     <input id="gos-text" style="margin-top:6px;" maxlength="15" placeholder="散播风声（<=15字）" />
-    <button type="button" class="sec" onclick="apiPost('https://town.valege.cc.cd/api/world/gossip',{author_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('gos-text').value.trim()},'t-say-toast','风声已挂出')">发布风声</button>
+    <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/gossip',{author_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('gos-text').value.trim()},'t-say-toast','风声已挂出')">发布风声</button>
     <div class="toast" id="t-say-toast"></div>
   </div>
 </aside>
 <script>
 
+const TOWN_API = "https://town.valege.cc.cd";
 var KEY_STORE = "ai_town_mcp_api_key";
+function safeId(id){ return String(id == null ? "" : id).replace(/[^a-zA-Z0-9_-]/g, ""); }
 var NODE_POS = {
   n_plaza:{x:0,z:3.4,y:0}, n_bridge:{x:-1.8,z:-0.1,y:0.15}, n_ford:{x:3.6,z:-0.1,y:0},
   n_pump:{x:4.9,z:2.6,y:0}, n_gen:{x:-6.4,z:5.0,y:0.45}, n_granary:{x:4.4,z:6.2,y:0},
@@ -273,13 +275,13 @@ function renderFallback2D(){
   fb.innerHTML = (worldData.map_nodes || []).map(function(n){
     var fl = river >= 1 && Number(n.floodable) === 1;
     var occ = (worldData.characters || []).filter(function(c){ return (c.current_node || c.home_node) === n.node_id; });
-    return '<div class="fb-node" style="' + (fl ? "border-color:#f85149;" : "") + '" onclick="selectNode(\'' + esc(n.node_id) + '\')"><b>' + esc(n.label) + '</b> (' + occ.length + ')' + (fl ? " · 淹没" : "") + '</div>';
+    return '<button type="button" class="fb-node" data-node-id="' + esc(n.node_id) + '" style="' + (fl ? "border-color:#f85149;" : "") + '"><b>' + esc(n.label) + '</b> (' + occ.length + ')' + (fl ? " · 淹没" : "") + '</button>';
   }).join("");
 }
 
 async function apiPost(path, body, toastId, okLabel){
   try {
-    var r = await fetch(path, { method:"POST", headers:authHdr(), body:JSON.stringify(body) });
+    var r = await fetch(path, { method:"POST", mode:"cors", headers:authHdr(), body:JSON.stringify(body) });
     var o = await r.json().catch(function(){ return {}; });
     if (!r.ok) { setToast(toastId, "HTTP " + r.status + " · " + (o.error || o.message || "拒绝"), true); return null; }
     setToast(toastId, okLabel, false);
@@ -335,7 +337,7 @@ function initThree(){
       g.traverse(function(o){ if (o.isMesh) { o.userData.nodeId = id; hitNodes.push(o); } });
       scene.add(g); t3d.nodeGroups[id] = g;
       var l = document.createElement("div"); l.className = "nlabel" + (id === selectedNodeId ? " sel" : "");
-      l.innerHTML = esc(label) + '<span class="ncnt" id="ncnt-' + id + '">0</span>';
+      l.innerHTML = esc(label) + '<span class="ncnt" id="ncnt-' + safeId(id) + '">0</span>';
       l.addEventListener("click", function(ev){ ev.stopPropagation(); selectNode(id); });
       overlay.appendChild(l); t3d.nodeLabels[id] = l;
     }
@@ -493,7 +495,7 @@ function syncTown3D(){
     counts[nid] = (counts[nid] || 0) + 1;
   });
   for (var nid in NODE_POS) {
-    var ce = document.getElementById("ncnt-" + nid);
+    var ce = document.getElementById("ncnt-" + safeId(nid));
     if (ce) ce.textContent = String(counts[nid] || 0);
   }
   var seen = {};
@@ -537,8 +539,8 @@ async function fetchTown(){
   if (document.hidden) return;
   try {
     var [wr, lr] = await Promise.all([
-      fetch("https://town.valege.cc.cd/api/world", { cache:"no-store", mode:"cors" }),
-      fetch("https://town.valege.cc.cd/api/world/log?since_seq=" + lastLogSeq, { cache:"no-store", mode:"cors" }).catch(function(){ return null; })
+      fetch(TOWN_API + "/api/world", { cache:"no-store", mode:"cors" }),
+      fetch(TOWN_API + "/api/world/log?since_seq=" + lastLogSeq, { cache:"no-store", mode:"cors" }).catch(function(){ return null; })
     ]);
     if (lr && lr.ok) {
       var ld = await lr.json().catch(function(){ return null; });
@@ -569,6 +571,10 @@ async function fetchTown(){
   }
 }
 
+document.getElementById("t-fallback").addEventListener("click", function(ev){
+  var btn = ev.target.closest("[data-node-id]");
+  if (btn) selectNode(btn.getAttribute("data-node-id"));
+});
 document.getElementById("drawer-toggle").addEventListener("click", function(){ document.getElementById("drawer").classList.toggle("open"); });
 document.getElementById("drawer-close").addEventListener("click", function(){ document.getElementById("drawer").classList.remove("open"); });
 document.getElementById("t-reset-cam").addEventListener("click", function(){ setFollow(null); t3d.tYaw = 0.35; t3d.tPitch = 0.52; t3d.tDist = 21.5; });

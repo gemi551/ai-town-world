@@ -21,6 +21,7 @@ html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,'Seg
 .pill.active{border-color:var(--accent);background:rgba(63,185,80,.22);color:#c2f7cb}
 .pill.flood{border-color:rgba(248,81,73,.75);background:rgba(70,18,22,.82);color:#ffd2cf}
 .pill.spot{border-color:rgba(210,153,34,.8);background:rgba(56,38,10,.86);color:#ffe4a3}
+.pill.stale{border-color:rgba(210,153,34,.8);background:rgba(56,38,10,.86);color:#ffe4a3}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
 .nlabel{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(11,17,15,.84);border:1px solid rgba(141,168,155,.45);color:#e8f2ed;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .nlabel.sel{border-color:#ffd27d;box-shadow:0 0 12px rgba(255,210,125,.65);color:#fff}
@@ -71,6 +72,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <span class="pill" style="font-weight:700;"><span class="dot"></span>AI Town（3D 小镇）</span>
     <span class="pill" id="t-river-hud">河水位 0 · 平稳</span>
     <span class="pill" id="t-lamp-hud">设施 ok</span>
+    <span class="pill" id="t-sync-hud" role="status" aria-live="polite">等待同步</span>
     <span class="pill spot" id="t-spot-hud" style="display:none;"></span>
   </div>
   <div class="hud-g">
@@ -94,7 +96,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   <div id="node-inspector" style="font-size:11px;color:var(--muted);padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:rgba(255,255,255,.02);margin-bottom:8px;">点击建筑查看节点详情</div>
   <input id="t-key" type="password" autocomplete="off" placeholder="粘贴 MCP_API_KEY 后即可操作" />
   <div class="row2" style="margin-top:4px;"><button type="button" class="sec" id="t-save-key">保存密钥</button><button type="button" class="sec" id="t-clear-key">清除</button></div>
-  <div class="toast" id="t-key-toast"></div>
+  <div class="toast" id="t-key-toast" role="status" aria-live="polite"></div>
   <div class="tabs">
     <button type="button" class="tab active" data-pane="pane-mv">移动</button>
     <button type="button" class="tab" data-pane="pane-ev">事件</button>
@@ -105,7 +107,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <label>居民</label><select id="mv-char"></select>
     <label>目标节点</label><select id="mv-to"></select>
     <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/move',{char_id:document.getElementById('mv-char').value,to_node:document.getElementById('mv-to').value},'t-mv-toast','移动成功')">移动角色</button>
-    <div class="toast" id="t-mv-toast"></div>
+    <div class="toast" id="t-mv-toast" role="status" aria-live="polite"></div>
     <label>新人入谷（n_bridge）</label>
     <div class="row2"><input id="nc-id" placeholder="c_new1" /><input id="nc-role" placeholder="Ferryman" /></div>
     <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/newcomer',{char_id:document.getElementById('nc-id').value.trim(),role:document.getElementById('nc-role').value.trim()},'t-mv-toast','新人入谷')">接纳新人</button>
@@ -114,12 +116,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <select id="ev-id"><option value="ev_flash_flood">山洪涨水 (24h冷却)</option><option value="ev_gen_brownout">山脊降压 (12h冷却)</option><option value="ev_missing_sack">南仓缺袋 (18h冷却)</option><option value="ev_drift_note">北岸漂流纸条 (6h冷却)</option></select>
     <div class="row2"><button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/event',{event_id:document.getElementById('ev-id').value,action:'trigger'},'t-ev-toast','已触发')">触发</button><button type="button" class="sec warn" style="margin-top:7px;" onclick="apiPost(TOWN_API + '/api/world/event',{event_id:document.getElementById('ev-id').value,action:'resolve'},'t-ev-toast','已解除')">解除</button></div>
     <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/tick',{},'t-ev-toast','Tick完成')">推进世界 Tick</button>
-    <div class="toast" id="t-ev-toast"></div>
+    <div class="toast" id="t-ev-toast" role="status" aria-live="polite"></div>
   </div>
   <div class="pane" id="pane-tx">
     <div class="row2"><select id="tx-key"><option value="water">water</option><option value="power">power</option><option value="food">food</option></select><input id="tx-delta" type="number" value="-2" /></div>
     <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/tx',{resource_key:document.getElementById('tx-key').value,delta:Number(document.getElementById('tx-delta').value),actor_id:document.getElementById('mv-char').value,idempotency_key:'town-'+Date.now()},'t-tx-toast','已入账')">提交交易</button>
-    <div class="toast" id="t-tx-toast"></div>
+    <div class="toast" id="t-tx-toast" role="status" aria-live="polite"></div>
     <div class="row2" style="margin-top:6px;"><input id="iou-d" value="c_ye" /><input id="iou-c" value="c_chen" /></div>
     <div class="row2" style="margin-top:4px;"><input id="iou-amt" type="number" value="2" /><input id="t-due-at" /></div>
     <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/iou',{debtor_id:document.getElementById('iou-d').value.trim(),creditor_id:document.getElementById('iou-c').value.trim(),resource_key:document.getElementById('tx-key').value,amount:Number(document.getElementById('iou-amt').value),due_at:document.getElementById('t-due-at').value.trim()},'t-tx-toast','欠条已登记')">登记欠条</button>
@@ -129,7 +131,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <button type="button" class="act" onclick="apiPost(TOWN_API + '/api/world/act',{actor_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('act-text').value.trim(),idempotency_key:'act-'+Date.now()},'t-say-toast','已写入日志')">记录行动/台词</button>
     <input id="gos-text" style="margin-top:6px;" maxlength="15" placeholder="散播风声（<=15字）" />
     <button type="button" class="sec" onclick="apiPost(TOWN_API + '/api/world/gossip',{author_id:document.getElementById('mv-char').value,node_id:selectedNodeId,text:document.getElementById('gos-text').value.trim()},'t-say-toast','风声已挂出')">发布风声</button>
-    <div class="toast" id="t-say-toast"></div>
+    <div class="toast" id="t-say-toast" role="status" aria-live="polite"></div>
   </div>
 </aside>
 <script>
@@ -141,6 +143,38 @@ const FETCH_TIMEOUT_MS = 8000;
 var townPollDelayMs = TOWN_POLL_BASE_MS;
 var townPollTimer = null;
 var townInFlight = false;
+var lastSyncAt = 0;
+var townOffline = (typeof navigator !== "undefined" && navigator.onLine === false);
+function classifyErr(status, err, fallback){
+  if (err && (err.name === "AbortError" || /abort/i.test(String(err.message || "")))) return "请求超时 8s";
+  if (status === 401) return "密钥缺失或无效";
+  if (status === 409) return "租约或状态冲突";
+  if (status === 429) return "冷却中或触发限流";
+  if (status === 503) return "后端暂不可用";
+  if (status) return "HTTP " + status + (fallback ? " · " + fallback : "");
+  return fallback || (err && err.message) || "网络错误";
+}
+function fmtSyncTime(ts){
+  try { return new Date(ts).toLocaleTimeString("zh-CN", { hour12: false }); }
+  catch (e) { return ""; }
+}
+function updateTownSyncBadge(){
+  var el = document.getElementById("t-sync-hud");
+  if (!el) return;
+  if (townOffline) {
+    el.classList.add("stale");
+    el.textContent = lastSyncAt ? ("离线 · 上次同步 " + fmtSyncTime(lastSyncAt)) : "网络已离线";
+    return;
+  }
+  if (!lastSyncAt) {
+    el.classList.remove("stale");
+    el.textContent = "等待同步";
+    return;
+  }
+  var stale = (Date.now() - lastSyncAt) > 15000;
+  el.classList.toggle("stale", stale);
+  el.textContent = "上次同步 " + fmtSyncTime(lastSyncAt);
+}
 var townReducedMotionMQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 var townReducedMotion = !!(townReducedMotionMQ && townReducedMotionMQ.matches);
 if (townReducedMotionMQ && typeof townReducedMotionMQ.addEventListener === "function") {
@@ -308,11 +342,11 @@ async function apiPost(path, body, toastId, okLabel){
   try {
     var r = await fetchWithTimeout(path, { method:"POST", mode:"cors", headers:authHdr(), body:JSON.stringify(body) });
     var o = await r.json().catch(function(){ return {}; });
-    if (!r.ok) { setToast(toastId, "HTTP " + r.status + " · " + (o.error || o.message || "拒绝"), true); return null; }
+    if (!r.ok) { setToast(toastId, classifyErr(r.status, null, o.error || o.message || "拒绝"), true); return null; }
     setToast(toastId, okLabel, false);
     await fetchTown();
     return o;
-  } catch(e){ setToast(toastId, "网络错误：" + e.message, true); return null; }
+  } catch(e){ setToast(toastId, classifyErr(0, e, ""), true); return null; }
 }
 
 function initThree(){
@@ -565,15 +599,15 @@ function stopTownPoll(){
 }
 function scheduleNextTownPoll(){
   stopTownPoll();
-  if (document.hidden) return;
+  if (document.hidden || townOffline) return;
   townPollTimer = setTimeout(async function(){
-    if (document.hidden) return;
+    if (document.hidden || townOffline) return;
     await fetchTown();
     scheduleNextTownPoll();
   }, townPollDelayMs);
 }
 async function fetchTown(){
-  if (document.hidden || townInFlight) return;
+  if (document.hidden || townOffline || townInFlight) return;
   townInFlight = true;
   try {
     var [wr, lr] = await Promise.all([
@@ -592,6 +626,8 @@ async function fetchTown(){
     }
     if (wr && wr.ok) {
       townPollDelayMs = TOWN_POLL_BASE_MS;
+      lastSyncAt = Date.now();
+      updateTownSyncBadge();
       showCorsBanner(false);
       renderTownData(await wr.json());
     } else {
@@ -649,12 +685,25 @@ document.addEventListener("keydown", function(ev){
 document.addEventListener("visibilitychange", function(){
   if (document.hidden) {
     stopTownPoll();
-  } else {
+  } else if (!townOffline) {
     townPollDelayMs = TOWN_POLL_BASE_MS;
     fetchTown().then(scheduleNextTownPoll);
   }
 });
-window.addEventListener("load", function(){ initThree(); fetchTown().then(scheduleNextTownPoll); });
+window.addEventListener("offline", function(){
+  townOffline = true;
+  stopTownPoll();
+  showCorsBanner(true);
+  updateTownSyncBadge();
+});
+window.addEventListener("online", function(){
+  townOffline = false;
+  townPollDelayMs = TOWN_POLL_BASE_MS;
+  updateTownSyncBadge();
+  if (!document.hidden) fetchTown().then(scheduleNextTownPoll);
+});
+setInterval(updateTownSyncBadge, 5000);
+window.addEventListener("load", function(){ initThree(); updateTownSyncBadge(); fetchTown().then(scheduleNextTownPoll); });
 
 </script>
 </body>

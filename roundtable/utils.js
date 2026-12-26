@@ -33,7 +33,7 @@ function rtStepActiveCard(delta) {
   cards.forEach(function(el, i){ el.classList.toggle("kb-active", i === rtKbCardIdx); });
   var cur = cards[rtKbCardIdx], cid = cur.getAttribute("data-card-id");
   var rm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (cur.scrollIntoView) cur.scrollView ? cur.scrollView() : cur.scrollIntoView({ behavior: rm ? "auto" : "smooth", block: "nearest" });
+  if (cur.scrollIntoView) cur.scrollIntoView({ behavior: rm ? "auto" : "smooth", block: "nearest" });
   var sel = document.getElementById("active-topic");
   if (sel && cid) sel.value = cid;
   if (typeof rtFocusTopicSeats === "function" && cid) rtFocusTopicSeats(cid);

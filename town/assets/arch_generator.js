@@ -10,16 +10,27 @@ function add(T, p, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sh = tru
   return o;
 }
 
+function cloneStoneTex(rawTex, THREE) {
+  if (!rawTex || typeof rawTex.clone !== 'function') return rawTex || undefined;
+  const cloned = rawTex.clone();
+  if (!cloned) return undefined;
+  if (cloned.wrapS !== undefined && THREE.RepeatWrapping !== undefined) {
+    cloned.wrapS = cloned.wrapT = THREE.RepeatWrapping;
+  }
+  if (cloned.repeat && typeof cloned.repeat.set === 'function') {
+    cloned.repeat.set(2, 1.5);
+  }
+  cloned.needsUpdate = true;
+  return cloned;
+}
+
 export function buildRidgeGenerator(THREE, scene, anchorPos = { x: 0, y: 0, z: 0 }) {
   const group = new THREE.Group();
   group.name = 'ridge_generator';
   group.position.set(anchorPos?.x ?? 0, anchorPos?.y ?? 0, anchorPos?.z ?? 0);
 
-  const stoneTex = typeof makeStoneTex === 'function' ? makeStoneTex(THREE) : null;
-  if (stoneTex?.wrapS !== undefined && THREE.RepeatWrapping !== undefined) {
-    stoneTex.wrapS = stoneTex.wrapT = THREE.RepeatWrapping;
-    stoneTex.repeat?.set?.(2, 1.5);
-  }
+  const rawStoneTex = typeof makeStoneTex === 'function' ? makeStoneTex(THREE) : null;
+  const stoneTex = cloneStoneTex(rawStoneTex, THREE);
 
   const sm = (color, roughness, metalness, extra) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
@@ -90,14 +101,18 @@ export function buildRidgeGenerator(THREE, scene, anchorPos = { x: 0, y: 0, z: 0
 
   if (scene?.add) scene.add(group);
 
+  let disposed = false;
   const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     if (scene?.remove) scene.remove(group);
     const geos = new Set(), mats = new Set();
     group.traverse((o) => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
-    geos.forEach((g) => g.dispose());
-    mats.forEach((m) => m.dispose());
-    stoneTex?.dispose?.();
+    geos.forEach((g) => g.dispose?.());
+    mats.forEach((m) => m.dispose?.());
   };
 
+  group.dispose = dispose;
+  group.userData.dispose = dispose;
   return { group, update, setStatus, dispose };
 }

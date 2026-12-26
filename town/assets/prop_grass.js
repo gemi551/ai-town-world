@@ -91,11 +91,16 @@ export function buildGrassTufts(THREE, scene, count = 420, seed = 909) {
     mesh.instanceMatrix.needsUpdate = true;
   };
 
+  let disposed = false;
   const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     if (scene?.remove) scene.remove(mesh);
-    geo.dispose();
-    mat.dispose();
+    geo.dispose?.();
+    mat.dispose?.();
   };
 
+  mesh.dispose = dispose;
+  mesh.userData = { ...(mesh.userData || {}), dispose };
   return { mesh, update, dispose };
 }

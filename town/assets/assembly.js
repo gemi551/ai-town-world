@@ -38,7 +38,7 @@ import { createLanternSway } from './lantern_sway.js';
 import { createWalkBob } from './walk_bob.js';
 import { buildAtmospherePack } from './atmosphere_pack.js';
 import { createEnvIbl } from './env_ibl.js';
-import { EXTRA_HOUSES, EXTRA_PATH_EDGES } from './expansion_specs.js';
+import { EXTRA_HOUSES, EXTRA_PLAZAS, EXTRA_LANTERNS, EXTRA_PATH_EDGES } from './expansion_specs.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -231,6 +231,32 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   if (plazaBoard?.group) {
     nodes.n_plaza = { id: 'n_plaza', label: '公告广场', group: plazaBoard.group, position: plazaBoard.group.position };
   }
+  if (Array.isArray(EXTRA_PLAZAS)) {
+    for (const pz of EXTRA_PLAZAS) {
+      const pw = pz.w || 2.6, pd = pz.d || 2.6;
+      const pzG = new THREE.Group();
+      pzG.name = `plaza_${pz.id}`;
+      pzG.position.set(pz.x, anchors.sampleGroundY(pz.x, pz.z), pz.z);
+      if (THREE.Mesh && THREE.BoxGeometry && THREE.MeshStandardMaterial) {
+        const bG = new THREE.BoxGeometry(pw, 0.14, pd);
+        const bM = new THREE.MeshStandardMaterial({ color: '#807c72', roughness: 0.94, metalness: 0 });
+        const bMesh = new THREE.Mesh(bG, bM);
+        bMesh.position.y = 0.03;
+        bMesh.receiveShadow = true;
+        const tG = new THREE.BoxGeometry(Math.max(1, pw - 0.52), 0.08, Math.max(1, pd - 0.52));
+        const tM = new THREE.MeshStandardMaterial({ color: '#9f9a8d', roughness: 0.88, metalness: 0 });
+        const tMesh = new THREE.Mesh(tG, tM);
+        tMesh.position.y = 0.1;
+        tMesh.receiveShadow = true;
+        pzG.add(bMesh, tMesh);
+        disposables.push(bG, bM, tG, tM);
+      }
+      scene?.add?.(pzG);
+      disposables.push(pzG);
+      nodeClearance[pz.id] = Math.max(pw, pd) * 0.5 + 0.4;
+      nodes[pz.id] = { id: pz.id, label: pz.label || pz.id, group: pzG, position: pzG.position };
+    }
+  }
   const setNoticeTexture = (texOrCanvas) => plazaBoard?.setNoticeTexture?.(texOrCanvas);
   const setNoticeData = (data) => plazaBoard?.setNoticeData?.(data);
 
@@ -301,6 +327,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     plazaBoard?.setDusk?.(atmoState.dusk);
     sky?.setDusk?.(atmoState.dusk);
     envIbl?.setDusk?.(atmoState.dusk);
+    for (let i = 0; i < lanterns.length; i++) { lanterns[i]?.setDusk?.(atmoState.dusk); lanterns[i]?.setLit?.(!atmoState.blackout); }
     atmoPack?.setState?.(atmoState);
   };
 
@@ -313,6 +340,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
       { x: bx + 1.4, z: bz + bw * 0.52, light: true },
       { x: -4.4, z: -3.0, light: false },
       { x: 4.6, z: -2.8, light: false },
+      ...(Array.isArray(EXTRA_LANTERNS) ? EXTRA_LANTERNS.map((l) => ({ x: l.x, z: l.z, light: false })) : []),
     ]) {
       const lp = safeCall(lanternFn, THREE, 2.7, lc.light);
       const lObj = asObj(lp);

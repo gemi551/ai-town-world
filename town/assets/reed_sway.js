@@ -51,16 +51,67 @@ export function buildReedSway(THREE, scene, opts = {}) {
     opacity: 0.90,
   });
 
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
   const reeds = [];
-  for (let i = 0; i < count; i++) {
-    const [x, z] = DEFAULT_SPOTS[i % DEFAULT_SPOTS.length];
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.name = `reed_sway_${i}`;
-    mesh.position.set(x, 0.02, z);
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    reeds.push({ mesh, phase: i * 1.17, rate: 0.92 + (i % 3) * 0.11 });
-    group.add(mesh);
+
+  let im = null;
+  let tmpMat = null;
+  let tmpPos = null;
+  let tmpQuat = null;
+  let tmpEuler = null;
+  let tmpScale = null;
+
+  const writeMatrix = (i, x, y, z, rx, rz) => {
+    if (tmpPos && tmpQuat && tmpEuler && tmpScale && typeof tmpMat.compose === 'function') {
+      tmpPos.set(x, y, z);
+      tmpEuler.set(rx, 0, rz);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+    } else if (typeof tmpMat.makeRotationFromEuler === 'function' && tmpEuler) {
+      tmpEuler.set(rx, 0, rz);
+      tmpMat.makeRotationFromEuler(tmpEuler);
+      tmpMat.setPosition?.(x, y, z);
+    } else if (typeof tmpMat.makeTranslation === 'function') {
+      tmpMat.makeTranslation(x, y, z);
+    } else {
+      tmpMat.setPosition?.(x, y, z);
+    }
+    im.setMatrixAt(i, tmpMat);
+  };
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, count);
+    im.name = 'reed_sway_instanced';
+    im.castShadow = false;
+    im.receiveShadow = false;
+
+    tmpMat = new THREE.Matrix4();
+    if (typeof THREE.Euler === 'function') tmpEuler = new THREE.Euler();
+    if (typeof THREE.Vector3 === 'function' && typeof THREE.Quaternion === 'function' && tmpEuler) {
+      tmpPos = new THREE.Vector3();
+      tmpQuat = new THREE.Quaternion();
+      tmpScale = new THREE.Vector3(1, 1, 1);
+    }
+
+    for (let i = 0; i < count; i++) {
+      const [x, z] = DEFAULT_SPOTS[i % DEFAULT_SPOTS.length];
+      writeMatrix(i, x, 0.02, z, 0, 0);
+      reeds.push({ x, y: 0.02, z, phase: i * 1.17, rate: 0.92 + (i % 3) * 0.11 });
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < count; i++) {
+      const [x, z] = DEFAULT_SPOTS[i % DEFAULT_SPOTS.length];
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = `reed_sway_${i}`;
+      mesh.position.set(x, 0.02, z);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      reeds.push({ mesh, phase: i * 1.17, rate: 0.92 + (i % 3) * 0.11 });
+      group.add(mesh);
+    }
   }
 
   const update = (t = 0) => {
@@ -69,6 +120,16 @@ export function buildReedSway(THREE, scene, opts = {}) {
     const isFlood = mode === 'flood';
     const amp = isFlood ? 0.155 : 0.065;
     const speed = isFlood ? 1.9 : 1.0;
+    if (im) {
+      for (let i = 0; i < reeds.length; i++) {
+        const r = reeds[i];
+        const w = sec * speed * r.rate + r.phase;
+        writeMatrix(i, r.x, r.y, r.z, Math.sin(w) * amp * 0.65, Math.cos(w * 0.9 + 0.4) * amp);
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
+
     for (let i = 0; i < reeds.length; i++) {
       const r = reeds[i];
       const w = sec * speed * r.rate + r.phase;
@@ -88,8 +149,10 @@ export function buildReedSway(THREE, scene, opts = {}) {
     if (disposed) return;
     disposed = true;
     scene.remove?.(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
+    im = null;
   };
 
   group.dispose = dispose;

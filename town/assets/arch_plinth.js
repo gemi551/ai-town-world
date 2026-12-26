@@ -1,6 +1,7 @@
 // ARC-01: Rubble-stone foundation plinth with -0.35m skirt and beveled coping ledge
 import { makeStoneTex } from "./textures.js";
 import { PALETTE } from "./palette.js";
+import { mergeStaticGeos } from "./merge_geo.js";
 
 function tintHex(key, fallback) {
   const v = PALETTE && PALETTE[key];
@@ -46,12 +47,8 @@ export function buildPlinth(THREE, w = 4.6, d = 4.0, h = 0.45, seed = 11) {
   });
 
   // Main foundation body: y in [-0.35, h - COPING_H]
+  const bodyY = -SKIRT_DEPTH + bodyH * 0.5;
   const bodyGeo = new THREE.BoxGeometry(baseW, bodyH, baseD);
-  const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-  bodyMesh.position.y = -SKIRT_DEPTH + bodyH * 0.5;
-  bodyMesh.castShadow = true;
-  bodyMesh.receiveShadow = true;
-  group.add(bodyMesh);
 
   // Subtle beveled top coping ledge: top surface exact at y = h
   const copingW = baseW + 0.12;
@@ -62,37 +59,82 @@ export function buildPlinth(THREE, w = 4.6, d = 4.0, h = 0.45, seed = 11) {
     metalness: 0.0,
   });
 
+  const copingY = h - COPING_H * 0.5;
   const copingGeo = new THREE.BoxGeometry(copingW, COPING_H, copingD);
-  const copingMesh = new THREE.Mesh(copingGeo, copingMat);
-  copingMesh.position.y = h - COPING_H * 0.5;
-  copingMesh.castShadow = true;
-  copingMesh.receiveShadow = true;
-  group.add(copingMesh);
 
   // Four slim chamfered trim strips just beneath the coping edge for a stepped profile
   const trimH = 0.03;
   const trimGeoFB = new THREE.BoxGeometry(baseW + 0.06, trimH, 0.06);
   const trimGeoLR = new THREE.BoxGeometry(0.06, trimH, baseD + 0.06);
   const trimY = h - COPING_H - trimH * 0.5;
-  for (const s of [-1, 1]) {
-    const fb = new THREE.Mesh(trimGeoFB, copingMat);
-    fb.position.set(0, trimY, s * (baseD * 0.5));
-    fb.receiveShadow = true;
-    group.add(fb);
-    const lr = new THREE.Mesh(trimGeoLR, copingMat);
-    lr.position.set(s * (baseW * 0.5), trimY, 0);
-    lr.receiveShadow = true;
-    group.add(lr);
+
+  // Shared geometries (trimGeoFB, trimGeoLR) MUST use dispose: false to avoid double-free
+  const bodyItems = [{ geo: bodyGeo, y: bodyY, dispose: false }];
+  const copingItems = [
+    { geo: copingGeo, y: copingY, dispose: false },
+    { geo: trimGeoFB, y: trimY, z: -baseD * 0.5, dispose: false },
+    { geo: trimGeoLR, x: -baseW * 0.5, y: trimY, dispose: false },
+    { geo: trimGeoFB, y: trimY, z: baseD * 0.5, dispose: false },
+    { geo: trimGeoLR, x: baseW * 0.5, y: trimY, dispose: false },
+  ];
+
+  const mergedBody = mergeStaticGeos(THREE, bodyItems);
+  const mergedCoping = mergedBody ? mergeStaticGeos(THREE, copingItems) : null;
+
+  const geos = [];
+  if (mergedBody && mergedCoping) {
+    bodyGeo.dispose?.();
+    copingGeo.dispose?.();
+    trimGeoFB.dispose?.();
+    trimGeoLR.dispose?.();
+
+    geos.push(mergedBody, mergedCoping);
+
+    const bodyMesh = new THREE.Mesh(mergedBody, bodyMat);
+    bodyMesh.name = "plinth_body";
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    group.add(bodyMesh);
+
+    const copingMesh = new THREE.Mesh(mergedCoping, copingMat);
+    copingMesh.name = "plinth_coping";
+    copingMesh.castShadow = true;
+    copingMesh.receiveShadow = true;
+    group.add(copingMesh);
+  } else {
+    mergedBody?.dispose?.();
+    mergedCoping?.dispose?.();
+    geos.push(bodyGeo, copingGeo, trimGeoFB, trimGeoLR);
+
+    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+    bodyMesh.position.y = bodyY;
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    group.add(bodyMesh);
+
+    const copingMesh = new THREE.Mesh(copingGeo, copingMat);
+    copingMesh.position.y = copingY;
+    copingMesh.castShadow = true;
+    copingMesh.receiveShadow = true;
+    group.add(copingMesh);
+
+    for (const s of [-1, 1]) {
+      const fb = new THREE.Mesh(trimGeoFB, copingMat);
+      fb.position.set(0, trimY, s * (baseD * 0.5));
+      fb.receiveShadow = true;
+      group.add(fb);
+      const lr = new THREE.Mesh(trimGeoLR, copingMat);
+      lr.position.set(s * (baseW * 0.5), trimY, 0);
+      lr.receiveShadow = true;
+      group.add(lr);
+    }
   }
 
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    bodyGeo.dispose?.();
-    copingGeo.dispose?.();
-    trimGeoFB.dispose?.();
-    trimGeoLR.dispose?.();
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
     bodyMat.dispose?.();
     copingMat.dispose?.();
   };

@@ -179,6 +179,13 @@ function defaultSkeletonBoard() {
   };
 }
 
+function normalizeReplyToSeq(val) {
+  if (val === undefined || val === null || val === "" || val === "null") return null;
+  var n = Number(val);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) return null;
+  return n;
+}
+
 function mergeUniqueMessages(baseMsgs, apiMsgs, localMsgs) {
   var out = [];
   var seenKey = {};
@@ -194,7 +201,9 @@ function mergeUniqueMessages(baseMsgs, apiMsgs, localMsgs) {
       return;
     }
     seenKey[key] = true;
-    out.push(Object.assign({}, m, { _source: m._source || source }));
+    var replySeq = normalizeReplyToSeq(m.reply_to_seq);
+    if (replySeq === null) replySeq = normalizeReplyToSeq(m.reply_to);
+    out.push(Object.assign({}, m, { reply_to_seq: replySeq, _source: m._source || source }));
   }
   (baseMsgs || []).forEach(function(m) { add(m, "static"); });
   (apiMsgs || []).forEach(function(m) { add(m, "d1"); });
@@ -344,13 +353,15 @@ async function rtPost(path, payload) {
     if (idem && ov.messages.some(function(m) { return m.idempotency_key === idem; })) {
       return { ok: true, status: 200, data: { duplicate: true }, errorMsg: "" };
     }
+    var replyToSeq = normalizeReplyToSeq(p.reply_to_seq);
+    if (replyToSeq === null) replyToSeq = normalizeReplyToSeq(p.reply_to);
     var msg = {
       seq: Number(merged.latest_seq || 0) + 1,
       card_id: p.card_id || (merged.cards[0] && merged.cards[0].id) || "rt-loc-1",
       role: p.role || "observer",
       author: p.author || p.role || "主持人",
       kind: p.kind || "debate",
-      reply_to: p.reply_to || null,
+      reply_to_seq: replyToSeq,
       content: String(p.content || "").trim(),
       raw_code: p.raw_code || "",
       idempotency_key: idem || "",

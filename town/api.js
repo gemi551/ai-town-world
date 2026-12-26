@@ -152,6 +152,14 @@ async function withBtnLock(btn, fn){
   try { return await fn(); }
   finally { if (btn) { btn.disabled = (authConfigured === false && btn.classList.contains("write-btn")); btn.removeAttribute("aria-busy"); } }
 }
+var pendingIdemKey = new Map();
+var IDEM_BACKOFF_MS = [400, 900];
+var TERMINAL_4XX = { 400:1, 401:1, 403:1, 404:1, 409:1, 422:1 };
+function makeIdemSig(path, payload){
+  var clean = Object.assign({}, payload || {});
+  delete clean.idempotency_key;
+  return "POST|" + String(path) + "|" + JSON.stringify(clean);
+}
 async function apiPost(path, body, toastId, okLabel, btn){
   if (demoMode) {
     setToast(toastId, "剧本回放模式（离线沙盒）：已拦截写入请求", true);
@@ -161,19 +169,52 @@ async function apiPost(path, body, toastId, okLabel, btn){
     setToast(toastId, "自由漫游 · 晨光小镇本地沙盒模式（远端写入暂未开启）", false);
     return null;
   }
+  var isIdem = /\/api\/world\/(tx|act)\b/.test(String(path));
   var payload = Object.assign({}, body || {});
-  if (/\/api\/world\/(tx|act)\b/.test(String(path)) && !payload.idempotency_key) {
-    payload.idempotency_key = makeIdempotencyKey(/\/act\b/.test(String(path)) ? "act" : "tx");
+  var sig = isIdem ? makeIdemSig(path, payload) : "";
+  if (isIdem) {
+    if (payload.idempotency_key) {
+      pendingIdemKey.set(sig, payload.idempotency_key);
+    } else if (pendingIdemKey.has(sig)) {
+      payload.idempotency_key = pendingIdemKey.get(sig);
+    } else {
+      var k = makeIdempotencyKey(/\/act\b/.test(String(path)) ? "act" : "tx");
+      pendingIdemKey.set(sig, k);
+      payload.idempotency_key = k;
+    }
   }
   return withBtnLock(btn, async function(){
-    try {
-      var r = await fetchWithTimeout(path, { method:"POST", mode:"cors", headers:authHdr(), body:JSON.stringify(payload) });
-      var o = await r.json().catch(function(){ return {}; });
-      if (!r.ok) { setToast(toastId, classifyErr(r.status, null, o.error || o.message || "拒绝"), true); return null; }
-      setToast(toastId, okLabel, false);
-      await fetchTown();
-      return o;
-    } catch(e){ setToast(toastId, classifyErr(0, e, ""), true); return null; }
+    var maxRetries = isIdem ? IDEM_BACKOFF_MS.length : 0;
+    for (var attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        var r = await fetchWithTimeout(path, { method:"POST", mode:"cors", headers:authHdr(), body:JSON.stringify(payload) });
+        var o = await r.json().catch(function(){ return {}; });
+        if (r.ok) {
+          if (isIdem) pendingIdemKey.delete(sig);
+          setToast(toastId, okLabel, false);
+          await fetchTown();
+          return o;
+        }
+        if (isIdem && r.status >= 500 && attempt < maxRetries) {
+          await new Promise(function(res){ setTimeout(res, IDEM_BACKOFF_MS[attempt]); });
+          continue;
+        }
+        if (isIdem && (TERMINAL_4XX[r.status] || (r.status >= 400 && r.status < 500) || attempt >= maxRetries)) {
+          pendingIdemKey.delete(sig);
+        }
+        setToast(toastId, classifyErr(r.status, null, o.error || o.message || "拒绝"), true);
+        return null;
+      } catch(e){
+        if (isIdem && attempt < maxRetries) {
+          await new Promise(function(res){ setTimeout(res, IDEM_BACKOFF_MS[attempt]); });
+          continue;
+        }
+        if (isIdem) pendingIdemKey.delete(sig);
+        setToast(toastId, classifyErr(0, e, ""), true);
+        return null;
+      }
+    }
+    return null;
   });
 }
 
@@ -200,9 +241,48 @@ async function fetchTown(){
     if (lr && lr.ok) {
       var ld = await lr.json().catch(function(){ return null; });
       if (ld) {
-        if (Array.isArray(ld.entries) && ld.entries.length > 0) logEntries = logEntries.concat(ld.entries).slice(-30);
+        var maxEntrySeq = -Infinity;
+        if (Array.isArray(ld.entries) && ld.entries.length > 0) {
+          var seenSeq = new Set();
+          var merged = [];
+          for (var i = 0; i < logEntries.length; i++) {
+            var ex = logEntries[i];
+            if (!ex) continue;
+            var es = Number(ex.seq);
+            if (isFinite(es)) {
+              if (!seenSeq.has(es)) {
+                seenSeq.add(es);
+                merged.push(ex);
+                if (es > maxEntrySeq) maxEntrySeq = es;
+              }
+            } else {
+              merged.push(ex);
+            }
+          }
+          for (var j = 0; j < ld.entries.length; j++) {
+            var ne = ld.entries[j];
+            if (!ne) continue;
+            var ns = Number(ne.seq);
+            if (isFinite(ns)) {
+              if (!seenSeq.has(ns)) {
+                seenSeq.add(ns);
+                merged.push(ne);
+              }
+              if (ns > maxEntrySeq) maxEntrySeq = ns;
+            }
+          }
+          merged.sort(function(a, b){
+            var sa = Number(a && a.seq), sb = Number(b && b.seq);
+            if (isFinite(sa) && isFinite(sb)) return sa - sb;
+            if (isFinite(sa)) return -1;
+            if (isFinite(sb)) return 1;
+            return 0;
+          });
+          logEntries = merged.slice(-30);
+        }
         var nextSeq = Number(ld.latest_seq);
-        if (isFinite(nextSeq) && nextSeq > lastLogSeq) lastLogSeq = nextSeq;
+        var finiteLatestSeq = isFinite(nextSeq) ? nextSeq : lastLogSeq;
+        lastLogSeq = Math.max(lastLogSeq, finiteLatestSeq, maxEntrySeq);
       }
     }
     if (wr && wr.ok) {

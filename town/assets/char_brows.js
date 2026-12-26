@@ -7,6 +7,8 @@ const MOOD_PRESETS = Object.freeze({
   curious: { ly: 0.016, ry: -0.006, lz: 0.18, rz: 0.04 },
   stern: { ly: -0.012, ry: -0.012, lz: -0.18, rz: 0.18 },
   angry: { ly: -0.018, ry: -0.018, lz: -0.34, rz: 0.34 },
+  anxious: { ly: 0.008, ry: 0.008, lz: 0.28, rz: -0.28 },
+  alert: { ly: -0.008, ry: -0.008, lz: -0.1, rz: 0.1 },
 });
 
 function resolveBrowColor(input) {
@@ -92,12 +94,14 @@ export function buildCharBrows(THREE, browColor = '#3a2e26', mood = 'neutral') {
   group.add(leftBrow, rightBrow);
 
   const setMood = (moodName = 'neutral') => {
-    const preset = MOOD_PRESETS[moodName] || MOOD_PRESETS.neutral;
+    const key = typeof moodName === 'string' ? moodName.trim().toLowerCase() : '';
+    const resolved = Object.prototype.hasOwnProperty.call(MOOD_PRESETS, key) ? key : 'neutral';
+    const preset = MOOD_PRESETS[resolved];
     leftBrow.position.y = baseY + preset.ly;
     rightBrow.position.y = baseY + preset.ry;
     leftBrow.rotation.z = preset.lz;
     rightBrow.rotation.z = preset.rz;
-    group.userData.mood = MOOD_PRESETS[moodName] ? moodName : 'neutral';
+    group.userData.mood = resolved;
   };
 
   setMood(mood);

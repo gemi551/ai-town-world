@@ -139,7 +139,7 @@ if(open){render();stop();if(typeof setInterval==="function"&&R&&R.document)tm=se
 else{stop();if(rf&&ui&&ui.t)ui.t.focus?.();}
 return open;
 }
-function onKey(e){if(open&&e&&e.key==="Escape"&&!ed(e.target)&&!ed(R?.document?.activeElement))toggle(false,true);}
+function onKey(e){if(!e||ed(e.target)||ed(R?.document?.activeElement))return;if(open&&e.key==="Escape"){toggle(false,true);return;}if((e.key==="m"||e.key==="M")&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){e.preventDefault?.();toggle(!open,open);}}
 function mount(){
 var d=R&&R.document;if(!d||!d.body||!d.createElement)return null;
 addCss(d);var ex=d.getElementById?.(RID);if(ex)return ex;
@@ -152,7 +152,7 @@ h.appendChild(c);h.appendChild(x);
 var s=sv(d,"svg",{class:"mm-s",viewBox:"0 0 "+W+" "+H,width:W,height:H,role:"img"});
 var l=d.createElement("div");l.className="mm-l";
 p.appendChild(h);p.appendChild(s);p.appendChild(l);
-var t=d.createElement("button");t.type="button";t.className="mm-t";t.setAttribute("data-minimap","toggle");t.setAttribute("aria-expanded",open?"true":"false");t.textContent="地图 / 跳转";t.addEventListener?.("click",function(){toggle();});
+var t=d.createElement("button");t.type="button";t.className="mm-t";t.setAttribute("data-minimap","toggle");t.setAttribute("aria-expanded",open?"true":"false");t.textContent="地图 / 跳转";t.title="地图 / 跳转 (M)";t.addEventListener?.("click",function(){toggle();});
 w.appendChild(p);w.appendChild(t);d.body.appendChild(w);
 ui={w:w,p:p,s:s,l:l,c:c,t:t};
 if(bD!==d&&typeof d.addEventListener==="function"){bD=d;d.addEventListener("keydown",onKey);}

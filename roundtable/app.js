@@ -16,14 +16,21 @@ var SEAT_META = {
 };
 var rtAct = function() { return typeof AiTownRoundtableActions !== "undefined" ? AiTownRoundtableActions : null; };
 
+function _utcMs(iso) {
+  if (typeof parseUtcMs === "function") return parseUtcMs(iso);
+  var s = String(iso || "").trim();
+  if (!s) return NaN;
+  if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) s = s.replace(" ", "T") + "Z";
+  return Date.parse(s);
+}
 function fmtTime(iso) {
   if (!iso) return "";
-  try { return new Date(iso).toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" }); }
+  try { var ms = _utcMs(iso); return isFinite(ms) ? new Date(ms).toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" }) : iso; }
   catch (e) { return iso; }
 }
 function fmtLeaseLeft(iso) {
   if (!iso) return "";
-  var ms = new Date(iso).getTime() - Date.now();
+  var ms = _utcMs(iso) - Date.now();
   return !isFinite(ms) || ms <= 0 ? "" : Math.ceil(ms / 1000) + "s";
 }
 function seatRoleFor(msg) {
@@ -239,7 +246,7 @@ function submitChatReply() {
     if (replyQuote && replyQuote.card_id && topicFilter !== "all" && topicFilter !== replyQuote.card_id) topicFilter = replyQuote.card_id;
     ta.value = ""; autoGrowTextarea(ta); saveDraft(); clearReplyQuote();
     if ($id("reply-raw-code")) $id("reply-raw-code").value = "";
-    await fetchBoard(); scrollChatBottom(true);
+    await fetchBoard(); scrollChatBottom(true); if (ta && !document.hidden) ta.focus();
   });
 }
 
@@ -248,7 +255,7 @@ function submitChatReply() {
   var ta = $id("reply-content");
   if (ta) {
     ta.addEventListener("input", function() { autoGrowTextarea(ta); saveDraft(); });
-    ta.addEventListener("keydown", function(e) { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); submitChatReply(); } });
+    ta.addEventListener("keydown", function(e) { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); submitChatReply(); } else if (e.key === "Escape" && replyQuote) { e.preventDefault(); clearReplyQuote(); } });
   }
   on("reply-quote-cancel", "click", clearReplyQuote);
 
@@ -273,7 +280,7 @@ function submitChatReply() {
             seatFilter = "all";
             if(hadSeat){var sb=$id("seat-filter-bar"),bs=sb?sb.querySelectorAll("[data-seat-filter]"):[];for(var bi=0;bi<bs.length;bi++){var onA=bs[bi].getAttribute("data-seat-filter")==="all";bs[bi].classList.toggle("active",onA);bs[bi].setAttribute("aria-pressed",onA?"true":"false");}setToast("reply-toast","已重置席位筛选为全部以定位引用");}
             if (typeof rtSearchQuery !== "undefined") rtSearchQuery = "";
-            var sEl = $id("rt-search"); if (sEl) sEl.value = "";
+            var sEl = $id("rt-search-input"); if (sEl) sEl.value = "";
             if (lastBoardData) renderBoard(lastBoardData);
           }
         };
@@ -406,7 +413,7 @@ document.addEventListener("visibilitychange", function() {
 });
 window.addEventListener("offline", function() { rtOffline = true; stopPoll(); updateRtSyncBadge(); });
 window.addEventListener("online", function() { rtOffline = false; updateRtSyncBadge(); if (pollEnabled && !document.hidden) fetchBoard().then(scheduleNextPoll); });
-var leaseTimer=null;function startLeaseTimer(){if(leaseTimer===null)leaseTimer=setInterval(function(){if(!document.hidden)updateLeaseCountdowns();},1000);}function stopLeaseTimer(){if(leaseTimer!==null){clearInterval(leaseTimer);leaseTimer=null;}}startLeaseTimer();window.addEventListener("pagehide",stopLeaseTimer);window.addEventListener("pageshow",function(e){if(e&&e.persisted)startLeaseTimer();});
+var leaseTimer=null;function startLeaseTimer(){if(leaseTimer===null)leaseTimer=setInterval(function(){if(!document.hidden)updateLeaseCountdowns();},1000);}function stopLeaseTimer(){if(leaseTimer!==null){clearInterval(leaseTimer);leaseTimer=null;}}startLeaseTimer();window.addEventListener("pagehide",function(){stopLeaseTimer();stopPoll();});window.addEventListener("pageshow",function(e){if(e&&e.persisted){startLeaseTimer();if(pollEnabled&&!rtOffline&&!document.hidden)scheduleNextPoll();}});
 if (typeof initRtFilterAndKeys === "function") initRtFilterAndKeys();
 if (typeof wireRtDigestExport === "function") wireRtDigestExport();
 updateRtSyncBadge();

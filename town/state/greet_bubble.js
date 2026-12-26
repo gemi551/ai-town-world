@@ -59,7 +59,7 @@ function show(charId,text,opts){
 var id=charId==null?"":String(charId);
 var name=safeName(id);
 var msg=normText(text);
-var dur=(opts&&typeof opts.durationMs==="number"&&opts.durationMs>0)?opts.durationMs:3200;
+var dur=(opts&&typeof opts.durationMs==="number"&&opts.durationMs>0)?opts.durationMs:3500;
 var el=mount();
 if(el){
 var nm=el.querySelector?.(".greet-bubble-name");
@@ -67,6 +67,8 @@ var tx=el.querySelector?.(".greet-bubble-text");
 if(nm)nm.textContent=name;
 if(tx)tx.textContent=msg;
 el.hidden=false;
+el.removeAttribute?.("hidden");
+void el.offsetWidth;
 el.classList?.add?.("is-visible");
 }
 last={charId:id,name:name,text:msg,visible:true};

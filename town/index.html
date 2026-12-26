@@ -130,6 +130,12 @@
   </div>
   <div id="t-res-mini" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;"></div>
   <div id="node-inspector" style="font-size:11px;color:var(--muted);padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:rgba(255,255,255,.02);margin-bottom:8px;line-height:1.5;">点击建筑查看节点详情</div>
+  <div class="signpost-box" id="signpost-box" role="region" aria-label="本地沙盒自定义路牌">
+    <div class="sp-head"><span>木质路牌（本地沙盒）</span><span id="signpost-target">节点：公告广场</span></div>
+    <div class="row2"><input id="signpost-text" maxlength="15" placeholder="留字（<=15字，免密钥）" /><button type="button" class="sec" id="signpost-place-btn">插路牌</button></div>
+    <div class="toast" id="signpost-toast" role="status" aria-live="polite"></div>
+    <ul class="sub-list" id="signpost-list"><li class="sub-empty">暂无自定义路牌（仅本地沙盒生效）</li></ul>
+  </div>
   <input id="t-key" type="password" autocomplete="off" placeholder="粘贴 MCP_API_KEY 后即可操作" />
   <div class="row2" style="margin-top:4px;"><button type="button" class="sec" id="t-save-key">保存密钥</button><button type="button" class="sec" id="t-clear-key">清除</button></div>
   <div class="toast" id="t-key-toast" role="status" aria-live="polite"></div>
@@ -178,6 +184,7 @@
 <script src="./data.js"></script>
 <script src="./api.js"></script>
 <script src="./planner.js"></script>
+<script src="./fx.js"></script>
 <script src="./scene.js"></script>
 <script src="./app.js"></script>
 </body>

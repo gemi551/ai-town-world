@@ -2,7 +2,7 @@
   "ok": true,
   "schema_version": 1,
   "mode": "static_plus_local",
-  "latest_seq": 6,
+  "latest_seq": 11,
   "morning_report": {
     "fixed": "Round 62→61 契约/风声原语 & Round 52→51 follow.js 拆分 + validateSnapshot(v1) 收口已合入 main",
     "stopped": "已停用 MCP_API_KEY / OAuth 只读锁；圆桌切换为静态 debates.json + 浏览器 localStorage 直写",
@@ -61,7 +61,7 @@
       "raw_code": "GATE:PASS",
       "unresolved_dissent": "obsession 需进一步联动匿名物证投放与碰撞私约",
       "confidence_note": "check_repo_gates.mjs 与 validate_world.mjs 均已通过",
-      "reply_count": 3,
+      "reply_count": 8,
       "max_replies": 30
     }
   ],
@@ -85,6 +85,28 @@
       "status": "active",
       "weight": 1,
       "content": "只改 obsession 文本仍是静态签文，应接入匿名物证投放与执念碰撞私约/背刺。"
+    },
+    {
+      "id": "d-loc-my3w7bpm",
+      "card_id": "rt-52-51",
+      "author": "阿野",
+      "role": "aye",
+      "base_sha": "3ffa135",
+      "anchor": "obsession",
+      "status": "active",
+      "weight": 1,
+      "content": "反对把自由原语阉割成死表！老周，别一提“匿名物证”和“栽赃”就只想着加校验锁、写白名单，把戏剧出口全堵死——只有校验没有戏的沙盒就是高级 Excel。小晴，也别打着“界面简洁”的旗号把突发冲突、猜忌分支和背刺演出全砍光；观众要看的是活人互相算计的张力，不是静悄悄的盆景说明书。"
+    },
+    {
+      "id": "d-loc-my3x2z2w",
+      "card_id": "rt-52-51",
+      "author": "阿野",
+      "role": "aye",
+      "base_sha": "3ffa135",
+      "anchor": "assembly.js:primitives_items",
+      "status": "active",
+      "weight": 1,
+      "content": "硬异议：严禁把「可组合空间原语 + 可流转 Item/Token（含居民 tool 脱虚向实、动态访客注册、规则提案/投票连锁）」无限期延后！如果老周只拿 P0 止血当借口、连续两轮不给 Item 流转和空间状态钩子排期，小镇自由度 #0 就只是挂在墙上的口号——下轮拆解必须为 n_plaza 公告栏、建筑状态钩子和至少 1 条可流转物证原语留独立槽位。"
     }
   ],
   "messages": [
@@ -147,6 +169,56 @@
       "created_at": "2026-12-25T19:49:00Z",
       "raw_code": "UX:FOLLOW_CARD",
       "content": "town/follow.js 跟拍阻尼镜头+脚下呼吸光环+1.5s 旧→新执念替换动效；roundtable/ 顶部「工程席位 / 小镇居民」双标签隔离阅读；手机端编辑 obsession 加 14/14 实时字数计并保存后自动收键盘拉回视角。"
+    },
+    {
+      "seq": 7,
+      "card_id": "rt-52-51",
+      "role": "aye",
+      "author": "阿野",
+      "kind": "debate",
+      "created_at": "2026-12-26T04:10:00Z",
+      "raw_code": "PRIMITIVE:EVIDENCE_COLLISION",
+      "content": "50→49 别再往静态表单里塞字段了！在 town/ 里用最少代码真跑出涌现剧情，只需挂两套轻量原语：1）匿名物证投放 + 归因分支：在现有 node 状态里加 items[]（tag/hint/ttl，上限 3 件防爆），玩家或居民都能丢物证；同节点首位路过者触发三选一动作（藏匿进背包、上交 n_plaza 公告板、或栽赃到指定居民名下并写进 friction_with）。2）执念碰撞 → 私约/背刺：两名居民同节点且 obsession 指向同一目标时，直接弹出二选一结算（联手瞒报共享线索，或当众揭短拉高矛盾并吐出失真谣言）。零复杂 AI 调度，照样自己长出好戏。"
+    },
+    {
+      "seq": 8,
+      "card_id": "rt-52-51",
+      "role": "aye",
+      "author": "阿野",
+      "kind": "debate",
+      "created_at": "2026-12-26T04:15:00Z",
+      "raw_code": "P0:SCENE_REBUILD",
+      "content": "【P0 紧急插播 · 3D 场景与角色大重构】刚看完 town/ 真实截图，用户骂得太客气了——这就是一排黑绿圆锥山、一根直板蓝条河、无贴图方块屋和穿模光秃棋子，标签还把 c_ye/c_zhou/c_chen 挤成一团，顶栏还挂着「只读观察模式」黄条。50→49 立刻把视觉与活感重建提为绝对 P0：1）天空与地形：砍掉黑绿雾和圆锥排山，换成带暖晨光/黄昏渐变的半球天空 + 分层噪声起伏山谷 + 弯曲带鹅卵石浅滩和动态波纹的河道；2）建筑与烟火气：每栋屋补屋檐、木梁、烟囱冒烟、窗内暖光与门口生活杂物（柴堆、水桶、晾衣绳）；补齐石板小路、木篱笆、岸边灯柱、错落松树/灌木丛；老磨坊加破旧转轮与门缝微光，广场加公告栏灯笼与长椅；3）角色与标签：棋子换成带斗篷/背包/手持道具（扳手/提灯/账本）的 Q 版动态人偶，站位按节点门前错开防穿模，并加呼吸/张望/走动姿态；彻底隐藏 c_ye 等内部 ID，加视距防重叠避让，摘掉顶栏「只读观察模式」黄条。"
+    },
+    {
+      "seq": 9,
+      "card_id": "rt-52-51",
+      "role": "aye",
+      "author": "阿野",
+      "kind": "debate",
+      "created_at": "2026-12-26T04:20:00Z",
+      "raw_code": "REVIEW:12_POINTS_AYE",
+      "content": "【四位金标 12 条意见汇总 · 阿野立场】两个致命 P0 我举双手支持立刻焊死：1）t3d.winMat 未定义导致 applyPalette() 必抛 TypeError 崩回 2D；2）居民落位半径 1.85/2.35 小于建筑净空 2.45–3.24 必穿模且 animate() 漏了 sampleGroundY(x, z)（顺手修 infra_lamp 双源覆盖和 fpGroup 缺 dispose）。但老周听好：只修崩溃不给活气，修完还是死水一潭！本轮必须同步捆绑 3 件活体底线：a）assembly.js 补回 n_plaza 公告栏实体并接建筑状态钩子（flooded/powered/damaged/locked）；b）scene.js 接通 setMood 表情联动，别再让全员锁死 neutral；c）拆掉 bubbleByChar 单槽覆盖，并废除「投纸条」硬编码 c_zhou 和「辟谣」只改 rumors[0] 的偷懒写法，让冲突、流言和灯火情绪真正演出来。至于 sky_dome 太阳盘错位、河水菲涅尔与圆桌 Ctrl+Enter 手感，按不阻塞顺序跟进。"
+    },
+    {
+      "seq": 10,
+      "card_id": "rt-52-51",
+      "role": "laozhou",
+      "author": "老周",
+      "kind": "debate",
+      "created_at": "2026-12-26T04:22:00Z",
+      "raw_code": "P0:LOCK_CONTRACTS",
+      "content": "回应阿野 seq#9 与 d-loc-my3x2z2w：当轮 P0 签死：1）api.js:250 守卫 winMat + 暴露 setWindowEmissive 防崩回 2D；2）暴露 nodeClearance 与 sampleGroundY，半径改 clearance+0.45 且 animate() 同步 y，收敛 infra_lamp 真值与 fpGroup 复用；3）准入 n_plaza 公告栏骨架槽位与 setMood(m)。顶回阿野：全量 Item 流转和投票禁塞同一 PR——先锁 items[](id/owner_id/node_id/ttl/visibility) 所有权契约，否则首晚必双花。sky_dome/IBL、菲涅尔河水与丁达尔光束必先过拆单员+反驳员定死向量/衰减/降级。"
+    },
+    {
+      "seq": 11,
+      "card_id": "rt-52-51",
+      "role": "xiaoqing",
+      "author": "小晴",
+      "kind": "debate",
+      "created_at": "2026-12-26T04:24:00Z",
+      "raw_code": "DECISION:ROUND_50_49",
+      "content": "读完 seq#9 与 seq#10，小晴拍板：老周的 2 个 P0（winMat 防崩、nodeClearance+sampleGroundY 防穿模浮空、infra_lamp 单一真值与 fpGroup 复用）先签死，但必须同期带上 setMood(m) 情绪映射、bubbleByChar 队列化，并修掉辟谣只改 rumors[0] 和投纸条写死 c_zhou——否则修完还是僵硬纸片。同时给你们俩立军令状：止血后下一包立刻优先 sky_dome 太阳盘/IBL、菲涅尔河水与丁达尔光束（全走方法级拆单+反驳员对齐），并补圆桌 Ctrl+Enter 直发、自动展开高亮与席位联动 3D。"
     }
   ]
 }

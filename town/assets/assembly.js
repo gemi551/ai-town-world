@@ -170,6 +170,10 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   nodes.n_gen = { id: 'n_gen', label: '山脊发电机', group: generator.group, position: generator.group.position };
   disposables.push(generator);
 
+  const fx = 3.6;
+  const fz = anchors.getRiverCenterZ(fx);
+  nodes.n_ford = { id: 'n_ford', label: '易淹浅滩渡口', position: { x: fx, y: waterY, z: fz } };
+
   // 3. Bridge spanning the curved river at x = -2.2
   const bx = -2.2;
   const bz = anchors.getRiverCenterZ(bx);

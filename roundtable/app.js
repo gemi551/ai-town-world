@@ -278,7 +278,7 @@ $id("cards-container").innerHTML =
 } else {
 var visCards = (typeof rtCardMatchesFilter === "function") ? cardsArr.filter(function(c){ return rtCardMatchesFilter(c, msgsBy[c.id] || []); }) : cardsArr;
 if (!visCards.length) {
-$id("cards-container").innerHTML = '<div class="filter-empty-note">当前状态或搜索条件下无匹配议题。</div>';
+$id("cards-container").innerHTML = '<div class="filter-empty-note">当前状态或搜索条件下无匹配议题。<button type="button" class="sf-btn rt-reset-btn" data-rt-reset-filter="1">一键清空筛选</button></div>';
 } else {
 $id("cards-container").innerHTML = visCards.map(function(c){
 var allCardMsgs = msgsBy[c.id] || [];

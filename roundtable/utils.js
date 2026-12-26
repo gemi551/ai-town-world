@@ -68,6 +68,12 @@ function initRtFilterAndKeys() {
       if (lastBoardData) renderBoard(lastBoardData);
     });
   }
+  var cc = document.getElementById("cards-container");
+  if (cc) {
+    cc.addEventListener("click", function(ev){
+      if (ev.target.closest("[data-rt-reset-filter]")) rtResetFilters();
+    });
+  }
   document.addEventListener("keydown", function(ev){
     var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
     var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ev.target && ev.target.isContentEditable);
@@ -116,4 +122,22 @@ function wireRtDigestExport() {
       var st2 = document.getElementById("sync-status"); if (st2) st2.textContent = "导出失败";
     }
   });
+}
+
+function rtResetFilters() {
+  rtStatusFilter = "all";
+  rtSearchQuery = "";
+  rtKbCardIdx = -1;
+  var inp = document.getElementById("rt-search-input");
+  if (inp) inp.value = "";
+  var bar = document.getElementById("rt-status-bar");
+  if (bar) {
+    var btns = bar.querySelectorAll("[data-status-filter]");
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute("data-status-filter") === "all";
+      btns[i].classList.toggle("active", on);
+      btns[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+  if (lastBoardData) renderBoard(lastBoardData);
 }

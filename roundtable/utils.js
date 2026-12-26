@@ -103,6 +103,7 @@ function buildRtDigestMd() {
   var d = (typeof lastRtBoardData !== "undefined" && lastRtBoardData) ? lastRtBoardData : { cards: [], dissents: [] };
   var cs = d.cards || [], ds = d.dissents || [];
   function clean(s){ return String(s == null ? "" : s).replace(/[\r\n]+/g, " ").replace(/[<>]/g, "").replace(/char_secrets?/gi, "").trim(); }
+  function clipSafe(s, n){ var t = clean(s); if (t.length <= n) return t; var end = n; if (end > 0 && /[a-zA-Z0-9_]/.test(t.charAt(end - 1))) { while (end < t.length && /[a-zA-Z0-9_]/.test(t.charAt(end))) end++; } return t.slice(0, end); }
   var out = ["# Roundtable 交锋摘要", "", "> 生成时间：" + new Date().toISOString() + " · 议题 " + cs.length + " · 异议 " + ds.length + " · 最新 seq #" + (typeof lastSeq !== "undefined" ? lastSeq : 0), ""];
   if (!cs.length) { out.push("暂无议题数据（请先刷新同步圆桌）。"); return out.join("\n"); }
   cs.forEach(function(c){
@@ -111,8 +112,8 @@ function buildRtDigestMd() {
     var roles = {}; ms.forEach(function(m){ if (m && (m.role || m.author)) roles[m.role || m.author] = 1; });
     out.push("## " + clean(c.id) + " · " + formatTownTokensMd(clean(c.title)));
     out.push("- 阶段：`" + clean(c.stage) + "` · 置信度：`" + clean(c.confidence_label || "unverified") + "` · 回复 " + (c.reply_count || 0) + "/" + (c.max_replies || 30) + (Object.keys(roles).length >= 2 ? " · 席位交锋中" : ""));
-    if (cds.length) { out.push("- 未决异议（" + cds.length + "）："); cds.forEach(function(x){ out.push("  - " + clean(x.author) + ": " + formatTownTokensMd(clean(x.content).slice(0, 120))); }); }
-    if (ms.length) { out.push("- 最新发言："); ms.forEach(function(m){ out.push("  - **" + clean(m.author) + "**: " + formatTownTokensMd(clean(m.content).slice(0, 140))); }); }
+    if (cds.length) { out.push("- 未决异议（" + cds.length + "）："); cds.forEach(function(x){ out.push("  - " + clean(x.author) + ": " + formatTownTokensMd(clipSafe(x.content, 120))); }); }
+    if (ms.length) { out.push("- 最新发言："); ms.forEach(function(m){ out.push("  - **" + clean(m.author) + "**: " + formatTownTokensMd(clipSafe(m.content, 140))); }); }
     out.push("");
   });
   return out.join("\n");

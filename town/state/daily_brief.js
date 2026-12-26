@@ -1,7 +1,8 @@
 // AI Town — Collapsible daily village brief badge (no <style> injection)
 (function(root){
 "use strict";
-var open=false,demoMode=null;
+var open=false,demoMode=null,boundDoc=null;
+function ed(e){var t=e&&e.tagName?String(e.tagName).toUpperCase():"";return!!e&&(e.isContentEditable===true||t==="INPUT"||t==="TEXTAREA"||t==="SELECT");}
 var DEMO_SUMMARY={
 normal:{badge:"今日村事·演示晴",rows:["供电：正常（演示）","水位：平稳（演示）","本地演示预览 · 未连接后端"]},
 blackout:{badge:"今日村事·演示停电",rows:["供电：停电低亮（演示）","水位：平稳（演示）","本地演示预览 · 未连接后端"]},
@@ -148,11 +149,13 @@ renderJump(doc,panel,sum.target);
 }
 return sum;
 }
-function toggle(force){
+function toggle(force,refocus){
 open=(typeof force==="boolean")?force:!open;
 refresh();
+if(!open&&refocus){var b=getRootEl(root&&root.document)?.querySelector?.(".daily-brief-toggle");b?.focus?.();}
 return open;
 }
+function onKey(e){if(open&&e&&e.key==="Escape"&&!ed(e.target)&&!ed(root?.document?.activeElement))toggle(false,true);}
 function setDemoMode(mode){
 demoMode=(mode==="normal"||mode==="blackout"||mode==="flood")?mode:null;
 refresh();
@@ -173,8 +176,10 @@ var btn=doc.createElement("button");
 btn.type="button";
 btn.className="daily-brief-toggle";
 btn.setAttribute("aria-expanded",open?"true":"false");
+btn.setAttribute("aria-controls","daily-brief-panel");
 btn.addEventListener?.("click",function(){toggle();});
 var panel=doc.createElement("div");
+panel.id="daily-brief-panel";
 panel.className="daily-brief-panel";
 panel.hidden=!open;
 for(var i=0;i<3;i++){
@@ -189,12 +194,13 @@ if(jump.style)jump.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top
 panel.appendChild(jump);
 var hint=doc.createElement("div");
 hint.className="daily-brief-hint";
-hint.textContent="Esc 收起 · R 回全景 · 1/2/3 切演示 · D 暮色";
+hint.textContent="Esc 收起 · M 地图 · R 回全景 · 1/2/3 切演示 · D 暮色";
 if(hint.style)hint.style.cssText="font-size:10px;opacity:.62;margin-top:2px";
 panel.appendChild(hint);
 box.appendChild(btn);
 box.appendChild(panel);
 doc.body.appendChild(box);
+if(boundDoc!==doc&&typeof doc.addEventListener==="function"){boundDoc=doc;doc.addEventListener("keydown",onKey);}
 refresh();
 return box;
 }catch(e){return null;}

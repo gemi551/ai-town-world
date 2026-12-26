@@ -105,16 +105,24 @@ function setDemoSeed(sk){
   if (demoMode) { stopDemoPlay(); renderDemoFrame(0); }
 }
 function openQuickBar(mode, targetId, trig){
-  var b = document.getElementById("quick-bar"); if (!b || !worldData) return;
-  quickCtx = { mode: mode, id: targetId }; if (trig) lastQuickTrigger = trig;
-  var cs = worldData.characters || [], isC = mode === "char";
-  var ch = isC ? (cs.find(function(x){ return x && x.char_id === targetId; }) || {}) : null;
-  var nm = (isC ? charName(targetId) : nodeZh(targetId)) || targetId || "未知";
-  document.getElementById("quick-title").textContent = (isC ? "居民快捷 · " : "节点快捷 · ") + nm;
-  var fromN = isC ? (ch.current_node || "n_plaza") : selectedNodeId, toN = isC ? (ch.target_node_id || "n_ford") : targetId;
-  var dr = dryRunRoute(fromN, toN, worldData), sEl = b.querySelector && b.querySelector(".qb-summary");
-  if (!sEl && document.createElement) { sEl = document.createElement("div"); sEl.className = "qb-summary"; var qg=b.querySelector&&b.querySelector(".qa-grid");qg&&b.insertBefore?b.insertBefore(sEl,qg):b.appendChild&&b.appendChild(sEl); }
-  if (sEl) {
+  var b=document.getElementById("quick-bar");if(!b)return;
+  quickCtx={mode:mode,id:targetId};if(trig)lastQuickTrigger=trig;
+  var isC=mode==="char",nm=(isC?(typeof charName==="function"?charName(targetId):""):(typeof nodeZh==="function"?nodeZh(targetId):""))||targetId||"未知";
+  var qt=document.getElementById("quick-title");if(qt)qt.textContent=(isC?"居民快捷 · ":"节点快捷 · ")+nm;
+  var sEl=b.querySelector&&b.querySelector(".qb-summary");
+  if(!sEl&&document.createElement){sEl=document.createElement("div");sEl.className="qb-summary";var qg=b.querySelector&&b.querySelector(".qa-grid");qg&&b.insertBefore?b.insertBefore(sEl,qg):b.appendChild&&b.appendChild(sEl);}
+  if(!worldData){
+    b.classList&&b.classList.add("is-offline");
+    if(sEl)sEl.textContent="离线预览 · "+nm+" · 当前未连接后端";
+    if(typeof setQaDryrun==="function")setQaDryrun("离线只读预览 · 未连接后端",false);
+    for(var k=1;k<=4;k++){var qb=document.getElementById("qa-"+k);if(qb){qb.disabled=true;qb._qaFn=null;}}
+    b.hidden=false;return;
+  }
+  b.classList&&b.classList.remove("is-offline");
+  var cs=worldData.characters||[],ch=isC?(cs.find(function(x){return x&&x.char_id===targetId;})||{}):null;
+  var fromN=isC?(ch.current_node||"n_plaza"):selectedNodeId,toN=isC?(ch.target_node_id||"n_ford"):targetId;
+  var dr=dryRunRoute(fromN,toN,worldData);
+  if(sEl){
     var lp = worldData.infra_lamp === "ok" ? "灯亮" : "停电/偏暗";
     var lc = isC ? ("位置:" + (nodeZh(ch.current_node || "n_plaza") || "未知")) : ("住户:" + (cs.filter(function(x){ return x && x.current_node === targetId; }).map(function(x){ return charName(x.char_id) || x.char_id; }).join("/") || "暂无"));
     var ev=isC&&(worldData.events||worldData.logs||[]).find(function(e){return e&&(e.char_id===targetId||e.actor_id===targetId);});
@@ -133,7 +141,7 @@ function openQuickBar(mode, targetId, trig){
     ["议事/规划", function(){ setQaDryrun("已开启动作链 @ " + nodeZh(targetId) + "（" + (dr.rules.join("/") || "无冲突") + "）", false); if (typeof openPlanner === "function") openPlanner(followCharId || "c_chen", targetId, document.getElementById("qa-3")); }],
     ["自由输入", function(){ document.getElementById("drawer").classList.add("open"); var t = document.querySelector('[data-pane="pane-say"]'); if (t) t.click(); closeQuickBar(false); }]
   ];
-  for (var i = 0; i < 4; i++) { (function(idx){ var btn = document.getElementById("qa-" + (idx + 1)); if (btn) { btn.textContent = acts[idx][0]; btn._qaFn = acts[idx][1]; } })(i); }
+  for (var i = 0; i < 4; i++) { (function(idx){ var btn = document.getElementById("qa-" + (idx + 1)); if (btn) { btn.disabled = false; btn.textContent = acts[idx][0]; btn._qaFn = acts[idx][1]; } })(i); }
   b.hidden = false;
 }
 

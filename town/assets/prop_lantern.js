@@ -98,6 +98,11 @@ export function buildLanternPost(THREE, h = 2.7, withLight = false) {
     group.add(light);
   }
 
+  const setLit = (lit = true) => {
+    glowMat.emissiveIntensity = lit ? 1.05 : 0.08;
+    if (light) light.intensity = lit ? 1.1 : 0;
+  };
+
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
@@ -111,5 +116,5 @@ export function buildLanternPost(THREE, h = 2.7, withLight = false) {
 
   group.dispose = dispose;
   group.userData = { ...(group.userData || {}), dispose };
-  return { group, light, dispose };
+  return { group, light, setLit, dispose };
 }

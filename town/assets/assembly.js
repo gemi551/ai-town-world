@@ -1,0 +1,251 @@
+import * as anchors from './anchors.js';
+import { PALETTE, RESIDENT_META, getResidentName } from './palette.js';
+import * as skyMod from './sky_dome.js';
+import * as lightMod from './lighting.js';
+import { buildValleyTerrain } from './terrain.js';
+import * as mtnMod from './mountains.js';
+import * as waterMod from './river_water.js';
+import { buildRiverBanks } from './river_banks.js';
+import * as stoneMod from './river_stones.js';
+import { buildRiverFoam } from './river_foam.js';
+import * as plinthMod from './arch_plinth.js';
+import * as wallsMod from './arch_walls.js';
+import * as roofMod from './arch_roof.js';
+import * as gableMod from './arch_gable.js';
+import * as winMod from './arch_window.js';
+import * as doorMod from './arch_door.js';
+import * as porchMod from './arch_porch.js';
+import * as chimMod from './arch_chimney.js';
+import { buildRidgeGenerator } from './arch_generator.js';
+import * as bDeckMod from './prop_bridge_deck.js';
+import * as bRailMod from './prop_bridge_rail.js';
+import * as pathMod from './prop_path.js';
+import { scatterPines } from './prop_pine.js';
+import * as bushMod from './prop_bush.js';
+import { buildGrassTufts } from './prop_grass.js';
+import * as lanternMod from './prop_lantern.js';
+import { createCharRig } from './char_rig.js';
+
+const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
+const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
+
+function tryDispose(res, scene) {
+  if (!res) return;
+  if (typeof res.dispose === 'function') { res.dispose(); return; }
+  const obj = asObj(res);
+  if (obj && scene?.remove) scene.remove(obj);
+  obj?.traverse?.((o) => {
+    o.geometry?.dispose?.();
+    if (Array.isArray(o.material)) o.material.forEach((m) => m?.dispose?.());
+    else o.material?.dispose?.();
+  });
+}
+
+function safeCall(fn, ...args) {
+  try { return fn ? fn(...args) : null; }
+  catch (e) { console.warn('[assembly] part mount fallback:', e?.message || e); return null; }
+}
+
+const HOUSE_SPECS = [
+  { id: 'n_house_a', label: '树影小屋', x: -7.8, z: -4.8, w: 4.2, d: 3.4, h: 2.35, rotY: 0.42, roof: '#8f4f3c', chimney: true },
+  { id: 'n_house_b', label: '溪边民居', x: -1.4, z: -7.2, w: 4.4, d: 3.6, h: 2.45, rotY: 0.08, roof: '#7c5340', chimney: true },
+  { id: 'n_house_c', label: '南坡小筑', x: 7.4, z: -4.2, w: 4.0, d: 3.3, h: 2.3, rotY: -0.45, roof: '#985c42', chimney: false },
+  { id: 'n_granary', label: '北岭粮仓', x: -8.6, z: 7.4, w: 4.8, d: 3.8, h: 2.7, rotY: 2.85, roof: '#6f5c43', chimney: false },
+  { id: 'n_mill', label: '水车作坊', x: 5.8, z: 7.8, w: 4.6, d: 3.5, h: 2.6, rotY: -2.65, roof: '#5e564a', chimney: true },
+  { id: 'n_pump', label: '抽水泵房', x: -1.8, z: 8.6, w: 3.4, d: 2.8, h: 2.1, rotY: 3.1, roof: '#4e6369', chimney: false },
+];
+
+const RESIDENT_SPAWNS = [
+  { id: 'c_chen', x: 11.4, z: -9.8, rotY: -0.9 },
+  { id: 'c_lin', x: -5.2, z: -3.1, rotY: 0.6 },
+  { id: 'c_su', x: 0.6, z: -4.8, rotY: -0.3 },
+  { id: 'c_ye', x: -2.2, z: -1.6, rotY: 0.1 },
+  { id: 'c_zhou', x: 5.1, z: -2.4, rotY: -1.1 },
+];
+
+function buildVillageHouse(THREE, cfg, regClearance) {
+  const g = new THREE.Group();
+  g.name = `house_${cfg.id}`;
+  const gy = anchors.sampleGroundY(cfg.x, cfg.z);
+  g.position.set(cfg.x, gy, cfg.z);
+  g.rotation.y = cfg.rotY || 0;
+
+  const opts = { w: cfg.w, d: cfg.d, h: cfg.h, width: cfg.w, depth: cfg.d, height: cfg.h, roofColor: cfg.roof };
+  const plinth = asObj(safeCall(pick(plinthMod, ['buildArchPlinth', 'buildPlinth']), THREE, cfg.w, cfg.d, opts));
+  const walls = asObj(safeCall(pick(wallsMod, ['buildArchWalls', 'buildWalls']), THREE, cfg.w, cfg.h, cfg.d, opts));
+  const roof = asObj(safeCall(pick(roofMod, ['buildArchRoof', 'buildRoof']), THREE, cfg.w, cfg.d, opts));
+  const gable = asObj(safeCall(pick(gableMod, ['buildArchGable', 'buildGable']), THREE, cfg.w, cfg.d, opts));
+  const door = asObj(safeCall(pick(doorMod, ['buildArchDoor', 'buildDoor']), THREE, opts));
+  const porch = asObj(safeCall(pick(porchMod, ['buildArchPorch', 'buildPorch']), THREE, cfg.w, opts));
+
+  const pH = 0.28;
+  if (plinth) g.add(plinth);
+  if (walls) { walls.position.y = walls.position.y || pH; g.add(walls); }
+  if (roof) { roof.position.y = roof.position.y || (pH + cfg.h); g.add(roof); }
+  if (gable) { gable.position.y = gable.position.y || (pH + cfg.h); g.add(gable); }
+  if (door) { door.position.set(0, pH, cfg.d * 0.5 + 0.04); g.add(door); }
+  if (porch) { porch.position.set(0, 0, cfg.d * 0.5 + 0.65); g.add(porch); }
+
+  const winFn = pick(winMod, ['buildArchWindow', 'buildWindow']);
+  if (winFn) {
+    for (const sx of [-1, 1]) {
+      const wF = asObj(safeCall(winFn, THREE, opts));
+      if (wF) { wF.position.set(sx * cfg.w * 0.29, pH + cfg.h * 0.54, cfg.d * 0.5 + 0.04); g.add(wF); }
+      const wS = asObj(safeCall(winFn, THREE, opts));
+      if (wS) { wS.position.set(sx * (cfg.w * 0.5 + 0.04), pH + cfg.h * 0.54, 0); wS.rotation.y = sx * Math.PI * 0.5; g.add(wS); }
+    }
+  }
+
+  if (cfg.chimney) {
+    const chim = asObj(safeCall(pick(chimMod, ['buildArchChimney', 'buildChimney']), THREE, opts));
+    if (chim) { chim.position.set(cfg.w * 0.28, pH + cfg.h + 0.3, -cfg.d * 0.2); g.add(chim); }
+  }
+
+  // Register clearance so residents never clip inside cottages
+  if (typeof regClearance === 'function') {
+    const r = Math.max(cfg.w, cfg.d) * 0.56 + 0.55;
+    safeCall(regClearance, cfg.id, cfg.x, cfg.z, r);
+  }
+  return g;
+}
+
+export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
+  const disposables = [];
+  const waterY = opts.waterY ?? -0.18;
+
+  // 1. Environment
+  const sky = safeCall(pick(skyMod, ['buildMorningSkyDome']), THREE, scene);
+  if (sky) disposables.push(sky);
+
+  const lights = safeCall(pick(lightMod, ['applyMorningLighting']), THREE, scene, renderer);
+  if (lights) disposables.push(lights);
+
+  const terrain = buildValleyTerrain(THREE, scene);
+  disposables.push(terrain);
+
+  const mountains = safeCall(pick(mtnMod, ['buildRidgeMountains']), THREE, scene);
+  if (mountains) disposables.push(mountains);
+
+  const water = safeCall(pick(waterMod, ['buildRiverWater']), THREE, scene, waterY);
+  if (water) disposables.push(water);
+
+  const banks = buildRiverBanks(THREE, scene, 404);
+  disposables.push(banks);
+
+  const stones = safeCall(pick(stoneMod, ['buildSteppingStones']), THREE, scene, waterY);
+  if (stones) disposables.push(stones);
+
+  const foam = buildRiverFoam(THREE, scene, waterY, 606);
+  disposables.push(foam);
+
+  // 2. Architecture & village nodes
+  const nodes = {};
+  const housesGroup = new THREE.Group();
+  housesGroup.name = 'village_houses';
+  const regClearance = anchors.registerBuildingClearance;
+
+  for (const cfg of HOUSE_SPECS) {
+    const h = buildVillageHouse(THREE, cfg, regClearance);
+    housesGroup.add(h);
+    nodes[cfg.id] = { id: cfg.id, label: cfg.label, group: h, position: h.position };
+  }
+  scene?.add?.(housesGroup);
+
+  const gx = 13.5, gz = -11.5;
+  const generator = buildRidgeGenerator(THREE, scene, { x: gx, y: anchors.sampleGroundY(gx, gz), z: gz });
+  if (typeof regClearance === 'function') safeCall(regClearance, 'n_gen', gx, gz, 2.5);
+  nodes.n_gen = { id: 'n_gen', label: '山脊发电机', group: generator.group, position: generator.group.position };
+  disposables.push(generator);
+
+  // 3. Bridge spanning the curved river at x = -2.2
+  const bx = -2.2;
+  const bz = anchors.getRiverCenterZ(bx);
+  const bw = Math.max(2.4, anchors.getRiverHalfWidth(bx) * 2 + 1.8);
+  const bridge = new THREE.Group();
+  bridge.name = 'valley_bridge';
+  bridge.position.set(bx, waterY + 0.72, bz);
+  const deck = asObj(safeCall(pick(bDeckMod, ['buildBridgeDeck']), THREE, bw));
+  const rail = asObj(safeCall(pick(bRailMod, ['buildBridgeHandrail']), THREE, bw));
+  if (deck) bridge.add(deck);
+  if (rail) bridge.add(rail);
+  scene?.add?.(bridge);
+
+  // Stone paths connecting plaza, bridge approaches, and cottages
+  const path = safeCall(pick(pathMod, ['buildStonePath']), THREE, scene, [
+    { x: -7.2, z: -2.4 }, { x: -2.2, z: -3.2 }, { x: bx, z: bz - bw * 0.52 },
+    { x: bx, z: bz + bw * 0.52 }, { x: -1.8, z: 6.4 }, { x: 4.8, z: 5.6 },
+  ]);
+  if (path) disposables.push(path);
+
+  const pines = scatterPines(THREE, scene, 28, 707);
+  disposables.push(pines);
+
+  const bushes = safeCall(pick(bushMod, ['scatterBushes']), THREE, scene, 26, 505);
+  if (bushes) disposables.push(bushes);
+
+  const grass = buildGrassTufts(THREE, scene, 420, 909);
+  disposables.push(grass);
+
+  // Lantern posts (strictly max 2 with real point lights)
+  const lanternFn = pick(lanternMod, ['buildLanternPost']);
+  const lanternCoords = [
+    { x: bx - 1.4, z: bz - bw * 0.52, light: true },
+    { x: bx + 1.4, z: bz + bw * 0.52, light: true },
+    { x: -4.4, z: -3.0, light: false },
+    { x: 4.6, z: -2.8, light: false },
+  ];
+  const lanterns = [];
+  if (lanternFn) {
+    for (const lc of lanternCoords) {
+      const lp = safeCall(lanternFn, THREE, scene, lc.x, lc.z, lc.light);
+      const lObj = asObj(lp);
+      if (lObj && !lObj.parent && scene?.add) {
+        lObj.position.set(lc.x, anchors.sampleGroundY(lc.x, lc.z), lc.z);
+        scene.add(lObj);
+      }
+      if (lp) { lanterns.push(lp); disposables.push(lp); }
+    }
+  }
+
+  // 4. Residents
+  const residents = {};
+  for (const sp of RESIDENT_SPAWNS) {
+    const rig = createCharRig(THREE, sp.id);
+    rig.placeAt(sp.x, sp.z);
+    rig.root.rotation.y = sp.rotY || 0;
+    scene?.add?.(rig.root);
+    residents[sp.id] = rig;
+  }
+
+  const update = (t = 0) => {
+    water?.update?.(t);
+    foam?.update?.(t);
+    generator?.update?.(t);
+    grass?.update?.(t);
+    sky?.update?.(t);
+    for (let i = 0; i < lanterns.length; i++) lanterns[i]?.update?.(t);
+    const rList = Object.values(residents);
+    for (let i = 0; i < rList.length; i++) rList[i].update(t, rList[i].root.userData.speed || 0);
+  };
+
+  const setRiverLevel = (level = 0) => {
+    water?.setLevel?.(level);
+    foam?.setLevel?.(level);
+  };
+
+  const setInfraOk = (ok = true) => {
+    generator?.setStatus?.(ok);
+  };
+
+  const dispose = () => {
+    disposables.forEach((d) => tryDispose(d, scene));
+    tryDispose(housesGroup, scene);
+    tryDispose(bridge, scene);
+    Object.values(residents).forEach((r) => tryDispose(r.root, scene));
+  };
+
+  // Expose PALETTE/RESIDENT_META helper sanity check
+  void PALETTE; void RESIDENT_META; void getResidentName;
+
+  return { residents, nodes, bridge, water, foam, generator, grass, lights, update, setRiverLevel, setInfraOk, dispose };
+}

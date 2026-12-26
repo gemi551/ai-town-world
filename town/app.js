@@ -107,10 +107,20 @@ function setDemoSeed(sk){
 function openQuickBar(mode, targetId, trig){
   var b = document.getElementById("quick-bar"); if (!b || !worldData) return;
   quickCtx = { mode: mode, id: targetId }; if (trig) lastQuickTrigger = trig;
-  document.getElementById("quick-title").textContent = mode === "char" ? ("居民快捷 · " + charName(targetId)) : ("节点快捷 · " + nodeZh(targetId));
-  var fromN = mode === "char" ? (((worldData.characters || []).find(function(x){ return x.char_id === targetId; }) || {}).current_node || "n_plaza") : selectedNodeId;
-  var toN = mode === "char" ? (((worldData.characters || []).find(function(x){ return x.char_id === targetId; }) || {}).target_node_id || "n_ford") : targetId;
-  var dr = dryRunRoute(fromN, toN, worldData);
+  var cs = worldData.characters || [], isC = mode === "char";
+  var ch = isC ? (cs.find(function(x){ return x && x.char_id === targetId; }) || {}) : null;
+  var nm = (isC ? charName(targetId) : nodeZh(targetId)) || targetId || "未知";
+  document.getElementById("quick-title").textContent = (isC ? "居民快捷 · " : "节点快捷 · ") + nm;
+  var fromN = isC ? (ch.current_node || "n_plaza") : selectedNodeId, toN = isC ? (ch.target_node_id || "n_ford") : targetId;
+  var dr = dryRunRoute(fromN, toN, worldData), sEl = b.querySelector && b.querySelector(".qb-summary");
+  if (!sEl && document.createElement) { sEl = document.createElement("div"); sEl.className = "qb-summary"; var qg=b.querySelector&&b.querySelector(".qa-grid");qg&&b.insertBefore?b.insertBefore(sEl,qg):b.appendChild&&b.appendChild(sEl); }
+  if (sEl) {
+    var lp = worldData.infra_lamp === "ok" ? "灯亮" : "停电/偏暗";
+    var lc = isC ? ("位置:" + (nodeZh(ch.current_node || "n_plaza") || "未知")) : ("住户:" + (cs.filter(function(x){ return x && x.current_node === targetId; }).map(function(x){ return charName(x.char_id) || x.char_id; }).join("/") || "暂无"));
+    var ev=isC&&(worldData.events||worldData.logs||[]).find(function(e){return e&&(e.char_id===targetId||e.actor_id===targetId);});
+    var ac=isC?(ch.intent_label||(ev&&(ev.summary||ev.title))||"空闲"):((dr.blockedFord||worldData.ford_blocked||worldData.river_level>0.6)?"漫水受阻":"正常");
+    sEl.textContent = nm + " · " + lc + " · " + lp + " · " + ac;
+  }
   setQaDryrun(dr.text, !dr.reachable || dr.blockedFord);
   var acts = mode === "char" ? [
     ["跟拍", function(){ setFollow(targetId); if (typeof updateRelLineFocus === "function") updateRelLineFocus(); }],

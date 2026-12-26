@@ -5,6 +5,16 @@
 import { PALETTE } from './palette.js';
 import { makePlasterTex, makeWoodTex } from './textures.js';
 
+function cloneTexWithRepeat(tex, rx, ry) {
+  if (!tex || typeof tex.clone !== 'function') return tex || undefined;
+  const cloned = tex.clone();
+  if (cloned && cloned.repeat && typeof cloned.repeat.set === 'function') {
+    cloned.repeat.set(rx, ry);
+  }
+  if (cloned) cloned.needsUpdate = true;
+  return cloned || undefined;
+}
+
 export function buildTimberWalls(THREE, w = 4.4, d = 3.8, h = 2.6, seed = 21) {
   const group = new THREE.Group();
   group.name = 'timber_walls';
@@ -13,32 +23,35 @@ export function buildTimberWalls(THREE, w = 4.4, d = 3.8, h = 2.6, seed = 21) {
   const D = Math.max(1.2, Number(d) || 3.8);
   const H = Math.max(1.4, Number(h) || 2.6);
 
-  const plasterTex = makePlasterTex(THREE, seed);
-  if (plasterTex && plasterTex.repeat && typeof plasterTex.repeat.set === 'function') {
-    plasterTex.repeat.set(Math.max(1, Math.round(W / 2.2)), Math.max(1, Math.round(H / 2.2)));
-  }
+  const rawPlasterTex = makePlasterTex(THREE, seed);
+  const plasterTex = cloneTexWithRepeat(
+    rawPlasterTex,
+    Math.max(1, Math.round(W / 2.2)),
+    Math.max(1, Math.round(H / 2.2))
+  );
 
-  const woodTex = makeWoodTex(THREE, seed + 17);
-  if (woodTex && woodTex.repeat && typeof woodTex.repeat.set === 'function') {
-    woodTex.repeat.set(1, 2);
-  }
+  const rawWoodTex = makeWoodTex(THREE, seed + 17);
+  const woodTex = cloneTexWithRepeat(rawWoodTex, 1, 2);
 
   const plasterMat = new THREE.MeshStandardMaterial({
     color: PALETTE.plaster,
-    map: plasterTex,
+    map: plasterTex || undefined,
     roughness: 0.92,
     metalness: 0.0,
   });
 
   const timberMat = new THREE.MeshStandardMaterial({
     color: PALETTE.wood,
-    map: woodTex,
+    map: woodTex || undefined,
     roughness: 0.86,
     metalness: 0.02,
   });
 
+  const geos = [];
   const addBox = (name, bw, bh, bd, x, y, z, mat) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+    const geo = new THREE.BoxGeometry(bw, bh, bd);
+    geos.push(geo);
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.name = name;
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
@@ -139,5 +152,16 @@ export function buildTimberWalls(THREE, w = 4.4, d = 3.8, h = 2.6, seed = 21) {
     addBraceZ(`brace_${tag}_s`, edgeZ, braceBotY, edgeZ - runZ, braceTopY, sx * faceX);
   }
 
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    plasterMat.dispose?.();
+    timberMat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   return group;
 }

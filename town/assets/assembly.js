@@ -1,4 +1,5 @@
 import * as anchors from './anchors.js';
+import { WATER_BASE_Y, getNodeClearance, getBuildingClearance, getRiverCenterZ, getRiverHalfWidth, resolveSafeStandPos } from './anchors.js';
 import { PALETTE, RESIDENT_META, getResidentName } from './palette.js';
 import * as skyMod from './sky_dome.js';
 import * as lightMod from './lighting.js';
@@ -73,6 +74,21 @@ const RESIDENT_SPAWNS = [
   { id: 'c_ye', x: -2.2, z: -1.6, rotY: 0.1 },
   { id: 'c_zhou', x: 5.1, z: -2.4, rotY: -1.1 },
 ];
+
+const _brZ = getRiverCenterZ(-2.2), _brHW = getRiverHalfWidth(-2.2) + 0.25;
+const _fdZ = getRiverCenterZ(3.6), _fdHW = getRiverHalfWidth(3.6) + 0.25;
+export const PATH_EDGES = [
+  { from: 'n_plaza', to: 'n_house_a', bank: 'plus_z', points: [[0, 3.4], [-3.8, -0.4], [-7.8, -4.8]] },
+  { from: 'n_plaza', to: 'n_house_c', bank: 'plus_z', points: [[0, 3.4], [3.6, -0.2], [7.4, -4.2]] },
+  { from: 'n_plaza', to: 'n_granary', bank: 'plus_z', points: [[0, 3.4], [-4.4, 5.4], [-8.6, 7.4]] },
+  { from: 'n_plaza', to: 'n_mill', bank: 'plus_z', points: [[0, 3.4], [3.2, 5.6], [5.8, 7.8]] },
+  { from: 'n_plaza', to: 'n_pump', bank: 'plus_z', points: [[0, 3.4], [-0.9, 6.0], [-1.8, 8.6]] },
+  { from: 'n_plaza', to: 'bridge_south', bank: 'plus_z', points: [[0, 3.4], [-1.2, -1.6], [-2.2, _brZ + _brHW]] },
+  { from: 'n_plaza', to: 'ford_south', bank: 'plus_z', points: [[0, 3.4], [2.0, -1.4], [3.6, _fdZ + _fdHW]] },
+  { from: 'bridge_north', to: 'n_gen', bank: 'minus_z', points: [[-2.2, _brZ - _brHW], [5.4, _brZ - _brHW - 0.8], [13.5, -11.5]] },
+  { from: 'ford_north', to: 'n_gen', bank: 'minus_z', points: [[3.6, _fdZ - _fdHW], [8.8, _fdZ - _fdHW - 0.6], [13.5, -11.5]] },
+];
+
 
 function collectWinMats(obj, out) {
   obj?.traverse?.((c) => {
@@ -159,8 +175,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
 
   const gx = 13.5, gz = -11.5;
   const generator = reg(buildRidgeGenerator(THREE, scene, { x: gx, y: anchors.sampleGroundY(gx, gz), z: gz }));
-  nodeClearance.n_gen = 2.5;
-  if (typeof regClearance === 'function') safeCall(regClearance, 'n_gen', gx, gz, 2.5, 2.5, 0.5);
+  if (typeof regClearance === 'function') safeCall(regClearance, 'n_gen', gx, gz, 2.5, 2.5, 0.5, 2.5);
+  nodeClearance.n_gen = getNodeClearance('n_gen')?.radius ?? 2.5;
   nodes.n_gen = { id: 'n_gen', label: '山脊发电机', group: generator.group, position: generator.group.position };
 
   const fx = 3.6, fz = anchors.getRiverCenterZ(fx);
@@ -178,12 +194,27 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
       disposables.push(fPlaneG, fPlaneM);
     }
     if (typeof THREE.BoxGeometry === 'function') {
-      const fPostG = new THREE.BoxGeometry(0.12, 0.72, 0.12);
+      const px = fx + 0.95, pz = fz + 0.85;
+      const bedY = anchors.sampleGroundY(px, pz);
+      const localBedY = bedY - waterY;
+      const fBottomY = localBedY - 0.18;
+      const fPostH = Math.max(0.85, 0.58 - fBottomY);
+      const fPostG = new THREE.BoxGeometry(0.12, fPostH, 0.12);
       const fPostM = new THREE.MeshStandardMaterial({ color: '#7d5a3b', roughness: 0.85, metalness: 0 });
       const fPost = new THREE.Mesh(fPostG, fPostM);
-      fPost.position.set(0.95, 0.36, 0.85);
+      fPost.name = 'ford_marker_post';
+      fPost.position.set(0.95, fBottomY + fPostH * 0.5, 0.85);
       fordGroup.add(fPost);
       disposables.push(fPostG, fPostM);
+      if (typeof THREE.CylinderGeometry === 'function') {
+        const fBaseG = new THREE.CylinderGeometry(0.18, 0.24, 0.26, 8);
+        const fBaseM = new THREE.MeshStandardMaterial({ color: '#7b7870', roughness: 0.92, metalness: 0 });
+        const fBase = new THREE.Mesh(fBaseG, fBaseM);
+        fBase.name = 'ford_marker_base';
+        fBase.position.set(0.95, localBedY + 0.02, 0.85);
+        fordGroup.add(fBase);
+        disposables.push(fBaseG, fBaseM);
+      }
     }
   }
   scene?.add?.(fordGroup);
@@ -222,11 +253,12 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   ];
   const ripples = reg(safeCall(buildRiverRipples, THREE, scene, rippleSpots, { waterY, floodRise: anchors.FLOOD_RISE }));
 
-  const path = safeCall(pick(pathMod, ['buildStonePath']), THREE, [
-    { x: -7.2, z: -2.4 }, { x: -4.8, z: -3.6 }, { x: -4.8, z: -8.6 },
-    { x: bx, z: bz - bw * 0.52 }, { x: bx - 2.6, z: bz + bw * 0.52 },
-    { x: -4.6, z: -4.0 }, { x: -1.8, z: -3.2 }, { x: -1.8, z: 6.4 }, { x: 4.8, z: 5.6 },
-  ], 1.15, 606);
+  const bldgIds = [...HOUSE_SPECS.map((h) => h.id), 'n_gen'];
+  const isPathBlocked = (px, pz) => bldgIds.some((id) => {
+    const b = getBuildingClearance(id);
+    return b && px > b.x - b.w * 0.5 && px < b.x + b.w * 0.5 && pz > b.z - b.d * 0.5 && pz < b.z + b.d * 0.5;
+  });
+  const path = safeCall(pick(pathMod, ['buildStonePath']), THREE, PATH_EDGES, 1.15, 606, { waterBaseY: WATER_BASE_Y, isBlocked: isPathBlocked });
   const pathObj = asObj(path);
   if (pathObj && !pathObj.parent && scene?.add) scene.add(pathObj);
   reg(path);
@@ -277,7 +309,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     ]) {
       const lp = safeCall(lanternFn, THREE, 2.7, lc.light);
       const lObj = asObj(lp);
-      if (lObj && !lObj.parent && scene?.add) { lObj.position.set(lc.x, anchors.sampleGroundY(lc.x, lc.z), lc.z); scene.add(lObj); }
+      if (lObj && !lObj.parent && scene?.add) { const sp = resolveSafeStandPos(lc.x, lc.z, 0.45); lObj.position.set(sp.x, anchors.sampleGroundY(sp.x, sp.z), sp.z); scene.add(lObj); }
       if (lp) { lanterns.push(lp); disposables.push(lp); }
     }
   }
@@ -363,7 +395,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     residents, idleSway, walkBob, treeSway, rain, leaves, lanternSway,
     atmoPack, plazaBoard, setNoticeTexture, setNoticeData, setDusk, getAtmoState,
     nodes, bridge, water, foam, generator, grass, lights, smoke, ripples,
-    nodeClearance, sampleGroundY: anchors.sampleGroundY,
+    nodeClearance, PATH_EDGES, path, sampleGroundY: anchors.sampleGroundY,
     setWindowEmissive, update, setRiverLevel, setInfraOk, dispose,
   };
 }

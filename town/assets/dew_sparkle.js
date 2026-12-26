@@ -26,17 +26,63 @@ export function buildDewSparkle(THREE, scene) {
     depthWrite: false,
   });
 
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
   const drops = [];
-  for (let i = 0; i < SPOTS.length; i++) {
-    const [x, side, phase] = SPOTS[i];
-    const z = getRiverCenterZ(x) + side * (getRiverHalfWidth(x) + 1.05);
-    const y = sampleGroundY(x, z) + 0.08;
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    mesh.position.set(x, y, z);
-    group.add(mesh);
-    drops.push({ mesh, phase });
+
+  let im = null;
+  let tmpMat = null;
+  let tmpPos = null;
+  let tmpQuat = null;
+  let tmpScale = null;
+
+  const writeMatrix = (i, x, y, z, s) => {
+    if (tmpPos && tmpQuat && tmpScale && typeof tmpMat.compose === 'function') {
+      tmpPos.set(x, y, z);
+      tmpScale.set(s, s, s);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+    } else if (typeof tmpMat.makeTranslation === 'function') {
+      tmpMat.makeTranslation(x, y, z);
+    } else {
+      tmpMat.setPosition?.(x, y, z);
+    }
+    im.setMatrixAt(i, tmpMat);
+  };
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, SPOTS.length);
+    im.name = 'dew_sparkle_instanced';
+    im.castShadow = false;
+    im.receiveShadow = false;
+
+    tmpMat = new THREE.Matrix4();
+    if (typeof THREE.Vector3 === 'function' && typeof THREE.Quaternion === 'function') {
+      tmpPos = new THREE.Vector3();
+      tmpQuat = new THREE.Quaternion();
+      tmpScale = new THREE.Vector3(1, 1, 1);
+    }
+
+    for (let i = 0; i < SPOTS.length; i++) {
+      const [x, side, phase] = SPOTS[i];
+      const z = getRiverCenterZ(x) + side * (getRiverHalfWidth(x) + 1.05);
+      const y = sampleGroundY(x, z) + 0.08;
+      writeMatrix(i, x, y, z, 1);
+      drops.push({ x, y, z, phase });
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < SPOTS.length; i++) {
+      const [x, side, phase] = SPOTS[i];
+      const z = getRiverCenterZ(x) + side * (getRiverHalfWidth(x) + 1.05);
+      const y = sampleGroundY(x, z) + 0.08;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.position.set(x, y, z);
+      group.add(mesh);
+      drops.push({ mesh, phase });
+    }
   }
 
   let mode = 'normal';
@@ -57,6 +103,16 @@ export function buildDewSparkle(THREE, scene) {
     if (disposed || !group.visible) return;
     const time = Number.isFinite(t) ? t : 0;
     mat.opacity = clamp(0.32 + Math.sin(time * 2.1) * 0.16, 0.12, 0.6);
+    if (im) {
+      for (let i = 0; i < drops.length; i++) {
+        const d = drops[i];
+        const s = 0.65 + (0.5 + 0.5 * Math.sin(time * 2.8 + d.phase)) * 0.65;
+        writeMatrix(i, d.x, d.y, d.z, s);
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
+
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i];
       const s = 0.65 + (0.5 + 0.5 * Math.sin(time * 2.8 + d.phase)) * 0.65;
@@ -70,9 +126,11 @@ export function buildDewSparkle(THREE, scene) {
     group.visible = false;
     if (group.parent?.remove) group.parent.remove(group);
     else if (scene?.remove) scene.remove(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
     drops.length = 0;
+    im = null;
   }
 
   group.dispose = dispose;

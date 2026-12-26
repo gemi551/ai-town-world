@@ -56,6 +56,7 @@ import { buildPondDragonfly } from './pond_dragonfly.js';
 import { buildDustMotes } from './dust_motes.js';
 import { buildButterflies } from './butterflies.js';
 import { buildRainSplashes } from './rain_splashes.js';
+import { buildAtmospherePack } from './atmosphere_pack.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -313,6 +314,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   if (butterflies) disposables.push(butterflies);
   const rainSplashes = safeCall(buildRainSplashes, THREE, scene);
   if (rainSplashes) disposables.push(rainSplashes);
+  const atmoPack = safeCall(buildAtmospherePack, THREE, scene);
+  if (atmoPack) disposables.push(atmoPack);
   const setDusk = (f) => {
     const flag = Boolean(f);
     fireflies?.setDusk?.(flag);
@@ -330,6 +333,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     dragonflies?.setDusk?.(flag);
     dustMotes?.setDusk?.(flag);
     butterflies?.setDusk?.(flag);
+    atmoPack?.setDusk?.(flag);
   };
   const onDusk = (e) => setDusk(e?.detail?.dusk);
   if (typeof globalThis !== 'undefined') {
@@ -440,6 +444,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     dustMotes?.update?.(t);
     butterflies?.update?.(t);
     rainSplashes?.update?.(t);
+    atmoPack?.update?.(t);
   };
 
   let infraOk = true;
@@ -475,6 +480,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     dustMotes?.setMode?.(mode);
     butterflies?.setMode?.(mode);
     rainSplashes?.setMode?.(mode);
+    atmoPack?.setMode?.(mode);
   };
 
   const setRiverLevel = (level = 0) => {
@@ -487,6 +493,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     waterGlint?.setLevel?.(level);
     bridgeMist?.setLevel?.(level);
     bridgeFoam?.setLevel?.(level);
+    atmoPack?.setLevel?.(level);
   };
 
   const setInfraOk = (ok = true) => {
@@ -551,5 +558,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, waterGlint, stars, puddles, moon, reeds, bridgeMist, flowers, bridgeFoam, embers, pebbles, moths, dew, windStreaks, dragonflies, dustMotes, butterflies, rainSplashes, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, waterGlint, stars, puddles, moon, reeds, bridgeMist, flowers, bridgeFoam, embers, pebbles, moths, dew, windStreaks, dragonflies, dustMotes, butterflies, rainSplashes, atmoPack, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

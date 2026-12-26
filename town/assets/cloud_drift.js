@@ -1,8 +1,8 @@
 const CLOUDS = [
-  [-11.5, 16.2, -9.5, 0.34, 1.05],
-  [2.8, 17.6, -12.8, 0.28, 0.92],
-  [12.4, 15.8, -6.2, 0.38, 1.12],
-  [-4.6, 17.1, -15.4, 0.31, 0.98],
+  [-11.5, 22.8, -9.5, 0.34, 1.05],
+  [2.8, 24.4, -12.8, 0.28, 0.92],
+  [12.4, 22.5, -6.2, 0.38, 1.12],
+  [-4.6, 25.1, -15.4, 0.31, 0.98],
 ];
 const PUFFS = [
   [-1.35, -0.05, 0.0, 1.45, 0.44, 0.92],
@@ -14,9 +14,9 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const normMode = (m) => (m === 'flood' || m === 'blackout' ? m : 'normal');
 
 function styleFor(mode, dusk) {
-  if (mode === 'flood') return [0x8ea2b0, 0.40];
-  if (mode === 'blackout') return [0x3b4959, 0.16];
-  return dusk ? [0xf7d8c0, 0.32] : [0xffffff, 0.28];
+  if (mode === 'flood') return [0x8ea2b0, 0.22];
+  if (mode === 'blackout') return [0x3b4959, 0.12];
+  return dusk ? [0xf7d8c0, 0.16] : [0xffffff, 0.13];
 }
 
 function setMatColor(mat, hex) {
@@ -29,11 +29,11 @@ export function buildCloudDrift(THREE, scene, opts = {}) {
   const count = clamp(Number.isFinite(opts?.count) ? Math.round(opts.count) : 3, 2, 4);
   const group = new THREE.Group();
   group.name = 'cloud_drift';
-  const geo = new THREE.SphereGeometry(1, 8, 6);
+  const geo = new THREE.SphereGeometry(1, 16, 12);
   const mat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.13,
     depthWrite: false,
   });
 
@@ -45,7 +45,7 @@ export function buildCloudDrift(THREE, scene, opts = {}) {
   for (let i = 0; i < count; i++) {
     const [x0, y0, z0, speed, s] = CLOUDS[i % CLOUDS.length];
     const cg = new THREE.Group();
-    const y = clamp(y0, 15.5, 18.2);
+    const y = clamp(y0, 22, 26);
     cg.position.set(x0, y, z0);
     const nPuffs = i === 1 ? 2 : 3;
     for (let j = 0; j < nPuffs; j++) {
@@ -87,7 +87,7 @@ export function buildCloudDrift(THREE, scene, opts = {}) {
       let x = (c.x0 + HALF + travel * c.speed) % SPAN;
       if (x < 0) x += SPAN;
       c.cg.position.x = x - HALF;
-      c.cg.position.y = clamp(c.y0 + Math.sin(time * 0.22 + c.phase) * 0.14, 15.5, 18.2);
+      c.cg.position.y = clamp(c.y0 + Math.sin(time * 0.22 + c.phase) * 0.14, 22, 26);
     }
   }
 

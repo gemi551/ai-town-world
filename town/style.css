@@ -185,3 +185,9 @@ body.weather-blackout .nlabel.sel{border-color:#fde68a;background:rgba(56,42,10,
 .demo-branch{border-color:rgba(57,197,207,.6);color:#bdf3f8;background:rgba(57,197,207,.12);}
 .demo-branch:hover{border-color:#39c5cf;background:rgba(57,197,207,.22);}
 @media(max-width:768px){.demo-speed,.demo-branch{min-height:44px;padding:6px 10px;}}
+
+.br-hist{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(57,197,207,.35);}
+.br-row .br-btns{display:inline-flex;gap:4px;flex-shrink:0;}
+.br-load{border-color:rgba(57,197,207,.55)!important;color:#bdf3f8!important;}
+.br-diff-out{margin-top:5px;padding:6px 8px;border-radius:6px;background:rgba(10,16,14,.75);border:1px solid rgba(57,197,207,.28);font-size:10.5px;line-height:1.5;color:#d6eee8;}
+@media(max-width:768px){.br-load,.signpost-rm,#br-diff-btn{min-height:44px;min-width:44px;padding:4px 8px;}}

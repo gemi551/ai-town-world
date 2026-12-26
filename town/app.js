@@ -48,6 +48,14 @@ function renderTownData(data){
   updateFocusHud();
   syncTown3D();
   renderFallback2D();
+  if (pendingDeepNode) {
+    var nd = pendingDeepNode; pendingDeepNode = null;
+    if (NODE_POS[nd] && (data.map_nodes || []).some(function(n){ return n.node_id === nd; })) selectNode(nd);
+  }
+  if (pendingDeepChar) {
+    var ch = pendingDeepChar; pendingDeepChar = null;
+    if ((data.characters || []).some(function(c){ return c.char_id === ch; })) setFollow(ch);
+  }
 }
 function setRulesOpen(open){
   if (!rulesPanelEl || !rulesToggleBtn) return;
@@ -208,10 +216,28 @@ document.addEventListener("keydown", function(ev){
     if (followCharId) { setFollow(null); if (lastFollowTrigger && lastFollowTrigger.focus) lastFollowTrigger.focus(); }
     return;
   }
-  if ((ev.key === "r" || ev.key === "R") && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-    var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ev.target && ev.target.isContentEditable)) return;
-    resetTownCamera();
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ev.target && ev.target.isContentEditable)) return;
+  if (ev.key === "r" || ev.key === "R") { resetTownCamera(); return; }
+  if (ev.key >= "1" && ev.key <= "9") {
+    var nKeys = ["n_plaza","n_pump","n_gen","n_granary","n_bridge","n_ford","n_mill","n_house_a","n_house_b"];
+    var targetN = nKeys[Number(ev.key) - 1];
+    if (targetN && NODE_POS[targetN]) selectNode(targetN);
+    return;
+  }
+  if (ev.key === "[" || ev.key === "]") {
+    var chars = (worldData && Array.isArray(worldData.characters)) ? worldData.characters : [];
+    if (!chars.length) return;
+    var curI = chars.findIndex(function(c){ return c.char_id === followCharId; });
+    var nextI = ev.key === "]" ? (curI + 1) % chars.length : (curI <= 0 ? chars.length - 1 : curI - 1);
+    setFollow(chars[nextI].char_id);
+    return;
+  }
+  if (ev.code === "Space" || ev.key === " ") {
+    ev.preventDefault();
+    var pb = document.getElementById("demo-play");
+    if (demoMode && pb) pb.click();
   }
 });
 document.addEventListener("visibilitychange", function(){
@@ -248,7 +274,10 @@ var demoBranchBtn = document.getElementById("demo-branch-btn");
 if (demoBranchBtn) demoBranchBtn.addEventListener("click", function(){ if (typeof exportBranchSnapshot === "function") exportBranchSnapshot(); });
 var demoScrubber = document.getElementById("demo-scrubber");
 if (demoScrubber) demoScrubber.addEventListener("input", function(){ stopDemoPlay(); renderDemoFrame(Number(demoScrubber.value || 0)); });
-if (/[?&]demo=1\b/.test(location.search)) setDemoMode(true);
+var _qs = (typeof URLSearchParams === "function") ? new URLSearchParams(location.search) : null;
+var pendingDeepNode = _qs ? _qs.get("node") : null;
+var pendingDeepChar = _qs ? _qs.get("char") : null;
+if (_qs && _qs.get("demo") === "1") setDemoMode(true);
 for (var qi = 1; qi <= 4; qi++) { (function(k){ var el = document.getElementById("qa-" + k); if (el) el.addEventListener("click", function(){ if (el._qaFn) el._qaFn(); }); })(qi); }
 var qcBtn = document.getElementById("quick-close"); if (qcBtn) qcBtn.addEventListener("click", function(){ closeQuickBar(true); });
 var rmcBtn = document.getElementById("rumor-close"); if (rmcBtn) rmcBtn.addEventListener("click", function(){ closeRumorProvenance(true); });

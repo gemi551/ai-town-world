@@ -1,6 +1,15 @@
 // AI Town — Resident follow card (概览 / 关系视角 tabs) & delegated follow switching
 var followCardTab = "info";
 
+function stepFollowChar(delta) {
+  if (!worldData || !followCharId) return;
+  var ids = (worldData.characters || []).map(function (x) { return x.char_id; }).filter(Boolean);
+  if (ids.length <= 1) return;
+  var idx = ids.indexOf(followCharId);
+  var nextIdx = idx < 0 ? 0 : (idx + delta + ids.length) % ids.length;
+  setFollow(ids[nextIdx]);
+}
+
 function renderFollowCard() {
   var fc = document.getElementById("follow-card");
   if (!followCharId || !worldData) {
@@ -9,7 +18,8 @@ function renderFollowCard() {
     return;
   }
   if (typeof updateRelLineFocus === "function") updateRelLineFocus();
-  var c = (worldData.characters || []).find(function (x) { return x.char_id === followCharId; });
+  var charList = worldData.characters || [];
+  var c = charList.find(function (x) { return x.char_id === followCharId; });
   if (!c) { fc.classList.remove("show"); return; }
 
   var vio = getViolationsByTarget().byChar[c.char_id] || 0;
@@ -35,7 +45,7 @@ function renderFollowCard() {
   if (followCardTab === "rel") {
     var rivals = [];
     if (c.friction_with) rivals.push(fLink(c.friction_with));
-    (worldData.characters || []).forEach(function (o) {
+    charList.forEach(function (o) {
       if (o.char_id !== c.char_id && o.friction_with === c.char_id && o.char_id !== c.friction_with) {
         rivals.push(fLink(o.char_id) + '<span class="raw-id">(对方)</span>');
       }
@@ -73,12 +83,18 @@ function renderFollowCard() {
       + '<div>摩擦：' + fr + '</div>';
   }
 
+  var navDis = charList.filter(function (x) { return x && x.char_id; }).length <= 1 ? ' disabled' : '';
+
   fc.classList.add("show");
   fc.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px;">'
     + '<strong style="font-size:12px;"><span class="dot" style="display:inline-block;margin-right:5px;background:' + esc(c.badge_color) + ';box-shadow:none;"></span>'
     + esc(charName(c.char_id)) + ' <span class="raw-id">' + esc(c.char_id) + '</span>'
     + (vio > 0 ? '<span class="v-badge">违章 ' + vio + '</span>' : '') + rtBadge + '</strong>'
-    + '<button type="button" class="pill" data-action="unfollow" style="padding:1px 7px;font-size:10px;">退出跟随</button></div>'
+    + '<span style="display:inline-flex;gap:4px;align-items:center;">'
+    + '<button type="button" class="pill" data-action="prev-char" aria-label="上一个角色" title="上一个角色 (←)" style="padding:1px 6px;font-size:10px;"' + navDis + '>←</button>'
+    + '<button type="button" class="pill" data-action="next-char" aria-label="下一个角色" title="下一个角色 (→)" style="padding:1px 6px;font-size:10px;"' + navDis + '>→</button>'
+    + '<button type="button" class="pill" data-action="unfollow" style="padding:1px 7px;font-size:10px;">退出跟随</button>'
+    + '</span></div>'
     + tabs + body;
 }
 
@@ -87,6 +103,8 @@ function wireFollowCard() {
   if (!fc) return;
   fc.addEventListener("click", function (ev) {
     if (ev.target.closest('[data-action="unfollow"]')) { setFollow(null); return; }
+    if (ev.target.closest('[data-action="prev-char"]')) { stepFollowChar(-1); return; }
+    if (ev.target.closest('[data-action="next-char"]')) { stepFollowChar(1); return; }
     var tabBtn = ev.target.closest("[data-fc-tab]");
     if (tabBtn) { followCardTab = tabBtn.getAttribute("data-fc-tab") || "info"; renderFollowCard(); return; }
     var fBtn = ev.target.closest("[data-follow-char]");
@@ -94,5 +112,12 @@ function wireFollowCard() {
     if (followCharId && !ev.target.closest("button") && typeof openQuickBar === "function") {
       openQuickBar("char", followCharId, ev.currentTarget);
     }
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (!followCharId || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+    var el = ev.target;
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/i.test(el.tagName || ""))) return;
+    stepFollowChar(ev.key === "ArrowLeft" ? -1 : 1);
   });
 }

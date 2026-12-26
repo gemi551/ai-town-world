@@ -203,6 +203,9 @@ export function createTyndallBeams(THREE) {
     group.visible = false;
   }
 
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
+
   const api = { group, init, update, setQuality, dispose, get qualityTier() { return qualityTier; }, get beams() { return beams; } };
   return api;
 }

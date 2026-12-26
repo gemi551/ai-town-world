@@ -28,13 +28,18 @@ export function buildPlinth(THREE, w = 4.6, d = 4.0, h = 0.45, seed = 11) {
   const baseD = d + 0.25;
   const bodyH = Math.max(0.05, h - COPING_H + SKIRT_DEPTH);
 
-  const stoneTex = makeStoneTex(THREE, seed);
-  if (stoneTex && stoneTex.repeat && typeof stoneTex.repeat.set === "function") {
-    stoneTex.repeat.set(Math.max(1, baseW / 2.4), Math.max(0.5, bodyH / 1.4));
+  const rawStoneTex = makeStoneTex(THREE, seed);
+  let stoneTex = rawStoneTex || undefined;
+  if (rawStoneTex && typeof rawStoneTex.clone === "function") {
+    stoneTex = rawStoneTex.clone();
+    if (stoneTex) stoneTex.needsUpdate = true;
+    if (stoneTex && stoneTex.repeat && typeof stoneTex.repeat.set === "function") {
+      stoneTex.repeat.set(Math.max(1, baseW / 2.4), Math.max(0.5, bodyH / 1.4));
+    }
   }
 
   const bodyMat = new THREE.MeshStandardMaterial({
-    map: stoneTex,
+    map: stoneTex || undefined,
     color: tintHex("stone", 0xffffff),
     roughness: 0.9,
     metalness: 0.0,
@@ -80,6 +85,19 @@ export function buildPlinth(THREE, w = 4.6, d = 4.0, h = 0.45, seed = 11) {
     group.add(lr);
   }
 
-  group.userData = { w: baseW, d: baseD, h, skirtDepth: SKIRT_DEPTH, copingH: COPING_H };
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    bodyGeo.dispose?.();
+    copingGeo.dispose?.();
+    trimGeoFB.dispose?.();
+    trimGeoLR.dispose?.();
+    bodyMat.dispose?.();
+    copingMat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { w: baseW, d: baseD, h, skirtDepth: SKIRT_DEPTH, copingH: COPING_H, dispose };
   return group;
 }

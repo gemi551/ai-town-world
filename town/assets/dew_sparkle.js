@@ -5,7 +5,7 @@ import { getRiverCenterZ, getRiverHalfWidth, sampleGroundY } from './anchors.js'
 const SPOTS = [
   [-6.8, 1.0, 0.25],
   [-5.1, 1.0, 1.4],
-  [-0.2, 1.0, 2.5],
+  [-3.8, 1.0, 2.5],
   [6.4, 1.0, 3.6],
   [-5.6, -1.0, 4.7],
   [0.8, -1.0, 5.8],

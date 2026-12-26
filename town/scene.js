@@ -18,6 +18,22 @@ function tagSubtree(obj, key, val, hitList) {
   });
 }
 
+function resolveInfraState(wd) {
+  var pwr = wd && Array.isArray(wd.resources)
+    ? wd.resources.find(function (r) { return r.key === "power"; })
+    : null;
+  var raw = pwr && pwr.infra_lamp != null ? pwr.infra_lamp : (wd && wd.infra_lamp != null ? wd.infra_lamp : "ok");
+  var st = String(raw);
+  return { state: st, ok: st !== "down" && st !== "low" };
+}
+
+function applyInfraEdge(ok) {
+  if (!t3d.rich || typeof t3d.rich.setInfraOk !== "function") return;
+  if (t3d._lastInfraOk === ok) return;
+  t3d._lastInfraOk = ok;
+  t3d.rich.setInfraOk(ok);
+}
+
 function makeNodeLabel(overlay, id) {
   var l = document.createElement("div");
   l.className = "nlabel" + (id === selectedNodeId ? " sel" : "");
@@ -173,7 +189,6 @@ function initThree() {
 
     // Mount rich modular valley assets & anti-overlap label layout dynamically
     var lastRiverLvl = -1;
-    var lastInfraOk = null;
 
     Promise.all([
       import("./assets/assembly.js"),
@@ -228,6 +243,9 @@ function initThree() {
           if (rich.water && rich.water.mesh) t3d.riverMesh = rich.water.mesh;
 
           t3d.disposeRich = function () {
+            if (t3d._fpGeo) { t3d._fpGeo.dispose(); t3d._fpGeo = null; }
+            if (t3d._fpMat) { t3d._fpMat.dispose(); t3d._fpMat = null; }
+            t3d._lastInfraOk = null;
             if (t3d.rich && typeof t3d.rich.dispose === "function") {
               t3d.rich.dispose();
               t3d.rich = null;
@@ -377,18 +395,15 @@ function initThree() {
       camera.lookAt(t3d.lookX, t3d.lookY, t3d.lookZ);
 
       var riverLvl = worldData ? Number(worldData.river_level || 0) : 0;
-      var lampState = worldData ? String(worldData.infra_lamp || "ok") : "ok";
-      var infraOk = lampState !== "down" && lampState !== "low";
+      var infra = resolveInfraState(worldData);
+      var lampState = infra.state;
 
       if (t3d.rich) {
         if (riverLvl !== lastRiverLvl && typeof t3d.rich.setRiverLevel === "function") {
           lastRiverLvl = riverLvl;
           t3d.rich.setRiverLevel(riverLvl);
         }
-        if (infraOk !== lastInfraOk && typeof t3d.rich.setInfraOk === "function") {
-          lastInfraOk = infraOk;
-          t3d.rich.setInfraOk(infraOk);
-        }
+        applyInfraEdge(infra.ok);
         if (typeof t3d.rich.update === "function" && !townReducedMotion) t3d.rich.update(t);
       }
       if (typeof updateAmbientFX === "function") updateAmbientFX(t3d, t, riverLvl, lampState, townReducedMotion);
@@ -411,6 +426,9 @@ function initThree() {
         var distStep = Math.hypot(dx, dz);
         cg.position.x += dx * lr;
         cg.position.z += dz * lr;
+        if (t3d.rich && typeof t3d.rich.sampleGroundY === "function") {
+          cg.position.y = t3d.rich.sampleGroundY(cg.position.x, cg.position.z);
+        }
         cg.userData.speed = distStep > 0.04 ? Math.min(2.0, distStep * 1.4) : 0;
 
         if (distStep > 0.04) {
@@ -515,12 +533,7 @@ function initThree() {
 
 function syncTown3D() {
   if (!t3d.ready || !worldData) return;
-  var pwr = (worldData.resources || []).find(function (r) {
-    return r.key === "power";
-  });
-  if (pwr && t3d.rich && typeof t3d.rich.setInfraOk === "function") {
-    t3d.rich.setInfraOk(pwr.infra_lamp !== "down" && pwr.infra_lamp !== "low");
-  }
+  applyInfraEdge(resolveInfraState(worldData).ok);
 
   var counts = {};
   (worldData.characters || []).forEach(function (c) {
@@ -548,15 +561,15 @@ function syncTown3D() {
 
   if (t3d.fpGroup) {
     while (t3d.fpGroup.children.length) t3d.fpGroup.remove(t3d.fpGroup.children[0]);
-    var dotMat = new THREE.MeshBasicMaterial({ color: 0xa371f7 }),
-      dotGeo = new THREE.CircleGeometry(0.11, 10);
+    if (!t3d._fpGeo) t3d._fpGeo = new THREE.CircleGeometry(0.11, 10);
+    if (!t3d._fpMat) t3d._fpMat = new THREE.MeshBasicMaterial({ color: 0xa371f7 });
     Object.keys(fpByNode).forEach(function (fid) {
       var np = NODE_POS[fid];
       if (!np) return;
       var total = Math.min(6, fpByNode[fid]);
       for (var d = 0; d < total; d++) {
         var ang = (d / Math.max(1, total)) * Math.PI * 2,
-          dot = new THREE.Mesh(dotGeo, dotMat);
+          dot = new THREE.Mesh(t3d._fpGeo, t3d._fpMat);
         dot.rotation.x = -Math.PI / 2;
         dot.position.set(np.x + Math.cos(ang) * 1.35, Math.max(0.08, np.y + 0.1), np.z + Math.sin(ang) * 1.35);
         t3d.fpGroup.add(dot);
@@ -573,8 +586,9 @@ function syncTown3D() {
     var k = seen[nid] || 0;
     seen[nid] = k + 1;
     var ang = k * 2.1 + 0.4;
-    var tx = np.x + Math.cos(ang) * (k === 0 ? 1.85 : 2.35);
-    var tz = np.z + Math.sin(ang) * (k === 0 ? 1.85 : 2.35);
+    var baseR = ((t3d.rich && t3d.rich.nodeClearance && t3d.rich.nodeClearance[nid]) || 1.85) + 0.45 + (k > 0 ? 0.5 : 0);
+    var tx = np.x + Math.cos(ang) * baseR;
+    var tz = np.z + Math.sin(ang) * baseR;
     var cvio = vioData.byChar[cid] || 0;
 
     var cg = t3d.charGroups[cid];

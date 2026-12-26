@@ -1,5 +1,6 @@
 var $id=function(x){return document.getElementById(x);};
 var lastRtBoardMsgs = {};
+var lastRtBoardData = null;
 function rtFocusTopicSeats(cardId){
 if (typeof rtHighlightTopicSeats !== "function") return;
 if (!cardId) { rtHighlightTopicSeats(null, 0); return; }
@@ -255,6 +256,7 @@ var ce = $id("sfc-" + k);
 if (ce) ce.textContent = String(seatCounts[k]);
 });
 lastRtBoardMsgs = msgsBy;
+lastRtBoardData = data;
 var cardsArr = data.cards || [];
 var pNote = $id("rt-progress-note");
 if (pNote) {
@@ -420,3 +422,32 @@ setTimeout(function(){ rtRetryBtn.disabled = false; rtRetryBtn.textContent = "�
 });
 var _rtCorsCloseBtn = $id("rt-cors-close-btn");
 if (_rtCorsCloseBtn) _rtCorsCloseBtn.addEventListener("click", function(){ var b = $id("rt-cors-banner"); if (b) b.classList.remove("show"); });
+
+function buildRtDigestMd(){
+var d=lastRtBoardData||{cards:[],dissents:[]},cs=d.cards||[],ds=d.dissents||[];
+function clean(s){return String(s==null?"":s).replace(/[\r\n]+/g," ").replace(/[<>]/g,"").replace(/char_secrets?/gi,"").trim();}
+var out=["# Roundtable 交锋摘要","","> 生成时间："+new Date().toISOString()+" · 议题 "+cs.length+" · 异议 "+ds.length+" · 最新 seq #"+(typeof lastSeq!=="undefined"?lastSeq:0),""];
+if(!cs.length){out.push("暂无议题数据（请先刷新同步圆桌）。");return out.join("\n");}
+cs.forEach(function(c){
+var ms=(lastRtBoardMsgs[c.id]||[]).slice(-3);
+var cds=ds.filter(function(x){return x.card_id===c.id;});
+var roles={};ms.forEach(function(m){if(m&&(m.role||m.author))roles[m.role||m.author]=1;});
+out.push("## "+clean(c.id)+" · "+clean(c.title));
+out.push("- 阶段：`"+clean(c.stage)+"` · 置信度：`"+clean(c.confidence_label||"unverified")+"` · 回复 "+(c.reply_count||0)+"/"+(c.max_replies||30)+(Object.keys(roles).length>=2?" · 席位交锋中":""));
+if(cds.length){out.push("- 未决异议（"+cds.length+"）：");cds.forEach(function(x){out.push("  - "+clean(x.author)+": "+clean(x.content).slice(0,120));});}
+if(ms.length){out.push("- 最新发言：");ms.forEach(function(m){out.push("  - **"+clean(m.author)+"**: "+clean(m.content).slice(0,140));});}
+out.push("");
+});
+return out.join("\n");
+}
+var rtExpBtn=$id("rt-export-digest");
+if(rtExpBtn)rtExpBtn.addEventListener("click",function(){
+try{
+var md=buildRtDigestMd();
+var u=URL.createObjectURL(new Blob([md],{type:"text/markdown;charset=utf-8"}));
+var a=document.createElement("a");a.href=u;a.download="roundtable-digest.md";
+document.body.appendChild(a);a.click();document.body.removeChild(a);
+setTimeout(function(){URL.revokeObjectURL(u);},1000);
+var st=$id("sync-status");if(st)st.textContent="已导出 roundtable-digest.md";
+}catch(e){var st2=$id("sync-status");if(st2)st2.textContent="导出失败";}
+});

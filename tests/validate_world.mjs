@@ -276,4 +276,93 @@ function runTests() {
   console.log("PASS [pos] valid base world + BFS dry(10/10) + BFS flooded(9/10, unreachable=[n_ford])");
 }
 
+
+const SNAP_SEEDS = ["drought_calm", "storm_flood", "iou_crisis"];
+const SNAP_WEATHERS = ["晴晨", "暴雨", "停电夜"];
+const SNAP_NODES = new Set(["n_plaza","n_bridge","n_ford","n_pump","n_gen","n_granary","n_house_a","n_house_b","n_house_c","n_mill"]);
+const SNAP_CHARS = new Set(["c_chen","c_lin","c_su","c_ye","c_zhou"]);
+const SNAP_ACTIONS = new Set(["move","fetch_water","drop_note","pledge_iou","whisper","refute"]);
+const SNAP_RUMOR_KINDS = new Set(["whisper","post","refute"]);
+
+function isSafeSnapText(s) {
+  return typeof s === "string" && !/[\x00-\x1f\x7f<>]/.test(s) && [...s].length <= 15;
+}
+
+export function validateSnapshot(r) {
+  const errors = [];
+  if (!r || typeof r !== "object" || Array.isArray(r)) return { ok: false, errors: ["snapshot must be an object"] };
+  const secretHits = hasCharSecretsLeak(r);
+  if (secretHits.length) errors.push(`char_secrets leak detected at ${secretHits[0]}`);
+  if (r.version !== 1) errors.push(`unsupported version: ${String(r.version)}`);
+  if (!SNAP_SEEDS.includes(r.seed)) errors.push(`unknown seed: ${String(r.seed)}`);
+  if (typeof r.frame_idx !== "number" || !Number.isInteger(r.frame_idx) || r.frame_idx < 0 || r.frame_idx > 4) {
+    errors.push(`invalid frame_idx: ${String(r.frame_idx)}`);
+  }
+  if (!SNAP_WEATHERS.includes(r.weather_preset)) errors.push(`unknown weather_preset: ${String(r.weather_preset)}`);
+  if (r.signposts != null) {
+    if (typeof r.signposts !== "object" || Array.isArray(r.signposts)) errors.push("signposts must be an object");
+    else for (const [nid, val] of Object.entries(r.signposts)) {
+      if (!SNAP_NODES.has(nid)) errors.push(`unknown signpost node: ${nid}`);
+      if (!isSafeSnapText(val) || !val.trim()) errors.push(`unsafe or >15-char signpost at ${nid}`);
+    }
+  }
+  if (r.plan_steps != null) {
+    if (!Array.isArray(r.plan_steps) || r.plan_steps.length > 4) errors.push("plan_steps must be an array with <=4 steps");
+    else for (const st of r.plan_steps) {
+      if (!st || !SNAP_ACTIONS.has(st.action)) errors.push("invalid plan action");
+      if (!st || !SNAP_NODES.has(st.target_node_id)) errors.push("unknown plan target_node_id");
+      if (st && st.note != null && !isSafeSnapText(st.note)) errors.push("unsafe or >15-char plan note");
+    }
+  }
+  if (r.frictions != null) {
+    if (!Array.isArray(r.frictions) || r.frictions.length > 12) errors.push("frictions must be an array <=12");
+    else for (const fe of r.frictions) {
+      if (!fe || !SNAP_CHARS.has(fe.from) || !SNAP_CHARS.has(fe.to) || fe.from === fe.to) {
+        errors.push("invalid friction char_id edge");
+      }
+    }
+  }
+  if (r.rumors != null) {
+    if (!Array.isArray(r.rumors) || r.rumors.length > 12) errors.push("rumors must be an array <=12");
+    else for (const rm of r.rumors) {
+      if (!rm || !SNAP_CHARS.has(rm.author_id) || !SNAP_RUMOR_KINDS.has(rm.kind)) errors.push("invalid rumor author_id/kind");
+      if (!rm || !isSafeSnapText(rm.summary) || !rm.summary.trim()) errors.push("unsafe or >15-char rumor summary");
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+function runSnapshotTests() {
+  const valid = {
+    version: 1,
+    seed: "storm_flood",
+    frame_idx: 2,
+    weather_preset: "停电夜",
+    signposts: { n_plaza: "小心涨水" },
+    plan_steps: [{ action: "move", target_node_id: "n_bridge", note: "先过桥" }],
+    frictions: [{ from: "c_chen", to: "c_lin" }],
+    rumors: [{ author_id: "c_ye", kind: "whisper", summary: "桥头有人影" }],
+  };
+  assert.equal(validateSnapshot(valid).ok, true, "expected valid v1 snapshot to pass");
+  console.log("PASS [snap pos] valid v1 snapshot (with frictions + rumors)");
+
+  const negCases = [
+    ["bad version", { ...valid, version: 2 }],
+    ["unknown seed", { ...valid, seed: "evil_seed" }],
+    ["unknown signpost node", { ...valid, signposts: { n_evil: "hi" } }],
+    ["unknown friction char_id", { ...valid, frictions: [{ from: "c_chen", to: "c_ghost" }] }],
+    ["unknown rumor char_id", { ...valid, rumors: [{ author_id: "c_ghost", kind: "whisper", summary: "hi" }] }],
+    ["nested char_secrets", { ...valid, extra: { char_secrets: "leak" } }],
+    ["html injection string", { ...valid, signposts: { n_plaza: "<img src=x>" } }],
+    [">15 char string", { ...valid, rumors: [{ author_id: "c_ye", kind: "post", summary: "一二三四五六七八九十一二三四五六" }] }],
+    [">4 plan steps", { ...valid, plan_steps: [1, 2, 3, 4, 5].map(() => ({ action: "move", target_node_id: "n_plaza", note: "" })) }],
+  ];
+  for (const [name, sample] of negCases) {
+    const res = validateSnapshot(sample);
+    assert.equal(res.ok, false, `snapshot negative test failed: ${name}`);
+    console.log(`PASS [snap neg] ${name} -> ${res.errors[0]}`);
+  }
+}
+
 runTests();
+runSnapshotTests();

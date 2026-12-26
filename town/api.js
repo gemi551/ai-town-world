@@ -169,7 +169,7 @@ async function apiPost(path, body, toastId, okLabel, btn){
     setToast(toastId, "自由漫游 · 晨光小镇本地沙盒模式（远端写入暂未开启）", false);
     return null;
   }
-  var isIdem = /\/api\/world\/(tx|act)\b/.test(String(path));
+  var isIdem = /\/api\/world\/(tx|act|gossip)\b/.test(String(path));
   var payload = Object.assign({}, body || {});
   var sig = isIdem ? makeIdemSig(path, payload) : "";
   if (isIdem) {

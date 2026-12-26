@@ -560,6 +560,7 @@ function rtLoadThreeScript(idx, cb) {
     if (done) return;
     done = true;
     s.onload = s.onerror = null;
+    if (s.parentNode) s.parentNode.removeChild(s);
     rtLoadThreeScript(idx + 1, cb);
   }, 5000);
   s.onload = function() {
@@ -573,6 +574,7 @@ function rtLoadThreeScript(idx, cb) {
     if (done) return;
     done = true;
     clearTimeout(timer);
+    if (s.parentNode) s.parentNode.removeChild(s);
     rtLoadThreeScript(idx + 1, cb);
   };
   document.head.appendChild(s);

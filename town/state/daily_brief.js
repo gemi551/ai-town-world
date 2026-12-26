@@ -7,15 +7,55 @@ normal:{badge:"今日村事·演示晴",rows:["供电：正常（演示）","水
 blackout:{badge:"今日村事·演示停电",rows:["供电：停电低亮（演示）","水位：平稳（演示）","本地演示预览 · 未连接后端"]},
 flood:{badge:"今日村事·演示涨水",rows:["供电：正常（演示）","水位：涨水警报（演示）","本地演示预览 · 未连接后端"]}
 };
+function lookupLabel(list,id,idKeys,nameKeys){
+if(!list||!id)return id;
+if(Array.isArray(list)){
+for(var i=0;i<list.length;i++){
+var it=list[i];
+if(!it||typeof it!=="object")continue;
+for(var k=0;k<idKeys.length;k++){
+if(it[idKeys[k]]===id){
+for(var n=0;n<nameKeys.length;n++){
+if(it[nameKeys[n]])return String(it[nameKeys[n]]);
+}
+return id;
+}
+}
+}
+return id;
+}
+if(typeof list==="object"&&list[id]&&typeof list[id]==="object"){
+var obj=list[id];
+for(var m=0;m<nameKeys.length;m++){
+if(obj[nameKeys[m]])return String(obj[nameKeys[m]]);
+}
+}
+return id;
+}
+function nodeLabel(id){
+var wd=root&&root.worldData;
+return lookupLabel(wd&&wd.nodes,id,["node_id","id"],["label","name"]);
+}
+function charLabel(id){
+var wd=root&&root.worldData;
+var list=(wd&&(wd.chars||wd.residents||wd.characters))||null;
+return lookupLabel(list,id,["char_id","id"],["name","label"]);
+}
+function extractTarget(src){
+if(!src||typeof src!=="object")return null;
+var nid=String(src.node_id||src.node||"").trim();
+var cid=String(src.char_id||src.author_id||src.actor_id||src.actor_a||"").trim();
+return (nid||cid)?{node_id:nid,char_id:cid}:null;
+}
 function computeSummary(){
 var wd=root&&root.worldData;
 var emptyCounts={rumors:0,post:0,whisper:0,ious:0,violations:0,encounters:0};
 if(!wd||typeof wd!=="object"){
 if(demoMode&&DEMO_SUMMARY[demoMode]){
 var d=DEMO_SUMMARY[demoMode];
-return {badge:d.badge,rows:d.rows.slice(),counts:emptyCounts,isEmpty:true};
+return {badge:d.badge,rows:d.rows.slice(),counts:emptyCounts,isEmpty:true,target:null};
 }
-return {badge:"今日村事 · 离线",rows:["供电：—","水位：—","未连接，仅只读预览"],counts:emptyCounts,isEmpty:true};
+return {badge:"今日村事 · 离线",rows:["供电：—","水位：—","未连接，仅只读预览"],counts:emptyCounts,isEmpty:true,target:null};
 }
 var rv=Number(wd.river_level),hasRv=Number.isFinite(rv)?rv:0;
 var lamp=wd.infra_lamp;
@@ -36,20 +76,57 @@ if(vc>0)parts.push("违章 "+vc);
 if(ec>0)parts.push("照面 "+ec);
 var evs=Array.isArray(wd.events)&&wd.events.length?wd.events:(Array.isArray(wd.logs)?wd.logs:[]);
 var first=evs[0];
+var src=first||null;
 var evTxt=(first&&typeof first==="object")?String(first.summary||first.title||"").trim():(typeof first==="string"?first.trim():"");
 if(!evTxt&&!evs.length&&actRumors.length){
 var lr=actRumors[actRumors.length-1];
+src=lr;
 var rt=(lr&&typeof lr==="object")?String(lr.summary||lr.text||"").trim():(typeof lr==="string"?lr.trim():"");
 var rArr=Array.from(rt);
 evTxt=rArr.length>16?rArr.slice(0,16).join(""):rt;
 }
 var isEmpty=(rc===0&&ic===0&&vc===0&&ec===0&&evs.length===0);
+var target=isEmpty?null:extractTarget(src);
 if(evTxt)parts.push(parts.length?"最新："+evTxt:evTxt);
 var briefTxt=isEmpty?"暂无记录 · 可选择节点添加本地条目或切换视图":(parts.length?parts.join(" · "):"今日暂无新村事");
-return {badge:badge,rows:["供电："+lampStr,"水位："+rvStr,"村事："+briefTxt],counts:counts,isEmpty:isEmpty};
+return {badge:badge,rows:["供电："+lampStr,"水位："+rvStr,"村事："+briefTxt],counts:counts,isEmpty:isEmpty,target:target};
 }
 function getRootEl(doc){
 return (doc&&doc.querySelector)?doc.querySelector(".daily-brief"):null;
+}
+function makeJumpBtn(doc,label,onClick){
+var b=doc.createElement("button");
+b.type="button";
+b.className="daily-brief-jump-btn";
+b.textContent=label;
+if(b.style)b.style.cssText="font-size:10px;line-height:1.2;padding:2px 7px;border-radius:999px;border:1px solid rgba(148,163,184,.45);background:rgba(30,41,59,.72);color:inherit;cursor:pointer";
+b.addEventListener?.("click",onClick);
+return b;
+}
+function renderJump(doc,panel,target){
+var jump=panel.querySelector?.(".daily-brief-jump");
+if(!jump)return;
+while(jump.firstChild&&jump.removeChild)jump.removeChild(jump.firstChild);
+if(typeof jump.innerHTML==="string")jump.innerHTML="";
+var added=0;
+var nid=target&&target.node_id;
+var cid=target&&target.char_id;
+var hasMinimap=!!(root&&root.AiTownMinimap&&typeof root.AiTownMinimap.select==="function");
+var hasFocus=!!(root&&typeof root.focusTownNode==="function");
+if(nid&&(hasMinimap||hasFocus)){
+jump.appendChild(makeJumpBtn(doc,"定位："+nodeLabel(nid),function(){
+if(root&&root.AiTownMinimap&&typeof root.AiTownMinimap.select==="function")root.AiTownMinimap.select(nid);
+else if(root&&typeof root.focusTownNode==="function")root.focusTownNode(nid);
+}));
+added++;
+}
+if(cid&&root&&typeof root.setFollow==="function"){
+jump.appendChild(makeJumpBtn(doc,"跟随："+charLabel(cid),function(){
+if(root&&typeof root.setFollow==="function")root.setFollow(cid);
+}));
+added++;
+}
+jump.hidden=(added===0);
 }
 function refresh(){
 var sum=computeSummary();
@@ -62,6 +139,7 @@ if(panel){
 panel.hidden=!open;
 var rows=panel.querySelectorAll?.(".daily-brief-row")||[];
 for(var i=0;i<3;i++){if(rows[i])rows[i].textContent=sum.rows[i]||"";}
+renderJump(doc,panel,sum.target);
 }
 }
 return sum;
@@ -100,6 +178,11 @@ var r=doc.createElement("div");
 r.className="daily-brief-row";
 panel.appendChild(r);
 }
+var jump=doc.createElement("div");
+jump.className="daily-brief-jump";
+jump.hidden=true;
+if(jump.style)jump.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px";
+panel.appendChild(jump);
 var hint=doc.createElement("div");
 hint.className="daily-brief-hint";
 hint.textContent="Esc 收起 · R 回全景 · 1/2/3 切演示 · D 暮色";

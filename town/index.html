@@ -25,6 +25,11 @@
   <div class="tfallback-grid" id="t-fallback-grid"></div>
 </div>
 <div class="demo-bar" id="demo-bar" role="region" aria-label="离线 60 秒剧本回放控制条">
+  <div class="demo-seeds" id="demo-seed-group" role="group" aria-label="剧本种子">
+    <button type="button" class="demo-btn seed-btn" data-seed="drought_calm">旱季平和</button>
+    <button type="button" class="demo-btn seed-btn active" data-seed="storm_flood">暴雨封渡</button>
+    <button type="button" class="demo-btn seed-btn" data-seed="iou_crisis">账本欠条危机</button>
+  </div>
   <span style="color:#ffe4a3;font-weight:600;" id="demo-frame-label">剧本 1/5 · 0s</span>
   <button type="button" class="demo-btn" id="demo-prev" aria-label="上一帧">上一帧</button>
   <button type="button" class="demo-btn" id="demo-play" aria-label="播放或暂停">播放</button>
@@ -102,6 +107,17 @@
   </div>
   <div class="qa-dryrun" id="qa-dryrun" role="status" aria-live="polite"></div>
 </div>
+<section class="planner-strip" id="planner-strip" role="region" aria-label="多步动作链规划" hidden>
+  <div class="qa-head"><span id="pl-title">动作链规划</span><button type="button" class="pill qa-close" id="pl-close" aria-label="收起规划条">×</button></div>
+  <div class="pl-steps" id="pl-steps"></div>
+  <div class="pl-actions">
+    <button type="button" class="demo-btn" id="pl-add">加步</button>
+    <button type="button" class="demo-btn" id="pl-dryrun">预检整链</button>
+    <button type="button" class="demo-btn pl-go" id="pl-run">执行下一步</button>
+    <button type="button" class="demo-btn pl-clr" id="pl-cancel">取消/清空</button>
+  </div>
+  <div class="qa-dryrun" id="pl-summary" role="status" aria-live="polite"></div>
+</section>
 <section class="rumor-drawer" id="rumor-drawer" role="dialog" aria-label="风声溯源卡片" hidden>
   <div class="qa-head"><span id="rm-head">风声溯源</span><button type="button" class="pill qa-close" id="rumor-close" aria-label="关闭溯源卡片">×</button></div>
   <div class="rm-summary" id="rm-summary"></div>
@@ -161,6 +177,7 @@
 </aside>
 <script src="./data.js"></script>
 <script src="./api.js"></script>
+<script src="./planner.js"></script>
 <script src="./scene.js"></script>
 <script src="./app.js"></script>
 </body>

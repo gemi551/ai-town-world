@@ -25,6 +25,7 @@ import * as bushMod from './prop_bush.js';
 import { buildGrassTufts } from './prop_grass.js';
 import * as lanternMod from './prop_lantern.js';
 import { buildChimneySmoke } from './chimney_smoke.js';
+import { buildRiverRipples } from './river_ripples.js';
 import { createCharRig } from './char_rig.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
@@ -208,6 +209,16 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   }
   scene?.add?.(bridge);
 
+  const rippleSpots = [
+    { x: bx, z: bz - bw * 0.28 },
+    { x: bx, z: bz + bw * 0.28 },
+    ...(Array.isArray(stones?.positions)
+      ? stones.positions.filter((_, i) => i % 2 === 0).slice(0, 3).map((p) => ({ x: p.x, z: p.z }))
+      : []),
+  ];
+  const ripples = safeCall(buildRiverRipples, THREE, scene, rippleSpots, { waterY, floodRise: 0.42 });
+  if (ripples) disposables.push(ripples);
+
   // Stone paths connecting plaza, bridge approaches, and cottages (routed around n_house_b footprint)
   const path = safeCall(pick(pathMod, ['buildStonePath']), THREE, [
     { x: -7.2, z: -2.4 }, { x: -4.8, z: -3.6 }, { x: -4.8, z: -8.6 },
@@ -267,6 +278,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     sky?.update?.(t);
     for (let i = 0; i < lanterns.length; i++) lanterns[i]?.update?.(t);
     smoke?.update?.(t);
+    ripples?.update?.(t);
     const rList = Object.values(residents);
     for (let i = 0; i < rList.length; i++) rList[i].update(t, rList[i].root.userData.speed || 0);
   };
@@ -274,7 +286,9 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   let infraOk = true;
   let riverLvl = 0;
   const syncSmokeMode = () => {
-    smoke?.setMode?.(riverLvl > 0.5 ? 'flood' : (!infraOk ? 'blackout' : 'normal'));
+    const mode = riverLvl > 0.5 ? 'flood' : (!infraOk ? 'blackout' : 'normal');
+    smoke?.setMode?.(mode);
+    ripples?.setMode?.(mode);
   };
 
   const setRiverLevel = (level = 0) => {
@@ -282,6 +296,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     water?.setLevel?.(level);
     foam?.setLevel?.(level);
     syncSmokeMode();
+    ripples?.setLevel?.(level);
   };
 
   const setInfraOk = (ok = true) => {
@@ -321,5 +336,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, nodes, bridge, water, foam, generator, grass, lights, smoke, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

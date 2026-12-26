@@ -1,99 +1,24 @@
 // Roundtable — 5-seat 3D pavilion, bubbles, WebGL recovery
 
-document.getElementById("reply-form").addEventListener("submit", function(e){
-  e.preventDefault();
-  var btn = this.querySelector('button[type="submit"]');
-  withBtnLock(btn, async function(){
-    var toast = document.getElementById("reply-toast"), seat = currentSeat();
-    var res = await rtPost("/api/board/reply", {
-      card_id: document.getElementById("active-topic").value, role: seat.role, author: seat.name,
-      kind: document.getElementById("reply-kind").value, content: document.getElementById("reply-content").value.trim(),
-      raw_code: document.getElementById("reply-raw-code").value.trim() || undefined,
-      idempotency_key: "web-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8)
-    });
-    if (!res.ok) { toast.className = "toast err"; toast.textContent = "发送失败：" + res.errorMsg; return; }
-    toast.className = "toast"; toast.textContent = res.data.duplicate ? "已去重" : "已发布 seq #" + (res.data.message && res.data.message.seq);
-    document.getElementById("reply-content").value = ""; document.getElementById("reply-raw-code").value = "";
-    await fetchBoard();
-  });
-});
-
-document.getElementById("dissent-form").addEventListener("submit", function(e){
-  e.preventDefault();
-  var btn = this.querySelector('button[type="submit"]');
-  withBtnLock(btn, async function(){
-    var toast = document.getElementById("dissent-toast"), seat = currentSeat();
-    var res = await rtPost("/api/dissent", {
-      card_id: document.getElementById("active-topic").value, author: seat.name,
-      base_sha: document.getElementById("dissent-sha").value.trim(),
-      anchor: document.getElementById("dissent-anchor").value.trim(),
-      content: document.getElementById("dissent-content").value.trim()
-    });
-    if (!res.ok) { toast.className = "toast err"; toast.textContent = "提交失败：" + res.errorMsg; return; }
-    toast.className = "toast"; toast.textContent = "异议已挂起：" + (res.data.dissent && res.data.dissent.id);
-    document.getElementById("dissent-content").value = "";
-    await fetchBoard();
-  });
-});
-
-document.getElementById("claim-lease-btn").addEventListener("click", function(){
-  withBtnLock(this, async function(){
-    var toast = document.getElementById("lease-toast"), seat = currentSeat();
-    var res = await rtPost("/api/lease/claim", {
-      card_id: document.getElementById("active-topic").value, resident: seat.role,
-      pending_patch_id: document.getElementById("lease-patch-id").value.trim() || undefined, ttl_seconds: 90
-    });
-    if (!res.ok) { toast.className = "toast err"; toast.textContent = "抢占失败：" + res.errorMsg; return; }
-    toast.className = "toast"; toast.textContent = "已取得 90s 租约，截至 " + fmtTime(res.data.lease_until);
-    await fetchBoard();
-  });
-});
-
-document.getElementById("release-lease-btn").addEventListener("click", function(){
-  withBtnLock(this, async function(){
-    var toast = document.getElementById("lease-toast"), seat = currentSeat();
-    var res = await rtPost("/api/lease/release", { resident: seat.role });
-    if (!res.ok) { toast.className = "toast err"; toast.textContent = "释放失败：" + res.errorMsg; return; }
-    toast.className = "toast"; toast.textContent = "已释放租约";
-    await fetchBoard();
-  });
-});
-
-document.getElementById("stage-form").addEventListener("submit", function(e){
-  e.preventDefault();
-  var btn = this.querySelector('button[type="submit"]');
-  withBtnLock(btn, async function(){
-    var toast = document.getElementById("stage-toast"), cid = document.getElementById("active-topic").value;
-    var body = { stage: document.getElementById("stage-select").value, confidence_label: document.getElementById("stage-conf").value, test_mutated: Number(document.getElementById("stage-mutated").value) };
-    var v = document.getElementById("stage-verdict").value.trim(); if (v) body.verdict = v;
-    var sha = document.getElementById("stage-sha").value.trim(); if (sha) body.base_sha = sha;
-    var rc = document.getElementById("stage-raw-code").value.trim(); if (rc) body.raw_code = rc;
-    var res = await rtPost("/api/cards/" + encodeURIComponent(cid) + "/stage", body);
-    if (!res.ok) { toast.className = "toast err"; toast.textContent = "更新失败：" + res.errorMsg; return; }
-    toast.className = "toast"; toast.textContent = "已更新 " + cid + " → " + body.stage;
-    await fetchBoard();
-  });
-});
-
-document.getElementById("card-form").addEventListener("submit", function(e){
-  e.preventDefault();
-  var btn = this.querySelector('button[type="submit"]');
-  withBtnLock(btn, async function(){
-    var toast = document.getElementById("card-toast");
-    var res = await rtPost("/api/board/card", {
-      title: document.getElementById("card-title").value.trim(),
-      stage: document.getElementById("card-stage").value,
-      max_replies: Number(document.getElementById("card-max-replies").value || 30),
-      unresolved_dissent: document.getElementById("card-dissent").value.trim()
-    });
-    if (!res.ok) { toast.className = "toast err"; toast.textContent = "创建失败：" + res.errorMsg; return; }
-    toast.className = "toast"; toast.textContent = "已创建 " + (res.data.card && res.data.card.id);
-    document.getElementById("card-title").value = ""; document.getElementById("card-dissent").value = "";
-    await fetchBoard();
-  });
-});
-
-
+var rtTopicRoles = null;
+var rtTopicTimer = null;
+function rtHighlightTopicSeats(roles, durationMs){
+  if (rtTopicTimer) { clearTimeout(rtTopicTimer); rtTopicTimer = null; }
+  rtTopicRoles = (Array.isArray(roles) && roles.length) ? roles.slice() : null;
+  if (typeof RT_SEATS !== "undefined") {
+    for (var i = 0; i < RT_SEATS.length; i++) {
+      var role = RT_SEATS[i].role;
+      var el = rt3d.labelEls && rt3d.labelEls[role];
+      if (!el) continue;
+      if (!rtTopicRoles) { el.classList.remove("topic-hi", "topic-dim"); }
+      else if (rtTopicRoles.indexOf(role) >= 0) { el.classList.add("topic-hi"); el.classList.remove("topic-dim"); }
+      else { el.classList.add("topic-dim"); el.classList.remove("topic-hi"); }
+    }
+  }
+  if (rtTopicRoles && durationMs !== 0) {
+    rtTopicTimer = setTimeout(function(){ rtHighlightTopicSeats(null, 0); }, durationMs || 4500);
+  }
+}
 var RT_SEATS = [
   { role: "laozhou", name: "老周", color: "#58a6ff", hex: 0x58a6ff, angle: -Math.PI * 0.5 },
   { role: "aye", name: "阿野", color: "#3fb950", hex: 0x3fb950, angle: -Math.PI * 0.5 + (Math.PI * 2) * 0.2 },
@@ -459,9 +384,11 @@ function rtInitThree() {
         av.bodyGroup.scale.set(sScale, sScale, sScale);
         if (!isSpeak && av.ringMat) {
           var isMeSeat = currentSeat().role === s.role;
+          var isTopicHi = rtTopicRoles && rtTopicRoles.indexOf(s.role) >= 0;
+          var isTopicDim = rtTopicRoles && rtTopicRoles.indexOf(s.role) < 0;
           var rPulse = rtReducedMotion ? 0.5 : (Math.sin(t * 1.5 + av.phase) * 0.5 + 0.5);
-          av.ringMat.emissiveIntensity = (isMeSeat ? 0.8 : 0.22) + rPulse * 0.24;
-          av.ringMat.opacity = (isMeSeat ? 0.68 : 0.26) + rPulse * 0.1;
+          av.ringMat.emissiveIntensity = isTopicHi ? (1.15 + rPulse * 0.35) : (isTopicDim ? 0.06 : ((isMeSeat ? 0.8 : 0.22) + rPulse * 0.24));
+          av.ringMat.opacity = isTopicHi ? 0.9 : (isTopicDim ? 0.08 : ((isMeSeat ? 0.68 : 0.26) + rPulse * 0.1));
         }
 
         projVec.set(av.group.position.x, isSpeak ? 2.28 : 2.1, av.group.position.z);

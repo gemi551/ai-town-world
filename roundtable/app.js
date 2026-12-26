@@ -110,9 +110,9 @@ function clearReplyQuote() {
 
 function setReplyQuote(msg) {
   if (!msg) return;
-  replyQuote = { seq: msg.seq, author: msg.author || msg.role, card_id: msg.card_id, preview: String(msg.content || "").replace(/\s+/g, " ").slice(0, 42) };
+  replyQuote = { reply_to_seq: msg.seq, author: msg.author || msg.role, card_id: msg.card_id, preview: String(msg.content || "").replace(/\s+/g, " ").slice(0, 42) };
   var bar = $id("reply-quote-bar"), tx = $id("reply-quote-text");
-  if (tx) tx.textContent = "回复 #" + replyQuote.seq + " " + replyQuote.author + "：" + replyQuote.preview + (String(msg.content || "").length > 42 ? "…" : "");
+  if (tx) tx.textContent = "回复 #" + replyQuote.reply_to_seq + " " + replyQuote.author + "：" + replyQuote.preview + (String(msg.content || "").length > 42 ? "…" : "");
   if (bar) bar.hidden = false;
   var sel = $id("active-topic");
   if (sel && msg.card_id) sel.value = msg.card_id;
@@ -129,7 +129,8 @@ function scrollChatBottom(force) {
 }
 
 function extractRefCue(msg) {
-  if (msg.reply_to) return "回复 #" + esc(msg.reply_to);
+  var rs = msg.reply_to_seq ?? msg.reply_to ?? null;
+  if (rs !== null && rs !== "") return "回复 #" + esc(rs);
   var txt = String(msg.content || "");
   var m = txt.match(/(回应[^：:，,。]{1,22}|seq\s*#\s*\d+)/i);
   return m ? esc(m[1]) : "";
@@ -156,9 +157,11 @@ function renderChatStream(data, msgsBy, disBy) {
   var cardsArr = data.cards || [];
   var visibleCards = topicFilter === "all" ? cardsArr : cardsArr.filter(function(c) { return c.id === topicFilter; });
   var totalShown = 0;
-  var latestGlobalSeq = 0;
+  var latestGlobalSeq = 0, msgBySeq = {};
   (data.messages || []).forEach(function(m) {
-    if (Number(m.seq || 0) > latestGlobalSeq) latestGlobalSeq = Number(m.seq || 0);
+    var s = Number(m.seq || 0);
+    if (s > 0) msgBySeq[s] = m;
+    if (s > latestGlobalSeq) latestGlobalSeq = s;
   });
 
   var chunks = [];
@@ -184,7 +187,16 @@ function renderChatStream(data, msgsBy, disBy) {
       var meta = SEAT_META[role] || SEAT_META.observer;
       var isMe = role === cs.role && (m.author === cs.name || m._source === "local");
       var isLatest = Number(m.seq || 0) === latestGlobalSeq && latestGlobalSeq > 0;
-      var refCue = extractRefCue(m);
+      var rSeq = m.reply_to_seq ?? m.reply_to ?? null;
+      var refHtml = "";
+      if (rSeq !== null && rSeq !== "") {
+        var om = msgBySeq[Number(rSeq)], ot = om ? String(om.content || "").replace(/\s+/g, " ") : "";
+        var rLbl = om ? ("↩ #" + esc(rSeq) + " " + esc(om.author || om.role || "席位") + ": " + esc(ot.slice(0, 36)) + (ot.length > 36 ? "…" : "")) : ("↩ 引用 #" + esc(rSeq));
+        refHtml = '<button type="button" class="rt-reply-preview" data-jump-seq="' + esc(rSeq) + '">' + rLbl + "</button>";
+      } else {
+        var refCue = extractRefCue(m);
+        if (refCue) refHtml = '<div class="b-ref-cue">↩ ' + refCue + "</div><br/>";
+      }
       var srcTag = m._source === "local" ? '<span class="b-src">本地</span>' : (m._source === "d1" ? '<span class="b-src" style="color:#7ee787;">D1</span>' : "");
       var bodyHtml = typeof linkifyTownTokens === "function" ? linkifyTownTokens(m.content) : esc(m.content);
       chunks.push(
@@ -201,7 +213,7 @@ function renderChatStream(data, msgsBy, disBy) {
             '<button type="button" class="b-reply-btn" data-reply-seq="' + esc(m.seq) + '" data-reply-card="' + esc(c.id) + '">引用回复</button>' +
           "</div>" +
           '<div class="bubble ' + esc(role) + " kind-" + esc(m.kind || "debate") + '">' +
-            (refCue ? '<div class="b-ref-cue">↩ ' + refCue + "</div><br/>" : "") +
+            refHtml +
             bodyHtml +
           "</div>" +
         "</div>" +
@@ -342,7 +354,7 @@ function submitChatReply() {
       role: seat.role,
       author: seat.name,
       kind: $id("reply-kind").value,
-      reply_to: replyQuote ? replyQuote.seq : null,
+      reply_to_seq: replyQuote ? replyQuote.reply_to_seq : null,
       content: ta.value.trim(),
       raw_code: $id("reply-raw-code").value.trim() || undefined,
       idempotency_key: "web-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8)
@@ -386,6 +398,17 @@ function submitChatReply() {
   var stream = $id("chat-stream");
   if (stream) {
     stream.addEventListener("click", function(ev) {
+      var jb = ev.target.closest("[data-jump-seq]");
+      if (jb) {
+        var t = stream.querySelector('.bubble-row[data-seq="' + jb.getAttribute("data-jump-seq") + '"]');
+        if (t) {
+          t.scrollIntoView({ behavior: "smooth", block: "center" });
+          var had = t.classList.contains("is-latest");
+          t.classList.add("is-latest");
+          if (!had) setTimeout(function() { t.classList.remove("is-latest"); }, 1800);
+        }
+        return;
+      }
       var btn = ev.target.closest("[data-reply-seq]");
       if (!btn || !lastBoardData) return;
       var seq = Number(btn.getAttribute("data-reply-seq"));

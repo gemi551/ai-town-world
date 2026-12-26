@@ -2,24 +2,35 @@
 import { makeStoneTex } from './textures.js';
 import { PALETTE } from './palette.js';
 
+function cloneTexWithRepeat(tex, rx, ry) {
+  if (!tex || typeof tex.clone !== 'function') return tex || undefined;
+  const cloned = tex.clone();
+  if (cloned && cloned.repeat && typeof cloned.repeat.set === 'function') {
+    cloned.repeat.set(rx, ry);
+  }
+  if (cloned) cloned.needsUpdate = true;
+  return cloned || undefined;
+}
+
 export function buildChimney(THREE, h = 2.4, seed = 81) {
   const group = new THREE.Group();
   group.name = 'arc08_chimney';
 
-  const stoneTex = makeStoneTex(THREE, seed);
-  if (stoneTex.repeat && typeof stoneTex.repeat.set === 'function') {
-    stoneTex.repeat.set(1, Math.max(1, h / 1.4));
-  }
+  const stoneTex = cloneTexWithRepeat(
+    makeStoneTex(THREE, seed),
+    1,
+    Math.max(1, h / 1.4)
+  );
 
   const stoneMat = new THREE.MeshStandardMaterial({
-    map: stoneTex,
+    map: stoneTex || undefined,
     color: '#82756a',
     roughness: 0.92,
     metalness: 0.02,
   });
 
   const corbelMat = new THREE.MeshStandardMaterial({
-    map: stoneTex,
+    map: stoneTex || undefined,
     color: PALETTE.stoneMid || '#827d73',
     roughness: 0.9,
     metalness: 0.02,
@@ -37,7 +48,9 @@ export function buildChimney(THREE, h = 2.4, seed = 81) {
     metalness: 0.55,
   });
 
+  const geos = [];
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, cast = true) => {
+    if (!geos.includes(geo)) geos.push(geo);
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     if (rx || ry || rz) { m.rotation.x = rx; m.rotation.y = ry; m.rotation.z = rz; }
@@ -73,6 +86,19 @@ export function buildChimney(THREE, h = 2.4, seed = 81) {
   const roofY = h + postH - 0.01;
   add(new THREE.ConeGeometry(0.62, 0.26, 4), capMat, 0, roofY + 0.12, 0, 0, Math.PI * 0.25, 0);
 
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    stoneMat.dispose?.();
+    corbelMat.dispose?.();
+    sootMat.dispose?.();
+    capMat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   const smokeAnchor = { x: 0, y: h + 0.12, z: 0 };
-  return { group, smokeAnchor };
+  return { group, smokeAnchor, dispose };
 }

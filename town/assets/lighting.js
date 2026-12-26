@@ -5,8 +5,28 @@
 import { PALETTE } from './palette.js';
 
 const SUN_POS = [38, 18, 14];
+const DUSK_SUN_POS = [42, 9.5, 16];
 const RIM_POS = [-30, 14, -18];
 const SHADOW_EXTENT = 32;
+
+const MORNING_LIGHT = {
+  sunColor: '#ffe4b5', sunIntensity: 2.2, sunPos: SUN_POS,
+  hemiSky: '#a8d4ff', hemiGround: '#6b7a4a', hemiIntensity: 0.95,
+  rimColor: '#cfe6ff', rimIntensity: 0.38,
+  targetWinEmissive: 0.45,
+};
+
+const DUSK_LIGHT = {
+  sunColor: '#ff9c5c', sunIntensity: 1.28, sunPos: DUSK_SUN_POS,
+  hemiSky: '#6e7ea8', hemiGround: '#5a4236', hemiIntensity: 0.62,
+  rimColor: '#8da8d8', rimIntensity: 0.48,
+  targetWinEmissive: 1.15,
+};
+
+function setLightColor(colorObj, owner, key, hex) {
+  if (colorObj && typeof colorObj.set === 'function') colorObj.set(hex);
+  else if (owner) owner[key] = hex;
+}
 
 /**
  * Apply warm/cool morning three-point lighting, light aerial fog, and ACES tone mapping.
@@ -22,7 +42,7 @@ export function applyMorningLighting(THREE, scene, renderer) {
   }
 
   // Primary key light: warm golden morning sun from a low eastern angle (+X).
-  const sun = new T.DirectionalLight('#ffe4b5', 2.2);
+  const sun = new T.DirectionalLight(MORNING_LIGHT.sunColor, MORNING_LIGHT.sunIntensity);
   sun.name = 'morning_sun_key';
   sun.position.set(SUN_POS[0], SUN_POS[1], SUN_POS[2]);
   sun.castShadow = true;
@@ -49,12 +69,12 @@ export function applyMorningLighting(THREE, scene, renderer) {
   sun.target?.position?.set?.(0, 0, 0);
 
   // Ambient bounce: cool sky dome paired with warm meadow ground fill.
-  const hemi = new T.HemisphereLight('#a8d4ff', '#6b7a4a', 0.95);
+  const hemi = new T.HemisphereLight(MORNING_LIGHT.hemiSky, MORNING_LIGHT.hemiGround, MORNING_LIGHT.hemiIntensity);
   hemi.name = 'morning_hemi_fill';
   hemi.position?.set?.(0, 40, 0);
 
   // Opposite-side cool rim light for crisp silhouettes without extra shadow passes.
-  const rim = new T.DirectionalLight('#cfe6ff', 0.38);
+  const rim = new T.DirectionalLight(MORNING_LIGHT.rimColor, MORNING_LIGHT.rimIntensity);
   rim.name = 'morning_cool_rim';
   rim.position.set(RIM_POS[0], RIM_POS[1], RIM_POS[2]);
   rim.castShadow = false;
@@ -107,4 +127,36 @@ export function applyMorningLighting(THREE, scene, renderer) {
   }
 
   return { sun, hemi, rim, dispose };
+}
+
+/**
+ * Switch valley three-point lighting between morning day and warm sunset dusk.
+ * Safely guards missing light references and returns the target window emissive intensity.
+ * @param {{ sun?: object, hemi?: object, rim?: object }} [lights]
+ * @param {boolean} [isDusk=false]
+ * @returns {{ targetWinEmissive: number }}
+ */
+export function applyDuskSun(lights, isDusk = false) {
+  const dusk = Boolean(isDusk);
+  const preset = dusk ? DUSK_LIGHT : MORNING_LIGHT;
+  if (!lights?.sun) {
+    return { targetWinEmissive: preset.targetWinEmissive };
+  }
+
+  setLightColor(lights.sun.color, lights.sun, 'color', preset.sunColor);
+  lights.sun.intensity = preset.sunIntensity;
+  lights.sun.position?.set?.(preset.sunPos[0], preset.sunPos[1], preset.sunPos[2]);
+
+  if (lights.hemi) {
+    setLightColor(lights.hemi.color, lights.hemi, 'color', preset.hemiSky);
+    setLightColor(lights.hemi.groundColor, lights.hemi, 'groundColor', preset.hemiGround);
+    lights.hemi.intensity = preset.hemiIntensity;
+  }
+
+  if (lights.rim) {
+    setLightColor(lights.rim.color, lights.rim, 'color', preset.rimColor);
+    lights.rim.intensity = preset.rimIntensity;
+  }
+
+  return { targetWinEmissive: preset.targetWinEmissive };
 }

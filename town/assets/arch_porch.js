@@ -10,21 +10,21 @@ export function buildEntryPorch(THREE, pw = 2.1, pd = 1.0, plinthH = 0.45) {
   const stoneTex = makeStoneTex(THREE, 713);
 
   const stoneMat = new THREE.MeshStandardMaterial({
-    map: stoneTex,
+    map: stoneTex || undefined,
     color: PALETTE.stoneMid || '#827d73',
     roughness: 0.92,
     metalness: 0.02,
   });
 
   const deckMat = new THREE.MeshStandardMaterial({
-    map: stoneTex,
+    map: stoneTex || undefined,
     color: PALETTE.stoneLight || '#9a9488',
     roughness: 0.88,
     metalness: 0.02,
   });
 
   const woodMat = new THREE.MeshStandardMaterial({
-    map: woodTex,
+    map: woodTex || undefined,
     color: PALETTE.woodDark || '#4e3623',
     roughness: 0.86,
     metalness: 0.03,
@@ -36,7 +36,9 @@ export function buildEntryPorch(THREE, pw = 2.1, pd = 1.0, plinthH = 0.45) {
     metalness: 0.04,
   });
 
+  const geos = [];
   const add = (geo, mat, x, y, z, rx = 0, cast = true) => {
+    if (!geos.includes(geo)) geos.push(geo);
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     if (rx) m.rotation.x = rx;
@@ -91,5 +93,18 @@ export function buildEntryPorch(THREE, pw = 2.1, pd = 1.0, plinthH = 0.45) {
   // Crisp front fascia board under overhanging canopy edge
   add(new THREE.BoxGeometry(roofW + 0.02, 0.09, 0.04), woodMat, 0, eaveY + 0.07, roofD + 0.01);
 
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    stoneMat.dispose?.();
+    deckMat.dispose?.();
+    woodMat.dispose?.();
+    roofMat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   return group;
 }

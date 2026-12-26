@@ -1,4 +1,4 @@
-// AI Town — Capture-phase Escape single-layer overlay closer
+// AI Town — Capture-phase Escape single-layer closer + R camera reset
 (function(root){
 "use strict";
 var boundDoc=null;
@@ -12,9 +12,30 @@ function stop(e){
 e.stopPropagation?.();
 e.stopImmediatePropagation?.();
 }
+function resetCamera(){
+try{
+if(root&&typeof root.resetTownCamera==="function"){
+root.resetTownCamera();
+return "reset_camera";
+}
+var t=root&&root.t3d;
+if(t&&typeof t==="object"){
+t.yaw=-1.80;t.pitch=0.68;t.dist=31.5;
+t.tYaw=-1.80;t.tPitch=0.68;t.tDist=31.5;
+t.lookX=0;t.lookY=1.0;t.lookZ=0;
+return "reset_camera";
+}
+return null;
+}catch(err){return null;}
+}
 function handleKey(e){
-if(!e||e.key!=="Escape")return null;
+if(!e)return null;
 var doc=root&&root.document;
+if((e.key==="r"||e.key==="R")&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+if(isEditable(e.target)||isEditable(doc&&doc.activeElement))return null;
+return resetCamera();
+}
+if(e.key!=="Escape")return null;
 if(isEditable(e.target)||isEditable(doc&&doc.activeElement))return null;
 var snap=doc&&doc.getElementById?.("snap-modal");
 if(snap&&!snap.hidden)return null;
@@ -51,7 +72,7 @@ boundDoc=doc;
 doc.addEventListener("keydown",handleKey,true);
 return true;
 }
-var api={mount:mount,handleKey:handleKey};
+var api={mount:mount,handleKey:handleKey,resetCamera:resetCamera};
 if(root&&typeof root==="object"){
 root.AiTownEscClose=api;
 var d=root.document;

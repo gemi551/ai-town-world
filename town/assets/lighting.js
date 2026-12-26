@@ -14,6 +14,7 @@ const MORNING_LIGHT = {
   hemiSky: '#a8d4ff', hemiGround: '#6b7a4a', hemiIntensity: 0.95,
   rimColor: '#cfe6ff', rimIntensity: 0.38,
   targetWinEmissive: 0.45,
+  fogColor: PALETTE.fog || '#cfe0ea',
 };
 
 const DUSK_LIGHT = {
@@ -21,6 +22,7 @@ const DUSK_LIGHT = {
   hemiSky: '#6e7ea8', hemiGround: '#5a4236', hemiIntensity: 0.62,
   rimColor: '#8da8d8', rimIntensity: 0.48,
   targetWinEmissive: 1.15,
+  fogColor: '#b99f93',
 };
 
 function setLightColor(colorObj, owner, key, hex) {
@@ -126,7 +128,7 @@ export function applyMorningLighting(THREE, scene, renderer) {
     sun.shadow?.map?.dispose?.();
   }
 
-  return { sun, hemi, rim, dispose };
+  return { sun, hemi, rim, fog: scene?.fog, dispose };
 }
 
 /**
@@ -136,7 +138,7 @@ export function applyMorningLighting(THREE, scene, renderer) {
  * @param {boolean} [isDusk=false]
  * @returns {{ targetWinEmissive: number }}
  */
-export function applyDuskSun(lights, isDusk = false) {
+export function applyDuskSun(lights, isDusk = false, sceneArg = null) {
   const dusk = Boolean(isDusk);
   const preset = dusk ? DUSK_LIGHT : MORNING_LIGHT;
   if (!lights?.sun) {
@@ -156,6 +158,11 @@ export function applyDuskSun(lights, isDusk = false) {
   if (lights.rim) {
     setLightColor(lights.rim.color, lights.rim, 'color', preset.rimColor);
     lights.rim.intensity = preset.rimIntensity;
+  }
+
+  const fog = sceneArg?.fog || lights?.fog || lights?.scene?.fog;
+  if (fog?.color && typeof fog.color.set === 'function') {
+    fog.color.set(preset.fogColor);
   }
 
   return { targetWinEmissive: preset.targetWinEmissive };

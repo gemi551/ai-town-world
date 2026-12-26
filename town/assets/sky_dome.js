@@ -227,5 +227,12 @@ export function buildMorningSkyDome(THREE, scene, radius = 120) {
   mesh.dispose = dispose;
   mesh.userData = { ...(mesh.userData || {}), dispose, setDusk };
 
-  return { mesh, setDusk, dispose };
+  const morningTex = getTexture(false) || null;
+  const duskTex = getTexture(true) || null;
+  return {
+    mesh,
+    setDusk,
+    dispose,
+    textures: Object.freeze({ morning: morningTex, dusk: duskTex }),
+  };
 }

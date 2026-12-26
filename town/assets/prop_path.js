@@ -1,7 +1,7 @@
-// PRP-06: Curved village flagstone path lifted cleanly above ground
+// PRP-06 + 36-A2: Curved village flagstone path (segmented input, water & AABB culling)
 import { createRng } from './noise.js';
 import { PALETTE } from './palette.js';
-import { sampleGroundY } from './anchors.js';
+import { sampleGroundY, WATER_BASE_Y } from './anchors.js';
 
 function normPoints(raw) {
   if (!Array.isArray(raw)) return [];
@@ -61,11 +61,12 @@ function sampleCurve(pts, stepDist) {
   return samples;
 }
 
-export function buildStonePath(THREE, waypoints, width = 1.15, seed = 606) {
+export function buildStonePath(THREE, waypoints, width = 1.15, seed = 606, opts = {}) {
   const group = new THREE.Group();
   group.name = 'prp06_stone_path';
   const geometries = [];
   const materials = [];
+  const stats = { placed: 0, skippedWater: 0, skippedBlocked: 0 };
 
   let disposed = false;
   const dispose = () => {
@@ -80,13 +81,21 @@ export function buildStonePath(THREE, waypoints, width = 1.15, seed = 606) {
     materials.length = 0;
   };
   group.dispose = dispose;
-  group.userData = { ...(group.userData || {}), dispose };
+  group.userData = { ...(group.userData || {}), stats, dispose };
 
-  const pts = normPoints(waypoints);
-  if (pts.length < 2) return { group, dispose };
+  const isSegmented = Array.isArray(waypoints) && waypoints[0] && Array.isArray(waypoints[0].points);
+  const segments = (isSegmented ? waypoints : [{ points: waypoints, width }])
+    .map((seg) => ({
+      pts: normPoints(seg?.points),
+      w: Math.max(0.55, Number.isFinite(seg?.width) ? seg.width : (Number.isFinite(width) ? width : 1.15)),
+    }))
+    .filter((seg) => seg.pts.length >= 2);
+
+  if (!segments.length) return { group, dispose };
 
   const rng = createRng(seed);
-  const w = Math.max(0.55, Number.isFinite(width) ? width : 1.15);
+  const waterY = Number.isFinite(opts?.waterBaseY) ? opts.waterBaseY : WATER_BASE_Y;
+  const isBlocked = typeof opts?.isBlocked === 'function' ? opts.isBlocked : null;
 
   // Two natural flagstone materials from shared palette
   const mats = [
@@ -111,47 +120,54 @@ export function buildStonePath(THREE, waypoints, width = 1.15, seed = 606) {
     geometries.push(new THREE.CylinderGeometry(0.93, 1.0, slabH, sides));
   }
 
-  const samples = sampleCurve(pts, Math.max(0.58, w * 0.62));
-  for (let i = 0; i < samples.length; i++) {
-    const cur = samples[i];
-    const prev = samples[Math.max(0, i - 1)];
-    const next = samples[Math.min(samples.length - 1, i + 1)];
-    const tx = next.x - prev.x;
-    const tz = next.z - prev.z;
-    const len = Math.hypot(tx, tz) || 1;
-    const nx = -tz / len;
-    const nz = tx / len;
-    const yaw = Math.atan2(tx, tz);
+  for (let segIdx = 0; segIdx < segments.length; segIdx++) {
+    const { pts, w } = segments[segIdx];
+    const samples = sampleCurve(pts, Math.max(0.58, w * 0.62));
+    for (let i = 0; i < samples.length; i++) {
+      const cur = samples[i];
+      const prev = samples[Math.max(0, i - 1)];
+      const next = samples[Math.min(samples.length - 1, i + 1)];
+      const tx = next.x - prev.x;
+      const tz = next.z - prev.z;
+      const len = Math.hypot(tx, tz) || 1;
+      const nx = -tz / len;
+      const nz = tx / len;
+      const yaw = Math.atan2(tx, tz);
 
-    const paired = w >= 0.95 && rng() < 0.48;
-    const count = paired ? 2 : 1;
+      const paired = w >= 0.95 && rng() < 0.48;
+      const count = paired ? 2 : 1;
 
-    for (let j = 0; j < count; j++) {
-      const lat = paired
-        ? (j === 0 ? -1 : 1) * (w * 0.24 + (rng() - 0.5) * 0.05)
-        : (rng() - 0.5) * w * 0.16;
-      const along = (rng() - 0.5) * 0.12;
-      const sx = cur.x + nx * lat + (tx / len) * along;
-      const sz = cur.z + nz * lat + (tz / len) * along;
-      const sy = sampleGroundY(sx, sz) + 0.018;
+      for (let j = 0; j < count; j++) {
+        const lat = paired
+          ? (j === 0 ? -1 : 1) * (w * 0.24 + (rng() - 0.5) * 0.05)
+          : (rng() - 0.5) * w * 0.16;
+        const along = (rng() - 0.5) * 0.12;
+        const sx = cur.x + nx * lat + (tx / len) * along;
+        const sz = cur.z + nz * lat + (tz / len) * along;
+        const sy = sampleGroundY(sx, sz) + 0.018;
 
-      const rx = (paired ? 0.24 : 0.34) * (0.85 + rng() * 0.34);
-      const rz = rx * (0.82 + rng() * 0.42);
-      const geo = geometries[Math.floor(rng() * geometries.length)];
-      const mat = mats[rng() < 0.54 ? 0 : 1];
+        if (sy < waterY + 0.06) { stats.skippedWater++; continue; }
+        if (isBlocked && isBlocked(sx, sz)) { stats.skippedBlocked++; continue; }
 
-      const stone = new THREE.Mesh(geo, mat);
-      stone.name = `flagstone_${i}_${j}`;
-      stone.position.set(sx, sy, sz);
-      stone.scale.set(rx, 1, rz);
-      stone.rotation.set(
-        (rng() - 0.5) * 0.05,
-        yaw + (rng() - 0.5) * 0.75,
-        (rng() - 0.5) * 0.05
-      );
-      stone.castShadow = false;
-      stone.receiveShadow = true;
-      group.add(stone);
+        const rx = (paired ? 0.24 : 0.34) * (0.85 + rng() * 0.34);
+        const rz = rx * (0.82 + rng() * 0.42);
+        const geo = geometries[Math.floor(rng() * geometries.length)];
+        const mat = mats[rng() < 0.54 ? 0 : 1];
+
+        const stone = new THREE.Mesh(geo, mat);
+        stone.name = isSegmented ? `flagstone_${segIdx}_${i}_${j}` : `flagstone_${i}_${j}`;
+        stone.position.set(sx, sy, sz);
+        stone.scale.set(rx, 1, rz);
+        stone.rotation.set(
+          (rng() - 0.5) * 0.05,
+          yaw + (rng() - 0.5) * 0.75,
+          (rng() - 0.5) * 0.05
+        );
+        stone.castShadow = false;
+        stone.receiveShadow = true;
+        group.add(stone);
+        stats.placed++;
+      }
     }
   }
 

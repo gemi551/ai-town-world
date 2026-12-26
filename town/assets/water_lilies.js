@@ -57,27 +57,125 @@ export function buildWaterLilies(THREE, scene) {
 
   let mode = 'normal', dusk = false, flood = false, blackout = false, level = 0, disposed = false;
   const baseY = () => WATER_BASE_Y + 0.015 + level * FLOOD_RISE;
+  const canInstance = Boolean(
+    THREE.InstancedMesh && THREE.Matrix4 && THREE.Vector3 && THREE.Quaternion && THREE.Euler
+  );
+
   const nodes = [];
+  let padIM = null, petalIM = null, coreIM = null;
+  let padSpecs = null, petalSpecs = null, coreSpecs = null;
+  let rigMtx = null, outMtx = null, tmpPos = null, tmpQuat = null, tmpEuler = null, tmpScale = null;
+  let rigMatrices = null;
 
-  for (let i = 0; i < PADS.length; i++) {
-    const [x, frac, s, rot, hasFl, phase] = PADS[i];
-    const rig = new THREE.Group();
-    rig.position.set(x, baseY(), getRiverCenterZ(x) + getRiverHalfWidth(x) * frac);
-
-    const pad = new THREE.Mesh(padGeo, padMat);
-    pad.castShadow = pad.receiveShadow = false;
-    pad.rotation.x = -Math.PI / 2;
-    pad.rotation.z = rot;
-    pad.scale?.set?.(s, s, 1);
-    rig.add(pad);
-
-    if (hasFl) {
-      const fl = buildBlossom(THREE, petalGeo, coreGeo, petalMat, coreMat);
-      fl.position.set(0.02, 0.008, 0.02);
-      rig.add(fl);
+  const syncInstanced = (time = 0) => {
+    const by = baseY();
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      tmpPos.set(n.x, by + (time === null ? 0 : Math.sin(time * 1.1 + n.phase) * 0.012), n.z);
+      tmpEuler.set(0, time === null ? 0 : Math.sin(time * 0.45 + n.phase) * 0.08, 0);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpScale.set(1, 1, 1);
+      rigMatrices[i].compose(tmpPos, tmpQuat, tmpScale);
     }
-    group.add(rig);
-    nodes.push({ rig, phase });
+    for (let i = 0; i < padSpecs.length; i++) {
+      const sp = padSpecs[i];
+      outMtx.multiplyMatrices(rigMatrices[sp.nodeIdx], sp.local);
+      padIM.setMatrixAt(i, outMtx);
+    }
+    for (let i = 0; i < petalSpecs.length; i++) {
+      const sp = petalSpecs[i];
+      outMtx.multiplyMatrices(rigMatrices[sp.nodeIdx], sp.local);
+      petalIM.setMatrixAt(i, outMtx);
+    }
+    for (let i = 0; i < coreSpecs.length; i++) {
+      const sp = coreSpecs[i];
+      outMtx.multiplyMatrices(rigMatrices[sp.nodeIdx], sp.local);
+      coreIM.setMatrixAt(i, outMtx);
+    }
+    if (padIM.instanceMatrix) padIM.instanceMatrix.needsUpdate = true;
+    if (petalIM.instanceMatrix) petalIM.instanceMatrix.needsUpdate = true;
+    if (coreIM.instanceMatrix) coreIM.instanceMatrix.needsUpdate = true;
+  };
+
+  if (canInstance) {
+    rigMtx = new THREE.Matrix4();
+    outMtx = new THREE.Matrix4();
+    tmpPos = new THREE.Vector3();
+    tmpQuat = new THREE.Quaternion();
+    tmpEuler = new THREE.Euler();
+    tmpScale = new THREE.Vector3();
+    rigMatrices = [];
+    padSpecs = [];
+    petalSpecs = [];
+    coreSpecs = [];
+
+    const makeLocal = (x, y, z, rx, ry, rz, sx, sy, sz) => {
+      const m = new THREE.Matrix4();
+      tmpPos.set(x, y, z);
+      tmpEuler.set(rx, ry, rz);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpScale.set(sx, sy, sz);
+      m.compose(tmpPos, tmpQuat, tmpScale);
+      return m;
+    };
+
+    for (let i = 0; i < PADS.length; i++) {
+      const [x, frac, s, rot, hasFl, phase] = PADS[i];
+      const z = getRiverCenterZ(x) + getRiverHalfWidth(x) * frac;
+      nodes.push({ x, z, phase });
+      rigMatrices.push(new THREE.Matrix4());
+      padSpecs.push({ nodeIdx: i, local: makeLocal(0, 0, 0, -Math.PI / 2, 0, rot, s, s, 1) });
+      if (hasFl) {
+        const fx = 0.02, fy = 0.008, fz = 0.02;
+        const addRing = (n, off, r, y, rx, sc) => {
+          for (let j = 0; j < n; j++) {
+            const a = (j / n) * Math.PI * 2 + off;
+            petalSpecs.push({
+              nodeIdx: i,
+              local: makeLocal(fx + Math.cos(a) * r, fy + y, fz + Math.sin(a) * r, rx, -a + Math.PI / 2, 0, sc, sc, sc),
+            });
+          }
+        };
+        addRing(5, 0, 0.052, 0.032, 0.52, 1);
+        addRing(4, 0.4, 0.03, 0.05, 0.92, 0.77);
+        coreSpecs.push({ nodeIdx: i, local: makeLocal(fx, fy + 0.04, fz, 0, 0, 0, 1, 1, 1) });
+      }
+    }
+
+    padIM = new THREE.InstancedMesh(padGeo, padMat, padSpecs.length);
+    petalIM = new THREE.InstancedMesh(petalGeo, petalMat, petalSpecs.length);
+    coreIM = new THREE.InstancedMesh(coreGeo, coreMat, coreSpecs.length);
+    padIM.name = 'water_lily_pads';
+    petalIM.name = 'water_lily_petals';
+    coreIM.name = 'water_lily_cores';
+    padIM.castShadow = padIM.receiveShadow = false;
+    petalIM.castShadow = petalIM.receiveShadow = false;
+    coreIM.castShadow = coreIM.receiveShadow = false;
+    group.add(padIM);
+    group.add(petalIM);
+    group.add(coreIM);
+    syncInstanced(null);
+  } else {
+    for (let i = 0; i < PADS.length; i++) {
+      const [x, frac, s, rot, hasFl, phase] = PADS[i];
+      const rig = new THREE.Group();
+      rig.position.set(x, baseY(), getRiverCenterZ(x) + getRiverHalfWidth(x) * frac);
+
+      const pad = new THREE.Mesh(padGeo, padMat);
+      pad.castShadow = pad.receiveShadow = false;
+      pad.rotation.x = -Math.PI / 2;
+      pad.rotation.z = rot;
+      pad.scale?.set?.(s, s, 1);
+      rig.add(pad);
+
+      if (hasFl) {
+        const fl = buildBlossom(THREE, petalGeo, coreGeo, petalMat, coreMat);
+        fl.position.set(0.02, 0.008, 0.02);
+        rig.add(fl);
+      }
+      group.add(rig);
+      nodes.push({ rig, phase });
+    }
   }
 
   if (scene?.add) scene.add(group);
@@ -89,6 +187,7 @@ export function buildWaterLilies(THREE, scene) {
     setHex(padMat, pc); setHex(petalMat, fc); setHex(coreMat, cc);
   };
   const syncY = () => {
+    if (canInstance) { syncInstanced(null); return; }
     const by = baseY();
     for (let i = 0; i < nodes.length; i++) nodes[i].rig.position.y = by;
   };
@@ -112,7 +211,9 @@ export function buildWaterLilies(THREE, scene) {
   }
   function update(t = 0) {
     if (disposed) return;
-    const time = Number.isFinite(t) ? t : 0, by = baseY();
+    const time = Number.isFinite(t) ? t : 0;
+    if (canInstance) { syncInstanced(time); return; }
+    const by = baseY();
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       n.rig.position.y = by + Math.sin(time * 1.1 + n.phase) * 0.012;
@@ -124,6 +225,7 @@ export function buildWaterLilies(THREE, scene) {
     disposed = true;
     if (group.parent?.remove) group.parent.remove(group);
     else if (scene?.remove) scene.remove(group);
+    padIM?.dispose?.(); petalIM?.dispose?.(); coreIM?.dispose?.();
     padGeo.dispose?.(); petalGeo.dispose?.(); coreGeo.dispose?.();
     padMat.dispose?.(); petalMat.dispose?.(); coreMat.dispose?.();
     nodes.length = 0;

@@ -167,3 +167,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .signpost-badge{position:absolute;transform:translate(-50%,-100%);padding:2px 7px;border-radius:999px;border:1px solid rgba(255,210,125,.65);background:rgba(44,29,14,.9);color:#ffe4a3;font-size:10px;white-space:nowrap;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.45);}
 .signpost-row{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;padding:3px 0;border-bottom:1px dashed rgba(255,255,255,.08);}
 .signpost-rm{padding:1px 6px;font-size:10px;border-radius:5px;border:1px solid rgba(248,81,73,.45);background:transparent;color:#ffa198;cursor:pointer;}
+
+.weather-group{display:inline-flex;gap:4px;align-items:center;}
+.weather-pill.active{border-color:var(--cyan);background:rgba(57,197,207,.22);color:#bdf3f8;}
+.snap-box{padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:rgba(57,197,207,.06);margin-bottom:8px;}
+.snap-modal{margin-top:6px;padding:7px;border:1px solid rgba(57,197,207,.45);border-radius:7px;background:rgba(10,16,14,.96);}
+.snap-modal[hidden]{display:none;}
+.snap-modal textarea{width:100%;margin-top:5px;padding:5px 7px;border-radius:6px;border:1px solid var(--border);background:#0c1411;color:var(--text);font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical;}
+@media(max-width:768px){.weather-pill{min-height:44px;min-width:44px;padding:6px 10px;}}
+@media(prefers-reduced-motion:reduce){.weather-pill,.snap-modal{transition:none !important;}}

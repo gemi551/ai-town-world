@@ -22,8 +22,9 @@ var badge=hasRv>0.5?"今日村事 · 涨水":(lamp!=="ok"?"今日村事 · 停�
 var lampStr=lamp==="ok"?"正常":(lamp==="low"?"停电低亮":String(lamp||"未知"));
 var rvStr=hasRv>0.5?"涨水警报 ("+hasRv+")":"平稳 ("+hasRv+")";
 var parts=[];
-var rc=Array.isArray(wd.rumors)?wd.rumors.filter(function(r){return r&&r.dispelled!==true&&r.active!==false;}).length:0;
-var ic=Array.isArray(wd.ious)?wd.ious.filter(function(x){return x&&x.settled!==true&&x.resolved!==true;}).length:0;
+var actRumors=Array.isArray(wd.rumors)?wd.rumors.filter(function(r){return r&&r.dispelled!==true&&r.active!==false&&r.status!=="dispelled";}):[];
+var rc=actRumors.length;
+var ic=Array.isArray(wd.ious)?wd.ious.filter(function(x){return x&&x.settled!==true&&x.resolved!==true&&x.status!=="settled"&&x.status!=="resolved";}).length:0;
 var vc=Array.isArray(wd.violations)?wd.violations.filter(Boolean).length:0;
 var ec=Array.isArray(wd.encounters)?wd.encounters.filter(Boolean).length:0;
 if(rc>0)parts.push("风声 "+rc);
@@ -33,6 +34,12 @@ if(ec>0)parts.push("照面 "+ec);
 var evs=Array.isArray(wd.events)&&wd.events.length?wd.events:(Array.isArray(wd.logs)?wd.logs:[]);
 var first=evs[0];
 var evTxt=(first&&typeof first==="object")?String(first.summary||first.title||"").trim():(typeof first==="string"?first.trim():"");
+if(!evTxt&&!evs.length&&actRumors.length){
+var lr=actRumors[actRumors.length-1];
+var rt=(lr&&typeof lr==="object")?String(lr.summary||lr.text||"").trim():(typeof lr==="string"?lr.trim():"");
+var rArr=Array.from(rt);
+evTxt=rArr.length>16?rArr.slice(0,16).join(""):rt;
+}
 if(evTxt)parts.push(parts.length?"最新："+evTxt:evTxt);
 var briefTxt=parts.length?parts.join(" · "):"今日暂无新村事";
 return {badge:badge,rows:["供电："+lampStr,"水位："+rvStr,"村事："+briefTxt]};

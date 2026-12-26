@@ -35,6 +35,27 @@ if(act)return normText("正忙着："+act);
 if(c.friction_with)return normText("和"+safeName(c.friction_with)+"最近有点别扭，先保持距离。");
 }
 if(wd){
+if(Array.isArray(wd.ious)){
+for(var j=0;j<wd.ious.length;j++){
+var io=wd.ious[j];
+if(!io||io.settled||io.resolved||io.status==="settled"||io.status==="resolved")continue;
+if(io.debtor_id===id)return normText("还惦记着欠"+safeName(io.creditor_id)+"的账，得尽快还上。");
+if(io.creditor_id===id)return normText("等"+safeName(io.debtor_id)+"抽空把那笔账结了吧。");
+}
+}
+var node=c&&(c.current_node||c.node_id);
+if(node&&Array.isArray(wd.rumors)){
+for(var m=0;m<wd.rumors.length;m++){
+var r=wd.rumors[m];
+if(!r||r.status==="dispelled"||r.dispelled===true||r.active===false)continue;
+if(r.node_id!==node&&r.target_node!==node)continue;
+var rt=String(r.summary||r.text||"").trim();
+if(!rt)continue;
+var rArr=Array.from(rt);
+var snip=rArr.length>16?rArr.slice(0,16).join(""):rt;
+return normText("听说这里有风声："+snip);
+}
+}
 if(Number(wd.river_level||0)>0.5)return "河水涨得急，经过浅滩多留神。";
 if(wd.infra_lamp!=null&&wd.infra_lamp!=="ok")return "灯有点暗，走路慢点儿。";
 }

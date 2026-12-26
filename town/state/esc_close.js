@@ -1,7 +1,8 @@
-// AI Town — Capture-phase Escape single-layer closer + R camera reset
+// AI Town — Capture-phase Escape closer + R camera reset + 1/2/3 mode keys
 (function(root){
 "use strict";
 var boundDoc=null;
+var MODE_KEYS={"1":"normal","2":"blackout","3":"flood"};
 function isEditable(el){
 if(!el)return false;
 if(el.isContentEditable===true)return true;
@@ -11,6 +12,16 @@ return tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT";
 function stop(e){
 e.stopPropagation?.();
 e.stopImmediatePropagation?.();
+}
+function switchMode(mode){
+try{
+var eb=root&&root.AiTownEnvBar;
+if(!eb||typeof eb.setMode!=="function")return null;
+var k=(mode==="normal"||mode==="blackout"||mode==="flood")?mode:null;
+if(!k)return null;
+eb.setMode(k);
+return "mode:"+k;
+}catch(err){return null;}
 }
 function resetCamera(){
 try{
@@ -34,6 +45,13 @@ return null;
 function handleKey(e){
 if(!e)return null;
 var doc=root&&root.document;
+var mk=MODE_KEYS[e.key];
+if(mk&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+if(isEditable(e.target)||isEditable(doc&&doc.activeElement))return null;
+var mr=switchMode(mk);
+if(mr){e.preventDefault?.();stop(e);}
+return mr;
+}
 if((e.key==="r"||e.key==="R")&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
 if(isEditable(e.target)||isEditable(doc&&doc.activeElement))return null;
 var res=resetCamera();
@@ -77,7 +95,7 @@ boundDoc=doc;
 doc.addEventListener("keydown",handleKey,true);
 return true;
 }
-var api={mount:mount,handleKey:handleKey,resetCamera:resetCamera};
+var api={mount:mount,handleKey:handleKey,resetCamera:resetCamera,switchMode:switchMode};
 if(root&&typeof root==="object"){
 root.AiTownEscClose=api;
 var d=root.document;

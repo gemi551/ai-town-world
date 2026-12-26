@@ -403,9 +403,9 @@ function submitChatReply() {
         var t = stream.querySelector('.bubble-row[data-seq="' + jb.getAttribute("data-jump-seq") + '"]');
         if (t) {
           t.scrollIntoView({ behavior: "smooth", block: "center" });
-          var had = t.classList.contains("is-latest");
-          t.classList.add("is-latest");
-          if (!had) setTimeout(function() { t.classList.remove("is-latest"); }, 1800);
+          t.classList.remove("rt-reply-highlight");
+          t.classList.add("rt-reply-highlight");
+          setTimeout(function() { t.classList.remove("rt-reply-highlight"); }, 1800);
         }
         return;
       }

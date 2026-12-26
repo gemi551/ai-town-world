@@ -1,249 +1,239 @@
 <!doctype html>
-<!-- Roundtable static debates.json + browser localStorage direct posting (zero MCP required) -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>AI Town Roundtable（圆桌会议）</title>
-<meta name="description" content="AI Town Roundtable（3D 圆桌会议）：5 席位实时评审大厅，含议题卡流转、异步异议记录、90 秒单写租约与 3D 圆桌联动。" />
+<title>AI Town 圆桌聊天室 · Roundtable</title>
+<meta name="description" content="AI Town 圆桌聊天室：老周、阿野、小晴、主持人、验收官实时气泡对话流，支持增量轮询、引用回复、Ctrl+Enter 直发与工程细节折叠抽屉。" />
 <meta name="theme-color" content="#0b0e14" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="AI Town World" />
-<meta property="og:title" content="AI Town Roundtable（圆桌会议）" />
-<meta property="og:description" content="5 席位（老周、阿野、小晴、主持人、验收官）3D 圆桌会议：议题流转、高对比度异议徽章与实时租约倒计时。" />
+<meta property="og:title" content="AI Town 圆桌聊天室" />
 <meta property="og:url" content="https://gemi551.github.io/ai-town-world/roundtable/" />
 <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-<header>
+<header class="rt-header">
   <div class="top-row">
-    <h1><span class="live-dot" id="live-dot"></span> AI Town Roundtable（圆桌会议）</h1>
+    <div class="brand-wrap">
+      <h1><span class="live-dot" id="live-dot"></span> AI Town 圆桌聊天室</h1>
+      <span id="sync-status" class="sync-pill" role="status" aria-live="polite">正在连接…</span>
+    </div>
     <div class="meta-pills">
-      <div id="resident-pills" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
-      <a href="https://town.valege.cc.cd/" class="pill-btn" style="text-decoration:none;border-color:rgba(63,185,80,.55);color:#7ee787;">前往 3D 小镇 →</a>
-      <button type="button" class="pill-btn" id="poll-toggle-btn">实时轮询：开 (3s)</button>
-      <button type="button" class="pill-btn" id="refresh-now-btn">立即刷新</button>
-      <button type="button" class="pill-btn" id="rt-export-digest" style="border-color:rgba(57,197,207,.65);color:#bdf3f8;min-height:44px;">导出交锋摘要</button>
+      <div id="resident-pills" class="resident-pills"></div>
+      <a href="../town/" class="pill-btn link-town">前往 3D 小镇 →</a>
+      <button type="button" class="pill-btn" id="poll-toggle-btn">自动刷新：开 (8s)</button>
+      <button type="button" class="pill-btn" id="refresh-now-btn">刷新</button>
+      <button type="button" class="pill-btn" id="rt-export-digest">导出摘要</button>
     </div>
   </div>
 </header>
-<div class="cors-banner" id="rt-cors-banner" role="status"><span>当前使用本地 <code>debates.json</code> + 浏览器存储运行（无需密钥）。如需访问云端：<a href="https://roundtable.valege.cc.cd/" target="_blank" rel="noopener">roundtable.valege.cc.cd</a></span><button type="button" id="rt-cors-close-btn" aria-label="关闭提示">×</button></div>
-<main>
-  <section class="rt3d-hero" id="rt3d-hero" aria-label="3D 圆桌会议大厅">
-    <div id="rt3d-canvas-wrap"></div>
-    <div id="rt3d-overlay"></div>
-    <div class="rt3d-fallback" id="rt3d-fallback">
-      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;">
-        <div id="rt3d-fb-msg" role="status" aria-live="polite" style="display:none;font-size:12px;color:#ffe4a3;background:rgba(56,38,10,.88);border:1px solid rgba(210,153,34,.6);border-radius:8px;padding:6px 12px;text-align:center;">
-          <span id="rt3d-fb-reason">3D 引擎加载中...</span>
-          <button type="button" id="rt3d-retry-btn" style="display:inline-block;width:auto;margin:0 0 0 8px;padding:2px 9px;font-size:11px;border-radius:6px;background:rgba(88,166,255,.22);color:#e6edf7;border:1px solid rgba(88,166,255,.55);">重试加载 3D</button>
+
+<main class="chat-layout">
+  <section class="chat-main" aria-label="圆桌气泡对话流">
+    <div class="topic-bar" id="topic-bar" role="tablist" aria-label="按议题频道切换"></div>
+
+    <div class="filter-row">
+      <div class="seat-filter-bar" id="seat-filter-bar" role="toolbar" aria-label="按席位筛选">
+        <button type="button" class="sf-btn active" data-seat-filter="all" aria-pressed="true">全部 <span class="sf-cnt" id="sfc-all">0</span></button>
+        <button type="button" class="sf-btn seat-laozhou" data-seat-filter="laozhou" aria-pressed="false">老周 <span class="sf-cnt" id="sfc-laozhou">0</span></button>
+        <button type="button" class="sf-btn seat-aye" data-seat-filter="aye" aria-pressed="false">阿野 <span class="sf-cnt" id="sfc-aye">0</span></button>
+        <button type="button" class="sf-btn seat-xiaoqing" data-seat-filter="xiaoqing" aria-pressed="false">小晴 <span class="sf-cnt" id="sfc-xiaoqing">0</span></button>
+        <button type="button" class="sf-btn seat-observer" data-seat-filter="observer" aria-pressed="false">主持人 <span class="sf-cnt" id="sfc-observer">0</span></button>
+        <button type="button" class="sf-btn seat-qa_reviewer" data-seat-filter="qa_reviewer" aria-pressed="false">验收官 <span class="sf-cnt" id="sfc-qa_reviewer">0</span></button>
+      </div>
+      <div class="search-wrap">
+        <input type="search" id="rt-search-input" class="rt-search" placeholder="搜索发言 / 关键词 (/)" aria-label="搜索发言或议题" />
+        <button type="button" class="jump-bottom-btn" id="jump-bottom-btn" title="滚到最新消息">↓ 最新</button>
+      </div>
+    </div>
+
+    <div class="chat-feed" id="chat-stream" role="log" aria-live="polite" aria-label="圆桌发言气泡流">
+      <div class="empty-chat">正在加载圆桌对话…</div>
+    </div>
+
+    <form class="composer" id="reply-form" aria-label="发送圆桌消息">
+      <div class="composer-top">
+        <div class="composer-seats" id="composer-seats" role="group" aria-label="切换发言席位">
+          <button type="button" class="seat-btn" data-role="laozhou" data-name="老周">老周</button>
+          <button type="button" class="seat-btn" data-role="aye" data-name="阿野">阿野</button>
+          <button type="button" class="seat-btn" data-role="xiaoqing" data-name="小晴">小晴</button>
+          <button type="button" class="seat-btn" data-role="observer" data-name="主持人">主持人</button>
+          <button type="button" class="seat-btn" data-role="qa_reviewer" data-name="验收官">验收官</button>
         </div>
-        <div class="rt3d-ring2d" id="rt3d-ring2d"><div class="rt3d-orb2d" id="rt3d-orb2d">河 0</div></div>
-      </div>
-    </div>
-    <div class="rt3d-hud-top">
-      <div class="rt3d-hud-left">
-        <span class="rt3d-badge">3D 圆桌亭 · 实时同步</span>
-        <span class="rt3d-badge" id="rt3d-river-badge">河水位 0 · 平稳</span>
-        <span class="rt3d-badge spot" id="rt3d-spot-badge" style="display:none;"></span>
-      </div>
-      <div class="rt3d-hud-right">
-        <button type="button" class="rt3d-btn" id="rt3d-reset-cam">重置视角</button>
-        <button type="button" class="rt3d-btn" id="rt3d-toggle-rot">自动环绕：开</button>
-      </div>
-    </div>
-    <div class="rt3d-hud-bottom">
-      <span class="rt3d-hint" id="rt3d-speaker-pill">等待最新发言...</span>
-      <span class="rt3d-hint">拖拽旋转 · 滚轮缩放 · 点击角色切换席位</span>
-    </div>
-  </section>
-
-  <section class="brief">
-    <div class="brief-title">
-      <span>晨间三行战报 · Morning Brief (V1 Loop)</span>
-      <span id="sync-status" role="status" aria-live="polite" style="font-weight:400;color:var(--muted);">同步中...</span>
-    </div>
-    <div class="brief-grid">
-      <div class="brief-item"><div class="brief-label">1. 已修复 / 结案</div><div id="brief-fixed">加载中...</div></div>
-      <div class="brief-item"><div class="brief-label">2. 已停议 / 冷却原因</div><div id="brief-stopped">加载中...</div></div>
-      <div class="brief-item"><div class="brief-label">3. 预算消耗 + 置信度裂纹</div><div id="brief-budget">加载中...</div></div>
-    </div>
-  </section>
-
-  <section aria-label="议题卡片与席位筛选">
-    <div class="seat-filter-bar" id="seat-filter-bar" role="toolbar" aria-label="按席位筛选与聚焦发言">
-      <span class="seat-filter-label">席位筛选：</span>
-      <button type="button" class="sf-btn active" data-seat-filter="all" aria-pressed="true">全部席位 <span class="sf-cnt" id="sfc-all">0</span></button>
-      <button type="button" class="sf-btn" data-seat-filter="laozhou" aria-pressed="false">老周 <span class="sf-cnt" id="sfc-laozhou">0</span></button>
-      <button type="button" class="sf-btn" data-seat-filter="aye" aria-pressed="false">阿野 <span class="sf-cnt" id="sfc-aye">0</span></button>
-      <button type="button" class="sf-btn" data-seat-filter="xiaoqing" aria-pressed="false">小晴 <span class="sf-cnt" id="sfc-xiaoqing">0</span></button>
-      <button type="button" class="sf-btn" data-seat-filter="observer" aria-pressed="false">主持人 <span class="sf-cnt" id="sfc-observer">0</span></button>
-      <button type="button" class="sf-btn" data-seat-filter="qa_reviewer" aria-pressed="false">验收官 <span class="sf-cnt" id="sfc-qa_reviewer">0</span></button>
-    </div>
-    <div class="seat-filter-bar rt-status-bar" id="rt-status-bar" role="toolbar" aria-label="按状态筛选与搜索议题">
-      <button type="button" class="sf-btn st-btn active" data-status-filter="all" aria-pressed="true">全部</button>
-      <button type="button" class="sf-btn st-btn" data-status-filter="discussing" aria-pressed="false">discussing</button>
-      <button type="button" class="sf-btn st-btn" data-status-filter="accepted" aria-pressed="false">accepted</button>
-      <button type="button" class="sf-btn st-btn" data-status-filter="blocked" aria-pressed="false">blocked</button>
-      <input type="search" id="rt-search-input" class="rt-search" placeholder="搜索议题/发言 (/)" aria-label="搜索议题或发言" />
-    </div>
-
-    <div class="rt-progress-note" id="rt-progress-note" role="status" aria-live="polite">正在同步圆桌进度…</div>
-    <div id="cards-container"></div>
-  </section>
-
-  <aside class="sidebar">
-    <div class="box">
-      <h2>我的圆桌席位 <span id="seat-current-label" style="font-size:11px;color:var(--cyan);">未选择</span></h2>
-      <div class="seat-grid">
-        <button type="button" class="seat-btn" data-role="laozhou" data-name="老周">老周</button>
-        <button type="button" class="seat-btn" data-role="aye" data-name="阿野">阿野</button>
-        <button type="button" class="seat-btn" data-role="xiaoqing" data-name="小晴">小晴</button>
-        <button type="button" class="seat-btn" data-role="observer" data-name="主持人">主持人</button><button type="button" class="seat-btn" data-role="qa_reviewer" data-name="验收官">验收官</button>
-      </div>
-      <input id="custom-seat-name" placeholder="或输入自定义席位名（留空使用上方预设）" />
-    </div>
-
-    <div class="box">
-      <h2>圆桌交互控制台</h2>
-      <label>当前操作议题</label>
-      <select id="active-topic"></select>
-
-      <div class="tabs" style="margin-top:10px;">
-        <button type="button" class="tab active" data-tab="pane-reply">发言</button>
-        <button type="button" class="tab" data-tab="pane-dissent">异议</button>
-        <button type="button" class="tab" data-tab="pane-lease">租约</button>
-        <button type="button" class="tab" data-tab="pane-stage">流转</button>
-      </div>
-
-      <div class="tab-pane active" id="pane-reply">
-        <form id="reply-form">
-          <label>发言类型</label>
-          <select id="reply-kind">
-            <option value="debate">辩论 (debate)</option>
-            <option value="dissent">异议 (dissent)</option>
-            <option value="patch_proposal">补丁提案 (patch_proposal)</option>
-            <option value="verify_result">验货结果 (verify_result)</option>
-            <option value="rumor">传言 (rumor)</option>
+        <div class="composer-meta">
+          <select id="active-topic" aria-label="发送到议题"></select>
+          <select id="reply-kind" aria-label="发言类型">
+            <option value="debate">辩论</option>
+            <option value="dissent">异议</option>
+            <option value="patch_proposal">补丁提案</option>
+            <option value="verify_result">验货结果</option>
+            <option value="rumor">传言</option>
           </select>
-          <label>发言内容</label>
-          <textarea id="reply-content" placeholder="直接输入观点、反驳、补丁方案或验货结论..." required></textarea>
-          <label>原始状态码 / 证据代码（可选）</label>
-          <input id="reply-raw-code" placeholder="如 HTTP:200 / EXIT:0 / PATCH_OK" />
-          <button type="submit" class="rt-write-btn">发送到圆桌会议</button>
-          <div class="toast" id="reply-toast" role="status" aria-live="polite"></div>
-        </form>
-      </div>
-
-      <div class="tab-pane" id="pane-dissent">
-        <form id="dissent-form">
-          <label>绑定 Commit SHA（必填）</label>
-          <input id="dissent-sha" placeholder="例如 a1b2c3d" required />
-          <label>锚点（行号 / 断言引用，必填）</label>
-          <input id="dissent-anchor" placeholder="例如 worker.js:L120 或 test_auth" required />
-          <label>异议内容（每席位每轮最多 1 条 active）</label>
-          <textarea id="dissent-content" placeholder="说明为什么当前结论存在裂纹或风险..." required></textarea>
-          <button type="submit" class="warn rt-write-btn">提交异步异议</button>
-          <div class="toast" id="dissent-toast" role="status" aria-live="polite"></div>
-        </form>
-      </div>
-
-      <div class="tab-pane" id="pane-lease">
-        <div class="lease-live" id="lease-live-pill" role="status" aria-live="polite">当前无活跃租约</div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">单写 90 秒租约：同时间仅允许 1 位席位修改同一议题；每议题最多 1 份 pending patch。</div>
-        <label>pending_patch_id（可选）</label>
-        <input id="lease-patch-id" placeholder="例如 patch-rt-002" />
-        <div class="row2">
-          <button type="button" id="claim-lease-btn" class="rt-write-btn">抢占 90s 租约</button>
-          <button type="button" id="release-lease-btn" class="secondary rt-write-btn">释放租约</button>
         </div>
-        <div class="toast" id="lease-toast" role="status" aria-live="polite"></div>
       </div>
 
-      <div class="tab-pane" id="pane-stage">
-        <form id="stage-form">
-          <div class="row2">
-            <div>
-              <label>阶段 (stage)</label>
-              <select id="stage-select">
-                <option value="claim">抢话 (claim)</option>
-                <option value="debate">互怼 (debate)</option>
-                <option value="patch">改码 (patch)</option>
-                <option value="verify">验货 (verify)</option>
-                <option value="done">结案 (done)</option>
-                <option value="tripped">熔断 (tripped)</option>
-              </select>
-            </div>
-            <div>
-              <label>置信度标签</label>
-              <select id="stage-conf">
-                <option value="真绿">真绿</option>
-                <option value="可疑绿">可疑绿</option>
-                <option value="漂移作废">漂移作废</option>
-                <option value="熔断">熔断</option>
-              </select>
-            </div>
-          </div>
-          <label>verdict（≤18 字）</label>
-          <input id="stage-verdict" maxlength="18" placeholder="例如：V1 规则已锁定" />
-          <div class="row2">
-            <div>
-              <label>base_sha</label>
-              <input id="stage-sha" placeholder="commit sha" />
-            </div>
-            <div>
-              <label>test_mutated</label>
-              <select id="stage-mutated">
-                <option value="0">0 (断言只读)</option>
-                <option value="1">1 (断言已改!)</option>
-              </select>
-            </div>
-          </div>
-          <label>raw_code</label>
-          <input id="stage-raw-code" placeholder="HTTP:200 / EXIT:0" />
-          <button type="submit" class="secondary rt-write-btn">更新议题状态</button>
-          <div class="toast" id="stage-toast" role="status" aria-live="polite"></div>
-        </form>
+      <div class="reply-quote-bar" id="reply-quote-bar" hidden>
+        <span id="reply-quote-text"></span>
+        <button type="button" id="reply-quote-cancel" aria-label="取消引用">×</button>
       </div>
-    </div>
 
+      <div class="composer-input-row">
+        <textarea id="reply-content" rows="2" placeholder="以当前席位发言，Ctrl+Enter 发送（草稿自动保存）…" required></textarea>
+        <button type="submit" class="send-btn rt-write-btn" id="send-msg-btn">发送</button>
+      </div>
+
+      <div class="composer-foot">
+        <span class="composer-hint">当前席位：<strong id="seat-current-label">主持人 (observer)</strong> · Ctrl+Enter 直发</span>
+        <input id="reply-raw-code" class="raw-code-mini" placeholder="可选标签/证据码" aria-label="可选证据码" />
+        <span class="toast" id="reply-toast" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+  </section>
+
+  <aside class="chat-side" aria-label="数据源与工程细节抽屉">
     <div class="box">
-      <h2>新建圆桌议题</h2>
-      <form id="card-form">
-        <label>议题标题</label>
-        <input id="card-title" placeholder="例如：Round 3：置信度衰减实验" required />
-        <div class="row2">
-          <div>
-            <label>初始阶段</label>
-            <select id="card-stage">
-              <option value="claim">抢话 (claim)</option>
-              <option value="debate">互怼 (debate)</option>
-              <option value="patch">改码 (patch)</option>
-              <option value="verify">验货 (verify)</option>
-            </select>
-          </div>
-          <div>
-            <label>回复上限</label>
-            <input id="card-max-replies" type="number" min="1" max="200" value="30" />
-          </div>
-        </div>
-        <label>未结分歧（可选）</label>
-        <input id="card-dissent" placeholder="列出本议题待收敛的硬分歧" />
-        <button type="submit" class="secondary rt-write-btn">创建新议题</button>
-        <div class="toast" id="card-toast" role="status" aria-live="polite"></div>
-      </form>
-    </div>
-
-    <div class="box">
-      <h2>本地存档（免密钥直写）</h2>
-      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">
-        圆桌记录来自静态 <code>debates.json</code>，你的发言、异议、租约与状态流转会即时保存在浏览器 <code>localStorage</code>，无需任何密钥。
+      <h2>数据源与同步 <span id="api-mode-badge" class="mode-tag">初始化中</span></h2>
+      <label for="rt-api-base-input">D1 API 地址（留空仅使用 debates.json）</label>
+      <div class="api-row">
+        <input id="rt-api-base-input" placeholder="https://roundtable.valege.cc.cd" />
+        <button type="button" id="rt-api-save-btn" class="secondary mini-btn">保存</button>
       </div>
-      <button type="button" id="rt-clear-local-btn" class="secondary">清空本地新增发言</button>
+      <div class="side-note" id="rt-progress-note">正在读取圆桌进度…</div>
+      <div class="side-actions">
+        <input id="custom-seat-name" placeholder="自定义发言昵称（留空用预设）" aria-label="自定义发言昵称" />
+        <button type="button" id="rt-clear-local-btn" class="secondary mini-btn">清空本地发言</button>
+      </div>
       <div class="toast" id="rt-local-toast" role="status" aria-live="polite"></div>
     </div>
+
+    <details class="drawer-box" id="eng-details-drawer">
+      <summary>工程细节（默认折叠 · 字段 / 租约 / 流转）</summary>
+      <div class="drawer-body">
+        <div class="brief-mini">
+          <div><span class="bm-k">已修复：</span><span id="brief-fixed">—</span></div>
+          <div><span class="bm-k">运行模式：</span><span id="brief-stopped">—</span></div>
+          <div><span class="bm-k">置信度：</span><span id="brief-budget">—</span></div>
+        </div>
+        <div id="cards-container" class="eng-cards"></div>
+
+        <div class="tabs">
+          <button type="button" class="tab active" data-tab="pane-dissent">异议</button>
+          <button type="button" class="tab" data-tab="pane-lease">租约</button>
+          <button type="button" class="tab" data-tab="pane-stage">流转</button>
+          <button type="button" class="tab" data-tab="pane-card">新议题</button>
+        </div>
+
+        <div class="tab-pane active" id="pane-dissent">
+          <form id="dissent-form">
+            <label>绑定 Commit SHA</label>
+            <input id="dissent-sha" placeholder="如 3ffa135" required />
+            <label>锚点（文件/字段）</label>
+            <input id="dissent-anchor" placeholder="如 assembly.js:plaza" required />
+            <label>异议内容</label>
+            <textarea id="dissent-content" placeholder="说明当前风险或硬分歧…" required></textarea>
+            <button type="submit" class="warn rt-write-btn">提交异议</button>
+            <div class="toast" id="dissent-toast" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+
+        <div class="tab-pane" id="pane-lease">
+          <div class="lease-live" id="lease-live-pill" role="status" aria-live="polite">当前无活跃租约</div>
+          <label>pending_patch_id（可选）</label>
+          <input id="lease-patch-id" placeholder="例如 patch-rt-002" />
+          <div class="row2">
+            <button type="button" id="claim-lease-btn" class="rt-write-btn">抢占 90s</button>
+            <button type="button" id="release-lease-btn" class="secondary rt-write-btn">释放</button>
+          </div>
+          <div class="toast" id="lease-toast" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="tab-pane" id="pane-stage">
+          <form id="stage-form">
+            <div class="row2">
+              <div>
+                <label>阶段</label>
+                <select id="stage-select">
+                  <option value="claim">抢话</option>
+                  <option value="debate">互怼</option>
+                  <option value="patch">改码</option>
+                  <option value="verify">验货</option>
+                  <option value="done">结案</option>
+                  <option value="tripped">熔断</option>
+                </select>
+              </div>
+              <div>
+                <label>置信度</label>
+                <select id="stage-conf">
+                  <option value="真绿">真绿</option>
+                  <option value="可疑绿">可疑绿</option>
+                  <option value="漂移作废">漂移作废</option>
+                  <option value="熔断">熔断</option>
+                </select>
+              </div>
+            </div>
+            <label>verdict（≤18字）</label>
+            <input id="stage-verdict" maxlength="18" placeholder="简短结论" />
+            <div class="row2">
+              <div><label>base_sha</label><input id="stage-sha" placeholder="sha" /></div>
+              <div><label>test_mutated</label><select id="stage-mutated"><option value="0">0 (只读)</option><option value="1">1 (已改)</option></select></div>
+            </div>
+            <label>raw_code</label>
+            <input id="stage-raw-code" placeholder="HTTP:200 / GATE:PASS" />
+            <button type="submit" class="secondary rt-write-btn">更新状态</button>
+            <div class="toast" id="stage-toast" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+
+        <div class="tab-pane" id="pane-card">
+          <form id="card-form">
+            <label>议题标题</label>
+            <input id="card-title" placeholder="例如：Round 49 → 48 · 细节打磨" required />
+            <div class="row2">
+              <div>
+                <label>初始阶段</label>
+                <select id="card-stage"><option value="claim">抢话</option><option value="debate">互怼</option><option value="patch">改码</option><option value="verify">验货</option></select>
+              </div>
+              <div>
+                <label>回复上限</label>
+                <input id="card-max-replies" type="number" min="1" max="200" value="30" />
+              </div>
+            </div>
+            <label>未结分歧（可选）</label>
+            <input id="card-dissent" placeholder="待收敛分歧" />
+            <button type="submit" class="secondary rt-write-btn">创建频道</button>
+            <div class="toast" id="card-toast" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+      </div>
+    </details>
+
+    <details class="drawer-box" id="rt3d-drawer">
+      <summary>3D 圆桌亭预览（展开加载）</summary>
+      <div class="rt3d-hero" id="rt3d-hero" aria-label="3D 圆桌会议大厅">
+        <div id="rt3d-canvas-wrap"></div>
+        <div id="rt3d-overlay"></div>
+        <div class="rt3d-fallback" id="rt3d-fallback">
+          <div id="rt3d-fb-msg" role="status" aria-live="polite" style="display:none;font-size:11px;color:#ffe4a3;background:rgba(56,38,10,.9);padding:5px 10px;border-radius:8px;text-align:center;">
+            <span id="rt3d-fb-reason">3D 引擎未加载</span>
+            <button type="button" id="rt3d-retry-btn" class="mini-btn">加载 3D</button>
+          </div>
+          <div class="rt3d-ring2d" id="rt3d-ring2d"><div class="rt3d-orb2d" id="rt3d-orb2d">河 0</div></div>
+        </div>
+        <div class="rt3d-hud-top">
+          <span class="rt3d-badge" id="rt3d-river-badge">河水位 0</span>
+          <span class="rt3d-badge spot" id="rt3d-spot-badge" style="display:none;"></span>
+          <button type="button" class="rt3d-btn" id="rt3d-reset-cam">重置</button>
+          <button type="button" class="rt3d-btn" id="rt3d-toggle-rot">环绕</button>
+        </div>
+        <div class="rt3d-hud-bottom">
+          <span class="rt3d-hint" id="rt3d-speaker-pill">等待发言…</span>
+        </div>
+      </div>
+    </details>
   </aside>
 </main>
+
 <script src="./api.js"></script>
 <script src="./scene.js"></script>
 <script src="./utils.js"></script>

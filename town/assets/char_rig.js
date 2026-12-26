@@ -31,6 +31,10 @@ function makeArm(T, side, coat, skin) {
 export function createCharRig(THREE, residentId = 'c_ye', opts = {}) {
   const meta = RESIDENT_META?.[residentId] || {};
   const coat = opts.coatColor ?? meta.coat ?? meta.coatColor ?? meta.color ?? PALETTE.clothBlue ?? '#567085';
+  const accent = opts.accentColor ?? meta.accent ?? '#d4c39a';
+  const pants = opts.pantsColor ?? meta.pants ?? '#3f4b56';
+  const boot = opts.bootColor ?? meta.boot ?? PALETTE.boot ?? '#3d2e24';
+  const brow = opts.browColor ?? meta.brow ?? residentId;
   const skin = opts.skinColor ?? meta.skin ?? PALETTE.skin ?? '#e8c4a6';
   const displayName = (typeof getResidentName === 'function' ? getResidentName(residentId) : null) || meta.name || NAMES[residentId] || '居民';
 
@@ -45,14 +49,14 @@ export function createCharRig(THREE, residentId = 'c_ye', opts = {}) {
   root.add(body);
 
   const lFn = pick(legsMod, ['buildCharLegs', 'createCharLegs']);
-  const lRes = lFn ? lFn(THREE, residentId, opts) : null;
+  const lRes = lFn ? lFn(THREE, pants, boot) : null;
   const lGrp = unwrap(lRes) || new THREE.Group();
   root.add(lGrp);
   const legL = lRes?.legL || lGrp.getObjectByName?.('leg_left') || lGrp.children?.[0] || null;
   const legR = lRes?.legR || lGrp.getObjectByName?.('leg_right') || lGrp.children?.[1] || null;
 
   const tFn = pick(torsoMod, ['buildCharTorso', 'createCharTorso']);
-  const tGrp = unwrap(tFn ? tFn(THREE, residentId, opts) : null);
+  const tGrp = unwrap(tFn ? tFn(THREE, coat, accent) : null);
   if (tGrp) body.add(tGrp);
 
   const armL = makeArm(THREE, -1, coat, skin);
@@ -70,15 +74,15 @@ export function createCharRig(THREE, residentId = 'c_ye', opts = {}) {
   body.add(head);
 
   const eFn = pick(eyesMod, ['buildCharEyes', 'createCharEyes']);
-  const eyes = eFn ? eFn(THREE, residentId, opts) : null;
+  const eyes = eFn ? eFn(THREE) : null;
   const eGrp = unwrap(eyes);
   if (eGrp) head.add(eGrp);
 
-  const brows = buildCharBrows(THREE, residentId, opts.mood ?? 'neutral');
+  const brows = buildCharBrows(THREE, brow, opts.mood ?? 'neutral');
   head.add(brows.group);
 
-  const hFn = pick(hatMod, ['buildCharHatHair', 'buildHatHair', 'createCharHatHair']);
-  const hGrp = unwrap(hFn ? hFn(THREE, residentId, opts) : null);
+  const hFn = pick(hatMod, ['buildCharHeadgear', 'buildCharHatHair', 'buildHatHair', 'createCharHatHair']);
+  const hGrp = unwrap(hFn ? hFn(THREE, residentId) : null);
   if (hGrp) head.add(hGrp);
 
   const phase = opts.phase ?? [...String(residentId)].reduce((a, c) => a + c.charCodeAt(0), 0) * 0.37;

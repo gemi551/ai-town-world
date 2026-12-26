@@ -122,5 +122,8 @@ export function buildMorningSkyDome(THREE, scene, radius = 120) {
     }
   }
 
+  mesh.dispose = dispose;
+  mesh.userData = { ...(mesh.userData || {}), dispose };
+
   return { mesh, dispose };
 }

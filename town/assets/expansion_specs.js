@@ -89,4 +89,12 @@ export const EXTRA_ZONE_PROPS = [
   { id: 'orch_barrel_1',     type: 'barrel', x: -15.6, z: -18.0, w: 0.50, d: 0.50, h: 0.64, yOff: 0,    rotY: 0.2 },
   { id: 'garden_barrel_1',   type: 'barrel', x:  15.2, z:  15.7, w: 0.48, d: 0.48, h: 0.62, yOff: 0,    rotY: 0.4 },
   { id: 'inn_barrel_1',      type: 'barrel', x:   9.4, z: -17.6, w: 0.52, d: 0.52, h: 0.68, yOff: 0,    rotY: 0.0 },
+  { id: 'sign_br_n_post',   type: 'fence', x: -4.0, z: -15.6, w: 0.14, d: 0.14, h: 1.45, yOff: 0,    rotY: 0 },
+  { id: 'sign_br_n_board',  type: 'sign',  x: -4.0, z: -15.6, w: 0.92, d: 0.10, h: 0.28, yOff: 1.10, rotY: 0.15 },
+  { id: 'sign_br_s_post',   type: 'fence', x: -3.6, z:  -5.4, w: 0.14, d: 0.14, h: 1.45, yOff: 0,    rotY: 0 },
+  { id: 'sign_br_s_board',  type: 'sign',  x: -3.6, z:  -5.4, w: 0.92, d: 0.10, h: 0.28, yOff: 1.10, rotY: -0.18 },
+  { id: 'sign_plaza_post',  type: 'fence', x:  2.4, z:   2.8, w: 0.14, d: 0.14, h: 1.45, yOff: 0,    rotY: 0 },
+  { id: 'sign_plaza_board', type: 'sign',  x:  2.4, z:   2.8, w: 0.92, d: 0.10, h: 0.28, yOff: 1.10, rotY: -0.35 },
+  { id: 'sign_se_post',     type: 'fence', x: 10.4, z:  12.2, w: 0.14, d: 0.14, h: 1.45, yOff: 0,    rotY: 0 },
+  { id: 'sign_se_board',    type: 'sign',  x: 10.4, z:  12.2, w: 0.92, d: 0.10, h: 0.28, yOff: 1.10, rotY: 0.25 },
 ];

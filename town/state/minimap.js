@@ -152,6 +152,7 @@ var t=d.createElement("button");t.type="button";t.className="mm-t";t.setAttribut
 w.appendChild(p);w.appendChild(t);d.body.appendChild(w);
 ui={w:w,p:p,s:s,l:l,c:c,t:t};
 if(bD!==d&&typeof d.addEventListener==="function"){bD=d;d.addEventListener("keydown",onKey);}
+try{if(typeof location!=="undefined"&&typeof URLSearchParams==="function"){var qn=new URLSearchParams(location.search||"").get("node");if(qn&&collectNodes().some(function(n){return n.id===qn;})){sel=qn;toggle(true);if(R&&typeof R.focusTownNode==="function")R.focusTownNode(qn);}}}catch(e){}
 if(open)render();return w;
 }
 var api={mount:mount,refresh:render,toggle:toggle,isOpen:function(){return open;},select:select,getSelected:function(){return sel;},collectNodes:collectNodes,shortLabel:shortLabel,layoutLabels:layoutLabels,getCameraCenter:getCameraCenter,computeBounds:computeBounds,project:project};

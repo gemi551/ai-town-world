@@ -139,7 +139,7 @@ if(open){render();stop();if(typeof setInterval==="function"&&R&&R.document)tm=se
 else{stop();if(rf&&ui&&ui.t)ui.t.focus?.();}
 return open;
 }
-function onKey(e){if(!e||ed(e.target)||ed(R?.document?.activeElement))return;if(open&&e.key==="Escape"){toggle(false,true);return;}if((e.key==="m"||e.key==="M")&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){e.preventDefault?.();toggle(!open,open);}}
+function onKey(e){if(!e||e.defaultPrevented||ed(e.target)||ed(R?.document?.activeElement))return;if(open&&e.key==="Escape"){e.preventDefault?.();e.stopPropagation?.();toggle(false,true);return;}if((e.key==="m"||e.key==="M")&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){e.preventDefault?.();toggle(!open,open);}}
 function mount(){
 var d=R&&R.document;if(!d||!d.body||!d.createElement)return null;
 addCss(d);var ex=d.getElementById?.(RID);if(ex)return ex;

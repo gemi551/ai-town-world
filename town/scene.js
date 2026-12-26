@@ -283,8 +283,8 @@ function initThree() {
       if (!p) return false;
       if (typeof setFollow === "function") setFollow(null);
       else followCharId = null;
-      t3d.tLookX = Math.max(-32, Math.min(32, Number(p.x) || 0));
-      t3d.tLookZ = Math.max(-32, Math.min(32, Number(p.z) || 0));
+      t3d.tLookX = Math.max(-40, Math.min(40, Number(p.x) || 0));
+      t3d.tLookZ = Math.max(-40, Math.min(40, Number(p.z) || 0));
       return true;
     }
     t3d.focusNode = focusNode;
@@ -311,8 +311,8 @@ function initThree() {
 
       if (followCharId && t3d.charGroups[followCharId]) {
         var fg = t3d.charGroups[followCharId];
-        t3d.tLookX = Math.max(-32, Math.min(32, fg.position.x));
-        t3d.tLookZ = Math.max(-32, Math.min(32, fg.position.z));
+        t3d.tLookX = Math.max(-40, Math.min(40, fg.position.x));
+        t3d.tLookZ = Math.max(-40, Math.min(40, fg.position.z));
         t3d.lookX += (t3d.tLookX - t3d.lookX) * 0.07;
         t3d.lookY += (fg.position.y + 1.05 - t3d.lookY) * 0.07;
         t3d.lookZ += (t3d.tLookZ - t3d.lookZ) * 0.07;

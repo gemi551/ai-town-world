@@ -87,5 +87,18 @@ export function buildCharEyes(THREE) {
     return scaleY;
   }
 
-  return { group, blink };
+  const geos = [scleraGeo, irisGeo, catchlightGeo];
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    scleraMat.dispose?.();
+    irisMat.dispose?.();
+    catchlightMat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
+  return { group, blink, dispose };
 }

@@ -100,5 +100,24 @@ export function buildCharTorso(THREE, coatColor, accentColor) {
   add(new THREE.BoxGeometry(0.018, 0.46, 0.012), seamMat, 0, 0.25, -0.122);
   add(new THREE.BoxGeometry(0.068, 0.026, 0.014), seamMat, 0, 0.165, -0.132);
 
+  const geos = new Set();
+  const mats = new Set();
+  group.traverse((o) => {
+    if (o.geometry) geos.add(o.geometry);
+    if (Array.isArray(o.material)) o.material.forEach((m) => { if (m) mats.add(m); });
+    else if (o.material) mats.add(o.material);
+  });
+
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (const geo of geos) geo.dispose?.();
+    for (const mat of mats) mat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
+
   return group;
 }

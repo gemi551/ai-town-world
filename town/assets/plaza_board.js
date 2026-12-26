@@ -1,7 +1,8 @@
-// P0-05~09 + 37-A2: Plaza notice board (canvas notice, owned texture lifecycle, hook lanterns)
+// P0-05~09 + 37-A2 + 21-A5: Plaza notice board (merged static geos, owned texture lifecycle, hook lanterns)
 import { sampleGroundY, registerBuildingClearance } from './anchors.js';
 import { PALETTE } from './palette.js';
 import { makeWoodTex, makeStoneTex, makeRoofTex } from './textures.js';
+import { mergeStaticGeos } from './merge_geo.js';
 
 const DEFAULT_NOTICE = {
   title: '溪谷村务栏',
@@ -65,8 +66,9 @@ function createNoticeCanvasTex(THREE, data) {
 export function buildPlazaBoard(THREE, scene, opts = {}) {
   const id = opts.id ?? 'n_plaza_board', x = opts.x ?? -1.6, z = opts.z ?? -3.4;
   const rotY = opts.rotY ?? 0, seed = opts.seed ?? 61;
-  const geos = [], mats = [], shadowCast = [];
+  const geos = [], mats = [], shadowCast = [], staticSrc = [];
   const tG = (g) => (geos.push(g), g), tM = (m) => (mats.push(m), m);
+  const tS = (g) => { if (!staticSrc.includes(g)) staticSrc.push(g); return g; };
 
   const group = new THREE.Group();
   group.name = 'plazaBoardGroup';
@@ -93,43 +95,100 @@ export function buildPlazaBoard(THREE, scene, opts = {}) {
   const lanternCoreMat = tM(new THREE.MeshStandardMaterial({ color: '#f5d796', emissive: '#ffb85c', emissiveIntensity: 0.08, roughness: 0.42, metalness: 0 }));
 
   const PLINTH_H = 0.22, SKIRT_D = 0.18, plinthH = PLINTH_H + SKIRT_D;
-  const boardPlinth = new THREE.Group(); boardPlinth.name = 'board_plinth';
-  put(boardPlinth, tG(new THREE.BoxGeometry(2.36, plinthH, 0.78)), stoneMat, 0, -SKIRT_D + plinthH * 0.5, 0);
-  put(boardPlinth, tG(new THREE.BoxGeometry(2.44, 0.04, 0.84)), stoneMat, 0, PLINTH_H - 0.02, 0);
-  group.add(boardPlinth);
-
   const POST_X = 0.92, POST_W = 0.14, POST_TOP_Y = 2.28, postH = POST_TOP_Y - PLINTH_H;
-  const boardPosts = new THREE.Group(); boardPosts.name = 'board_posts';
-  const postGeo = tG(new THREE.BoxGeometry(POST_W, postH, POST_W));
-  const collarGeo = tG(new THREE.BoxGeometry(POST_W + 0.06, 0.07, POST_W + 0.06));
-  for (const s of [-1, 1]) {
-    put(boardPosts, postGeo, woodMat, s * POST_X, PLINTH_H + postH * 0.5, 0);
-    put(boardPosts, collarGeo, stoneMat, s * POST_X, PLINTH_H + 0.035, 0);
-  }
-  group.add(boardPosts);
-
   const SLOT_W = 1.68, SLOT_H = 1.1, SLOT_CY = 1.5;
+  const roofW = 2.62, slopeLen = 0.64, slopeAng = 0.42;
+  const drop = Math.sin(slopeAng) * (slopeLen * 0.5), eaveZ = Math.cos(slopeAng) * (slopeLen * 0.5);
+  const peakY = POST_TOP_Y + 0.08 + drop;
+
+  const plinthBaseGeo = tS(new THREE.BoxGeometry(2.36, plinthH, 0.78));
+  const plinthCapGeo = tS(new THREE.BoxGeometry(2.44, 0.04, 0.84));
+  const postGeo = tS(new THREE.BoxGeometry(POST_W, postH, POST_W));
+  const collarGeo = tS(new THREE.BoxGeometry(POST_W + 0.06, 0.07, POST_W + 0.06));
+  const slotBackGeo = tS(new THREE.BoxGeometry(SLOT_W, SLOT_H, 0.08));
+  const railGeo = tS(new THREE.BoxGeometry(SLOT_W, 0.07, 0.11));
+  const beamGeo = tS(new THREE.BoxGeometry(2.14, 0.09, 0.16));
+  const slopeGeo = tS(new THREE.BoxGeometry(roofW, 0.06, slopeLen));
+  const ridgeGeo = tS(new THREE.BoxGeometry(roofW + 0.04, 0.07, 0.09));
+
+  // Shared geos (postGeo, collarGeo, railGeo, slopeGeo) MUST pass dispose: false
+  const stoneItems = [
+    { geo: plinthBaseGeo, x: 0, y: -SKIRT_D + plinthH * 0.5, z: 0, dispose: false },
+    { geo: plinthCapGeo, x: 0, y: PLINTH_H - 0.02, z: 0, dispose: false },
+    { geo: collarGeo, x: -POST_X, y: PLINTH_H + 0.035, z: 0, dispose: false },
+    { geo: collarGeo, x: POST_X, y: PLINTH_H + 0.035, z: 0, dispose: false },
+  ];
+  const woodItems = [
+    { geo: postGeo, x: -POST_X, y: PLINTH_H + postH * 0.5, z: 0, dispose: false },
+    { geo: postGeo, x: POST_X, y: PLINTH_H + postH * 0.5, z: 0, dispose: false },
+    { geo: railGeo, x: 0, y: 2.015, z: 0, dispose: false },
+    { geo: railGeo, x: 0, y: 0.985, z: 0, dispose: false },
+  ];
+  const darkItems = [
+    { geo: slotBackGeo, x: 0, y: SLOT_CY, z: 0, dispose: false },
+    { geo: beamGeo, x: 0, y: POST_TOP_Y + 0.045, z: 0, dispose: false },
+    { geo: ridgeGeo, x: 0, y: peakY + 0.015, z: 0, dispose: false },
+  ];
+  const roofItems = [
+    { geo: slopeGeo, x: 0, y: peakY - drop * 0.5, z: eaveZ, rx: slopeAng, dispose: false },
+    { geo: slopeGeo, x: 0, y: peakY - drop * 0.5, z: -eaveZ, rx: -slopeAng, dispose: false },
+  ];
+
+  const mStone = mergeStaticGeos(THREE, stoneItems);
+  const mWood = mStone ? mergeStaticGeos(THREE, woodItems) : null;
+  const mDark = mWood ? mergeStaticGeos(THREE, darkItems) : null;
+  const mRoof = mDark ? mergeStaticGeos(THREE, roofItems) : null;
+
   const boardSlot = new THREE.Group(); boardSlot.name = 'board_slot';
-  put(boardSlot, tG(new THREE.BoxGeometry(SLOT_W, SLOT_H, 0.08)), woodDarkMat, 0, SLOT_CY, 0);
-  const railGeo = tG(new THREE.BoxGeometry(SLOT_W, 0.07, 0.11));
-  put(boardSlot, railGeo, woodMat, 0, 2.015, 0);
-  put(boardSlot, railGeo, woodMat, 0, 0.985, 0);
+  if (mStone && mWood && mDark && mRoof) {
+    for (let i = 0; i < staticSrc.length; i++) staticSrc[i].dispose?.();
+    const staticGrp = new THREE.Group(); staticGrp.name = 'board_static_merged';
+    const addMerged = (name, geo, mat) => {
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, mat);
+      m.name = name; m.castShadow = true; m.receiveShadow = true;
+      staticGrp.add(m); shadowCast.push(m);
+    };
+    addMerged('board_stone', mStone, stoneMat);
+    addMerged('board_wood', mWood, woodMat);
+    addMerged('board_wood_dark', mDark, woodDarkMat);
+    addMerged('board_roof', mRoof, roofMat);
+    group.add(staticGrp);
+  } else {
+    mStone?.dispose?.(); mWood?.dispose?.(); mDark?.dispose?.(); mRoof?.dispose?.();
+    for (let i = 0; i < staticSrc.length; i++) geos.push(staticSrc[i]);
+
+    const boardPlinth = new THREE.Group(); boardPlinth.name = 'board_plinth';
+    put(boardPlinth, plinthBaseGeo, stoneMat, 0, -SKIRT_D + plinthH * 0.5, 0);
+    put(boardPlinth, plinthCapGeo, stoneMat, 0, PLINTH_H - 0.02, 0);
+    group.add(boardPlinth);
+
+    const boardPosts = new THREE.Group(); boardPosts.name = 'board_posts';
+    for (const s of [-1, 1]) {
+      put(boardPosts, postGeo, woodMat, s * POST_X, PLINTH_H + postH * 0.5, 0);
+      put(boardPosts, collarGeo, stoneMat, s * POST_X, PLINTH_H + 0.035, 0);
+    }
+    group.add(boardPosts);
+
+    put(boardSlot, slotBackGeo, woodDarkMat, 0, SLOT_CY, 0);
+    put(boardSlot, railGeo, woodMat, 0, 2.015, 0);
+    put(boardSlot, railGeo, woodMat, 0, 0.985, 0);
+
+    const boardRoof = new THREE.Group(); boardRoof.name = 'board_roof';
+    put(boardRoof, beamGeo, woodDarkMat, 0, POST_TOP_Y + 0.045, 0);
+    put(boardRoof, slopeGeo, roofMat, 0, peakY - drop * 0.5, eaveZ, slopeAng, 0, 0);
+    put(boardRoof, slopeGeo, roofMat, 0, peakY - drop * 0.5, -eaveZ, -slopeAng, 0, 0);
+    put(boardRoof, ridgeGeo, woodDarkMat, 0, peakY + 0.015, 0);
+    group.add(boardRoof);
+  }
+
+  // Keep notice planes independent for live texture swap
   const faceGeo = tG(new THREE.PlaneGeometry(SLOT_W - 0.12, SLOT_H - 0.16));
   put(boardSlot, faceGeo, noticeMat, 0, SLOT_CY, 0.044);
   put(boardSlot, faceGeo, noticeMat, 0, SLOT_CY, -0.044, 0, Math.PI, 0);
   group.add(boardSlot);
 
-  const boardRoof = new THREE.Group(); boardRoof.name = 'board_roof';
-  const roofW = 2.62, slopeLen = 0.64, slopeAng = 0.42;
-  const drop = Math.sin(slopeAng) * (slopeLen * 0.5), eaveZ = Math.cos(slopeAng) * (slopeLen * 0.5);
-  const peakY = POST_TOP_Y + 0.08 + drop;
-  put(boardRoof, tG(new THREE.BoxGeometry(2.14, 0.09, 0.16)), woodDarkMat, 0, POST_TOP_Y + 0.045, 0);
-  const slopeGeo = tG(new THREE.BoxGeometry(roofW, 0.06, slopeLen));
-  put(boardRoof, slopeGeo, roofMat, 0, peakY - drop * 0.5, eaveZ, slopeAng, 0, 0);
-  put(boardRoof, slopeGeo, roofMat, 0, peakY - drop * 0.5, -eaveZ, -slopeAng, 0, 0);
-  put(boardRoof, tG(new THREE.BoxGeometry(roofW + 0.04, 0.07, 0.09)), woodDarkMat, 0, peakY + 0.015, 0);
-  group.add(boardRoof);
-
+  // Keep board_hooks & lanternCoreMat independent for swinging hook lanterns & dusk/infra glow
   const boardHooks = new THREE.Group(); boardHooks.name = 'board_hooks';
   const armGeo = tG(new THREE.BoxGeometry(0.16, 0.035, 0.035));
   const cordGeo = tG(new THREE.BoxGeometry(0.018, 0.09, 0.018));

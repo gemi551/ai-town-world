@@ -1,0 +1,82 @@
+// AI Town — Collapsible daily village brief badge (no <style> injection)
+(function(root){
+"use strict";
+var open=false;
+function computeSummary(){
+var wd=root&&root.worldData;
+if(!wd||typeof wd!=="object"){
+return {badge:"今日村事 · 离线",rows:["供电：—","水位：—","未连接，仅只读预览"]};
+}
+var rv=Number(wd.river_level),hasRv=Number.isFinite(rv)?rv:0;
+var lamp=wd.infra_lamp;
+var badge=hasRv>0.5?"今日村事 · 涨水":(lamp!=="ok"?"今日村事 · 停电":"今日村事 · 晴常");
+var lampStr=lamp==="ok"?"正常":(lamp==="low"?"停电低亮":String(lamp||"未知"));
+var rvStr=hasRv>0.5?"涨水警报 ("+hasRv+")":"平稳 ("+hasRv+")";
+var evs=Array.isArray(wd.events)&&wd.events.length?wd.events:(Array.isArray(wd.logs)?wd.logs:[]);
+var first=evs[0];
+var evTxt=(first&&typeof first==="object")?String(first.summary||first.title||"").trim():(typeof first==="string"?first.trim():"");
+if(!evTxt)evTxt="今日暂无新村事";
+return {badge:badge,rows:["供电："+lampStr,"水位："+rvStr,"村事："+evTxt]};
+}
+function getRootEl(doc){
+return (doc&&doc.querySelector)?doc.querySelector(".daily-brief"):null;
+}
+function refresh(){
+var sum=computeSummary();
+var doc=root&&root.document,el=getRootEl(doc);
+if(el){
+var btn=el.querySelector?.(".daily-brief-toggle");
+if(btn){btn.textContent=sum.badge;btn.setAttribute?.("aria-expanded",open?"true":"false");}
+var panel=el.querySelector?.(".daily-brief-panel");
+if(panel){
+panel.hidden=!open;
+var rows=panel.querySelectorAll?.(".daily-brief-row")||[];
+for(var i=0;i<3;i++){if(rows[i])rows[i].textContent=sum.rows[i]||"";}
+}
+}
+return sum;
+}
+function toggle(force){
+open=(typeof force==="boolean")?force:!open;
+refresh();
+return open;
+}
+function isOpen(){return open;}
+function getSummary(){return computeSummary();}
+function mount(){
+try{
+var doc=root&&root.document;
+if(!doc||!doc.body)return null;
+var ex=getRootEl(doc);
+if(ex){refresh();return ex;}
+var box=doc.createElement("section");
+box.className="daily-brief";
+box.setAttribute("aria-label","今日村事");
+var btn=doc.createElement("button");
+btn.type="button";
+btn.className="daily-brief-toggle";
+btn.setAttribute("aria-expanded",open?"true":"false");
+btn.addEventListener?.("click",function(){toggle();});
+var panel=doc.createElement("div");
+panel.className="daily-brief-panel";
+panel.hidden=!open;
+for(var i=0;i<3;i++){
+var r=doc.createElement("div");
+r.className="daily-brief-row";
+panel.appendChild(r);
+}
+box.appendChild(btn);
+box.appendChild(panel);
+doc.body.appendChild(box);
+refresh();
+return box;
+}catch(e){return null;}
+}
+var api={mount:mount,refresh:refresh,toggle:toggle,isOpen:isOpen,getSummary:getSummary};
+if(root&&typeof root==="object"){
+root.AiTownDailyBrief=api;
+var d=root.document;
+if(d){if(d.readyState==="loading"&&d.addEventListener)d.addEventListener("DOMContentLoaded",mount);else mount();}
+}
+if(typeof module!=="undefined"&&module.exports)module.exports=api;
+})(typeof globalThis!=="undefined"?globalThis:this);

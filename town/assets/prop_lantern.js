@@ -91,6 +91,22 @@ export function buildLanternPost(THREE, h = 2.7, withLight = false) {
   add(new THREE.ConeGeometry(shadeR + 0.085, 0.14, 6), ironMat, hangX, lanY + shadeH * 0.5 + 0.095, 0);
   add(new THREE.CylinderGeometry(0.02, 0.03, 0.04, 6), ironMat, hangX, lanY + shadeH * 0.5 + 0.18, 0, 0, 0, 0, false);
 
+  const haloGeo = new THREE.SphereGeometry(shadeR * 2.1, 10, 8);
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0xffd78a,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+  });
+  const halo = new THREE.Mesh(haloGeo, haloMat);
+  halo.name = 'prp07_lantern_halo';
+  halo.position.set(hangX, lanY, 0);
+  halo.castShadow = false;
+  halo.receiveShadow = false;
+  halo.visible = true;
+  geos.push(haloGeo);
+  group.add(halo);
+
   let light = null;
   if (withLight === true && typeof THREE.PointLight === 'function') {
     light = new THREE.PointLight('#ffcf6e', 1.1, 7.5, 2);
@@ -99,8 +115,11 @@ export function buildLanternPost(THREE, h = 2.7, withLight = false) {
   }
 
   const setLit = (lit = true) => {
-    glowMat.emissiveIntensity = lit ? 1.05 : 0.08;
-    if (light) light.intensity = lit ? 1.1 : 0;
+    const on = Boolean(lit);
+    glowMat.emissiveIntensity = on ? 1.05 : 0.08;
+    if (light) light.intensity = on ? 1.1 : 0;
+    haloMat.opacity = on ? 0.24 : 0;
+    halo.visible = on;
   };
 
   let disposed = false;
@@ -112,9 +131,10 @@ export function buildLanternPost(THREE, h = 2.7, withLight = false) {
     woodMat.dispose?.();
     ironMat.dispose?.();
     glowMat.dispose?.();
+    haloMat.dispose?.();
   };
 
   group.dispose = dispose;
   group.userData = { ...(group.userData || {}), dispose };
-  return { group, light, setLit, dispose };
+  return { group, light, halo, setLit, dispose };
 }

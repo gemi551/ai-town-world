@@ -4,6 +4,7 @@
  */
 import { PALETTE } from './palette.js';
 import { makePlasterTex, makeWoodTex } from './textures.js';
+import { mergeStaticGeos } from './merge_geo.js';
 
 function cloneTexWithRepeat(tex, rx, ry) {
   if (!tex || typeof tex.clone !== 'function') return tex || undefined;
@@ -48,16 +49,14 @@ export function buildTimberWalls(THREE, w = 4.4, d = 3.8, h = 2.6, seed = 21) {
   });
 
   const geos = [];
-  const addBox = (name, bw, bh, bd, x, y, z, mat) => {
+  const plasterItems = [];
+  const timberItems = [];
+  const addBox = (name, bw, bh, bd, x, y, z, mat, rx = 0, rz = 0) => {
     const geo = new THREE.BoxGeometry(bw, bh, bd);
     geos.push(geo);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.name = name;
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    return mesh;
+    const it = { name, geo, x, y, z, rx, rz, dispose: false };
+    (mat === plasterMat ? plasterItems : timberItems).push(it);
+    return it;
   };
 
   // Warm stucco core anchored strictly from y = 0 to y = H
@@ -103,35 +102,13 @@ export function buildTimberWalls(THREE, w = 4.4, d = 3.8, h = 2.6, seed = 21) {
   const addBraceX = (name, x0, y0, x1, y1, zFace) => {
     const dx = x1 - x0;
     const dy = y1 - y0;
-    const len = Math.hypot(dx, dy);
-    const mesh = addBox(
-      name,
-      len,
-      braceThick,
-      braceDepth,
-      (x0 + x1) * 0.5,
-      (y0 + y1) * 0.5,
-      zFace,
-      timberMat
-    );
-    mesh.rotation.z = Math.atan2(dy, dx);
+    addBox(name, Math.hypot(dx, dy), braceThick, braceDepth, (x0 + x1) * 0.5, (y0 + y1) * 0.5, zFace, timberMat, 0, Math.atan2(dy, dx));
   };
 
   const addBraceZ = (name, z0, y0, z1, y1, xFace) => {
     const dz = z1 - z0;
     const dy = y1 - y0;
-    const len = Math.hypot(dz, dy);
-    const mesh = addBox(
-      name,
-      braceDepth,
-      braceThick,
-      len,
-      xFace,
-      (y0 + y1) * 0.5,
-      (z0 + z1) * 0.5,
-      timberMat
-    );
-    mesh.rotation.x = -Math.atan2(dy, dz);
+    addBox(name, braceDepth, braceThick, Math.hypot(dz, dy), xFace, (y0 + y1) * 0.5, (z0 + z1) * 0.5, timberMat, -Math.atan2(dy, dz), 0);
   };
 
   const runX = Math.min(braceRunMax, W * 0.24);
@@ -152,10 +129,43 @@ export function buildTimberWalls(THREE, w = 4.4, d = 3.8, h = 2.6, seed = 21) {
     addBraceZ(`brace_${tag}_s`, edgeZ, braceBotY, edgeZ - runZ, braceTopY, sx * faceX);
   }
 
+  const mergedGeos = [];
+  const buckets = [
+    ['walls_plaster_merged', plasterItems, plasterMat],
+    ['walls_timber_merged', timberItems, timberMat],
+  ];
+  const merged = buckets.map(([, items]) => mergeStaticGeos(THREE, items));
+  if (merged.every(Boolean)) {
+    for (let i = 0; i < buckets.length; i++) {
+      const m = new THREE.Mesh(merged[i], buckets[i][2]);
+      m.name = buckets[i][0];
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+      mergedGeos.push(merged[i]);
+    }
+  } else {
+    for (let i = 0; i < merged.length; i++) merged[i]?.dispose?.();
+    for (let i = 0; i < buckets.length; i++) {
+      const [, items, mat] = buckets[i];
+      for (const it of items) {
+        const m = new THREE.Mesh(it.geo, mat);
+        m.name = it.name;
+        m.position.set(it.x, it.y, it.z);
+        if (it.rx) m.rotation.x = it.rx;
+        if (it.rz) m.rotation.z = it.rz;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        group.add(m);
+      }
+    }
+  }
+
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (let i = 0; i < mergedGeos.length; i++) mergedGeos[i].dispose?.();
     for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
     plasterMat.dispose?.();
     timberMat.dispose?.();

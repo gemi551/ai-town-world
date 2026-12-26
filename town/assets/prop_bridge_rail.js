@@ -1,6 +1,7 @@
 // PRP-02: Bridge chamfered timber posts and dual arched handrails
 import { makeWoodTex } from "./textures.js";
 import { PALETTE } from "./palette.js";
+import { mergeStaticGeos } from "./merge_geo.js";
 
 function palColor(key, fallback) {
   const v = PALETTE && PALETTE[key];
@@ -51,6 +52,7 @@ export function buildBridgeHandrail(THREE, bridgeInfo, height = 0.85) {
   const topCollarGeo = new THREE.BoxGeometry(postW * 1.14, 0.04, postW * 1.14);
   const capGeo = new THREE.CylinderGeometry(postW * 0.34, postW * 0.68, 0.065, 4);
   const geos = [shaftGeo, baseCollarGeo, topCollarGeo, capGeo];
+  const mergedGeos = [];
 
   const zStart = -deckHalfLen + 0.16;
   const zEnd = deckHalfLen - 0.16;
@@ -59,23 +61,22 @@ export function buildBridgeHandrail(THREE, bridgeInfo, height = 0.85) {
     { offY: height * 0.46, w: 0.07, h: 0.052 },
   ];
 
-  // 5 chamfered square timber posts per side seated into deck
+  // Bucket static items by material; dispose: false guards all reused post & rail geometries
+  const postItems = [];
+  const capItems = [];
+  const railItems = [];
   for (const sx of [-1, 1]) {
     const x = sx * railX;
     for (let i = 0; i < postCount; i++) {
       const z = zStart + (zEnd - zStart) * (i / (postCount - 1));
-      const post = new THREE.Group();
-      post.position.set(x, getDeckY(z), z);
-
-      addMesh(post, THREE, shaftGeo, postMat, 0, shaftH * 0.5 - sink, 0);
-      addMesh(post, THREE, baseCollarGeo, capMat, 0, 0.015, 0);
-      addMesh(post, THREE, topCollarGeo, capMat, 0, height - 0.08, 0);
-      addMesh(post, THREE, capGeo, capMat, 0, height - 0.025, 0, 0, Math.PI * 0.25);
-      group.add(post);
+      const py = getDeckY(z);
+      postItems.push({ geo: shaftGeo, x, y: py + shaftH * 0.5 - sink, z, dispose: false });
+      capItems.push({ geo: baseCollarGeo, x, y: py + 0.015, z, dispose: false });
+      capItems.push({ geo: topCollarGeo, x, y: py + height - 0.08, z, dispose: false });
+      capItems.push({ geo: capGeo, x, y: py + height - 0.025, z, ry: Math.PI * 0.25, dispose: false });
     }
   }
 
-  // Upper and lower arched horizontal rails reusing each (r, s) geometry across both sides
   for (const r of rails) {
     for (let s = 0; s < railSegs; s++) {
       const z0 = -deckHalfLen + (spanLen / railSegs) * s;
@@ -91,7 +92,31 @@ export function buildBridgeHandrail(THREE, bridgeInfo, height = 0.85) {
       const rz = (z0 + z1) * 0.5;
       const rx = Math.atan2(-dy, dz);
       for (const sx of [-1, 1]) {
-        addMesh(group, THREE, geo, railMat, sx * railX, ry, rz, rx);
+        railItems.push({ geo, x: sx * railX, y: ry, z: rz, rx, dispose: false });
+      }
+    }
+  }
+
+  const buckets = [
+    { mat: postMat, items: postItems },
+    { mat: capMat, items: capItems },
+    { mat: railMat, items: railItems },
+  ];
+  const mergedResults = buckets.map((b) => mergeStaticGeos(THREE, b.items));
+  if (mergedResults.every(Boolean)) {
+    for (let i = 0; i < buckets.length; i++) {
+      const mg = mergedResults[i];
+      mergedGeos.push(mg);
+      const m = new THREE.Mesh(mg, buckets[i].mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+    }
+  } else {
+    for (const mg of mergedResults) mg?.dispose?.();
+    for (const b of buckets) {
+      for (const it of b.items) {
+        addMesh(group, THREE, it.geo, b.mat, it.x, it.y, it.z, it.rx, it.ry);
       }
     }
   }
@@ -100,6 +125,7 @@ export function buildBridgeHandrail(THREE, bridgeInfo, height = 0.85) {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (let i = 0; i < mergedGeos.length; i++) mergedGeos[i].dispose?.();
     for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
     postMat.dispose?.();
     railMat.dispose?.();

@@ -301,7 +301,7 @@ var dissentChip = dList.length
 ? '<span class="dissent-chip">⚠ 异议 '+dList.length+'</span>'
 : '<span class="dissent-chip clear">0 异议</span>';
 var disHtml = dList.length
-? '<div class="dissent-box"><strong>异步异议 ('+dList.length+')：</strong>'+dList.map(function(d){return esc(d.author)+'@'+esc(d.base_sha)+':'+esc(d.anchor)+' ['+esc(d.status)+' w='+d.weight+'] — '+esc(d.content);}).join("；")+'</div>'
+? '<div class="dissent-box"><strong>异步异议 ('+dList.length+')：</strong>'+dList.map(function(d){return esc(d.author)+'@'+esc(d.base_sha)+':'+esc(d.anchor)+' ['+esc(d.status)+' w='+d.weight+'] — '+linkifyTownTokens(d.content);}).join("；")+'</div>'
 : '<div class="dissent-empty">当前无异步异议 — 若发现裂纹，可在右侧「异议」页签绑定 Commit SHA 提交。</div>';
 var msgHtml = msgs.map(function(m){
 var ev = m.raw_code ? '<details class="evidence"><summary>证据与原始状态码抽屉 · '+esc(rawCodeLabel(m.raw_code))+'</summary><pre>'+esc(m.raw_code)+'</pre></details>' : "";
@@ -332,7 +332,7 @@ toggleBtn +
 '</div>' +
 '</div>' +
 '<div class="card-collapse-body" id="card-body-'+esc(c.id)+'"'+(isExp?"":" hidden")+'>' +
-v1Fields+'<div class="steps">'+renderSteps(c.stage)+'</div><div class="card-notes"><div><strong>未结分歧：</strong>'+esc(c.unresolved_dissent||"暂无")+'</div><div style="margin-top:4px;"><strong>置信度提示：</strong>'+esc(c.confidence_note||"正常")+'</div>'+mergeWarn+patchLine+cdLine+disHtml+'</div><div class="msg-list">'+msgHtml+'</div>' +
+v1Fields+'<div class="steps">'+renderSteps(c.stage)+'</div><div class="card-notes"><div><strong>未结分歧：</strong>'+linkifyTownTokens(c.unresolved_dissent||"暂无")+'</div><div style="margin-top:4px;"><strong>置信度提示：</strong>'+linkifyTownTokens(c.confidence_note||"正常")+'</div>'+mergeWarn+patchLine+cdLine+disHtml+'</div><div class="msg-list">'+msgHtml+'</div>' +
 '</div>' +
 '</article>';
 }).join("");

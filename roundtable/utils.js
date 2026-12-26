@@ -141,3 +141,14 @@ function rtResetFilters() {
   }
   if (lastBoardData) renderBoard(lastBoardData);
 }
+
+var RT_TOWN_NODES = { n_plaza: 1, n_pump: 1, n_gen: 1, n_granary: 1, n_bridge: 1, n_ford: 1, n_house_a: 1, n_house_b: 1, n_house_c: 1, n_mill: 1 };
+var RT_TOWN_CHARS = { c_chen: 1, c_lin: 1, c_su: 1, c_zhou: 1, c_ye: 1 };
+function linkifyTownTokens(raw) {
+  var safe = esc(raw == null ? "" : raw);
+  return safe.replace(/\b(n_(?:plaza|pump|gen|granary|bridge|ford|house_[abc]|mill)|c_(?:chen|lin|su|zhou|ye))\b/g, function(tok) {
+    if (RT_TOWN_NODES[tok]) return '<a class="rt-deeplink" href="../town/?node=' + encodeURIComponent(tok) + '">' + tok + '</a>';
+    if (RT_TOWN_CHARS[tok]) return '<a class="rt-deeplink rt-deeplink-char" href="../town/?char=' + encodeURIComponent(tok) + '">' + tok + '</a>';
+    return tok;
+  });
+}

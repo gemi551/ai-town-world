@@ -4,8 +4,8 @@
 
 import { PALETTE } from './palette.js';
 
-const SUN_POS = [38, 18, 14];
-const DUSK_SUN_POS = [42, 9.5, 16];
+export const SUN_POS = [38, 18, 14];
+export const DUSK_SUN_POS = [42, 9.5, 16];
 const RIM_POS = [-30, 14, -18];
 const SHADOW_EXTENT = 32;
 

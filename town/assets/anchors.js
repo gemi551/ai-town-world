@@ -107,9 +107,10 @@ export function sampleGroundY(x, z) {
  * @param {number} w building width along X
  * @param {number} d building depth along Z
  * @param {number} [margin=0.9] extra clearance margin around footprint
- * @returns {{id:string,x:number,z:number,w:number,d:number,margin:number,halfW:number,halfD:number,minX:number,maxX:number,minZ:number,maxZ:number}}
+ * @param {number} [radius] optional explicit bounding radius (defaults to hypot(halfW, halfD))
+ * @returns {{id:string,shape:'aabb',x:number,z:number,w:number,d:number,margin:number,halfW:number,halfD:number,radius:number,minX:number,maxX:number,minZ:number,maxZ:number}}
  */
-export function registerBuildingClearance(id, x, z, w, d, margin = 0.9) {
+export function registerBuildingClearance(id, x, z, w, d, margin = 0.9, radius) {
   if (!id || typeof id !== "string") {
     throw new TypeError("Building clearance id must be a non-empty string");
   }
@@ -120,9 +121,11 @@ export function registerBuildingClearance(id, x, z, w, d, margin = 0.9) {
   const m = Math.max(0, Number.isFinite(margin) ? margin : 0.9);
   const halfW = bw * 0.5 + m;
   const halfD = bd * 0.5 + m;
+  const r = Number.isFinite(radius) ? radius : Math.hypot(halfW, halfD);
 
   const entry = {
     id,
+    shape: "aabb",
     x: cx,
     z: cz,
     w: bw,
@@ -130,6 +133,7 @@ export function registerBuildingClearance(id, x, z, w, d, margin = 0.9) {
     margin: m,
     halfW,
     halfD,
+    radius: r,
     minX: cx - halfW,
     maxX: cx + halfW,
     minZ: cz - halfD,
@@ -142,9 +146,19 @@ export function registerBuildingClearance(id, x, z, w, d, margin = 0.9) {
 /**
  * Retrieve a registered building clearance record by id.
  * @param {string} id
- * @returns {{id:string,x:number,z:number,w:number,d:number,margin:number,halfW:number,halfD:number,minX:number,maxX:number,minZ:number,maxZ:number}|null}
+ * @returns {{id:string,shape:'aabb',x:number,z:number,w:number,d:number,margin:number,halfW:number,halfD:number,radius:number,minX:number,maxX:number,minZ:number,maxZ:number}|null}
  */
 export function getBuildingClearance(id) {
+  const entry = buildingClearances.get(id);
+  return entry ? { ...entry } : null;
+}
+
+/**
+ * Retrieve a registered node clearance record shallow copy by id, or null if absent.
+ * @param {string} id
+ * @returns {{id:string,shape:'aabb',x:number,z:number,w:number,d:number,margin:number,halfW:number,halfD:number,radius:number,minX:number,maxX:number,minZ:number,maxZ:number}|null}
+ */
+export function getNodeClearance(id) {
   const entry = buildingClearances.get(id);
   return entry ? { ...entry } : null;
 }

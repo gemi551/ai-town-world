@@ -4,6 +4,7 @@ var ALLOWED_SEEDS=["drought_calm","storm_flood","iou_crisis"];
 var ALLOWED_WEATHERS=["晴晨","暴雨","停电夜"];
 var ALLOWED_PLAN_ACTIONS=["move","fetch_water","drop_note","pledge_iou","whisper","refute"];
 var ALLOWED_CHARS=["c_chen","c_lin","c_su","c_ye","c_zhou"];
+var SCHEMA_VERSION=1;
 var ALLOWED_RUMOR_KINDS=["whisper","post","refute"];
 var customFrictions=[];
 var customRumors=[];
@@ -141,18 +142,20 @@ $p("rm-summary").textContent=String(m.summary||"").slice(0,15);
 $p("rm-grid").innerHTML='<div class="rm-kv"><span>来源</span><strong>'+esc(charName(m.source_id||m.author_id))+'</strong></div><div class="rm-kv"><span>失真度</span><strong>'+dist+'%</strong></div><div class="rm-kv"><span>类型</span><strong>'+esc(kZh)+'</strong></div><div class="rm-kv"><span>seq / TTL</span><strong>#'+esc(m.seq||"-")+' · '+esc(m.ttl_min||30)+'m</strong></div>';
 d.hidden=false;
 }
-function buildSnapshotPayload(){
+function buildSnapshotPayload(opts){
 var sg={},rs=(typeof getSignposts==="function")?getSignposts():{};
 Object.keys(rs).forEach(function(k){sg[k]=rs[k].text;});
 var st=(typeof activePlan!=="undefined"&&Array.isArray(activePlan.steps))?activePlan.steps.slice(0,4).map(function(s){return {action:s.action,target_node_id:s.target_node_id,note:String(s.note||"").slice(0,15)};}):[];
 var fr=customFrictions.map(function(e){return {from:e.from,to:e.to};});
 var rm=customRumors.map(function(r){return {author_id:r.author_id,kind:r.kind,summary:r.summary};});
-return {version:1,seed:ALLOWED_SEEDS.indexOf(curDemoSeed)>=0?curDemoSeed:"storm_flood",frame_idx:Math.max(0,Math.min(4,Number(demoIdx)||0)),weather_preset:(typeof curWeatherPreset!=="undefined"&&ALLOWED_WEATHERS.indexOf(curWeatherPreset)>=0)?curWeatherPreset:"晴晨",signposts:sg,plan_steps:st,frictions:fr,rumors:rm};
+var fi=Math.max(0,Math.min(4,Number(demoIdx)||0));var out={schema_version:SCHEMA_VERSION,version:1,seed:ALLOWED_SEEDS.indexOf(curDemoSeed)>=0?curDemoSeed:"storm_flood",frame_idx:fi,weather_preset:(typeof curWeatherPreset!=="undefined"&&ALLOWED_WEATHERS.indexOf(curWeatherPreset)>=0)?curWeatherPreset:"晴晨",signposts:sg,plan_steps:st,frictions:fr,rumors:rm};if(opts&&opts.branch)out.branch_from_frame=fi;return out;
 }
 function validateSnapshotObj(r){
 if(!r||typeof r!=="object"||Array.isArray(r))return {ok:false,error:"快照须为 JSON 对象"};
 if(hasForbiddenSecretKey(r))return {ok:false,error:"拒绝导入：含敏感字段 char_secrets"};
 if(r.version!==1)return {ok:false,error:"版本不支持（需 version:1）"};
+if(r.schema_version!=null&&r.schema_version!==SCHEMA_VERSION)return {ok:false,error:"schema_version 不支持（需 1）"};
+if(r.branch_from_frame!=null&&(typeof r.branch_from_frame!=="number"||!isFinite(r.branch_from_frame)||Math.floor(r.branch_from_frame)!==r.branch_from_frame||r.branch_from_frame<0||r.branch_from_frame>4))return {ok:false,error:"branch_from_frame 须为 0–4 整数"};
 if(ALLOWED_SEEDS.indexOf(r.seed)<0)return {ok:false,error:"无效种子："+String(r.seed||"").slice(0,20)};
 if(typeof r.frame_idx!=="number"||!isFinite(r.frame_idx)||Math.floor(r.frame_idx)!==r.frame_idx||r.frame_idx<0||r.frame_idx>4)return {ok:false,error:"frame_idx 须为 0–4 整数"};
 if(ALLOWED_WEATHERS.indexOf(r.weather_preset)<0)return {ok:false,error:"无效天气预设（晴晨/暴雨/停电夜）"};
@@ -194,18 +197,23 @@ if(!rr||typeof rr!=="object"||ALLOWED_CHARS.indexOf(rr.author_id)<0||ALLOWED_RUM
 if(!isSafeStr15(rr.summary)||!rr.summary.trim())return {ok:false,error:"风声须为 1–15 字纯文本"};
 rm.push({author_id:rr.author_id,kind:rr.kind,summary:rr.summary.trim()});
 }}
-return {ok:true,data:{version:1,seed:r.seed,frame_idx:r.frame_idx,weather_preset:r.weather_preset,signposts:sg,plan_steps:st,frictions:fr,rumors:rm}};
+var d={schema_version:SCHEMA_VERSION,version:1,seed:r.seed,frame_idx:r.frame_idx,weather_preset:r.weather_preset,signposts:sg,plan_steps:st,frictions:fr,rumors:rm};if(r.branch_from_frame!=null)d.branch_from_frame=r.branch_from_frame;return {ok:true,data:d};
 }
 function setSnapToast(m,e){var el=$p("snap-toast");if(!el)return;el.className=e?"toast err":"toast";el.textContent=m;}
-function exportSnapshot(){
+function exportSnapshot(opts){
 try{
-var u=URL.createObjectURL(new Blob([JSON.stringify(buildSnapshotPayload(),null,2)],{type:"application/json;charset=utf-8"}));
-var a=document.createElement("a");a.href=u;a.download="ai-town-snapshot-v1.json";
+var isBr=!!(opts&&opts.branch),pl=buildSnapshotPayload(opts);
+var fn=isBr?("ai-town-branch-f"+pl.frame_idx+"-v1.json"):"ai-town-snapshot-v1.json";
+var u=URL.createObjectURL(new Blob([JSON.stringify(pl,null,2)],{type:"application/json;charset=utf-8"}));
+var a=document.createElement("a");a.href=u;a.download=fn;
 document.body.appendChild(a);a.click();document.body.removeChild(a);
 setTimeout(function(){URL.revokeObjectURL(u);},1000);
-setSnapToast("已导出剧本快照（零请求）",false);
+var msg=isBr?("已从第 "+(pl.frame_idx+1)+" 帧另存分支（零请求）"):"已导出剧本快照（零请求）";
+setSnapToast(msg,false);
+var cp=$p("demo-caption");if(isBr&&cp)cp.textContent=msg;
 }catch(e){setSnapToast("导出失败",true);}
 }
+function exportBranchSnapshot(){exportSnapshot({branch:true});}
 function applySnapshotText(t){
 var o;try{o=JSON.parse(String(t||""));}catch(e){setSnapToast("JSON 格式错误",true);return false;}
 var res=validateSnapshotObj(o);if(!res.ok){setSnapToast(res.error,true);return false;}

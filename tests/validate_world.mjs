@@ -277,6 +277,7 @@ function runTests() {
 }
 
 
+export const SCHEMA_VERSION = 1;
 const SNAP_SEEDS = ["drought_calm", "storm_flood", "iou_crisis"];
 const SNAP_WEATHERS = ["晴晨", "暴雨", "停电夜"];
 const SNAP_NODES = new Set(["n_plaza","n_bridge","n_ford","n_pump","n_gen","n_granary","n_house_a","n_house_b","n_house_c","n_mill"]);
@@ -294,6 +295,8 @@ export function validateSnapshot(r) {
   const secretHits = hasCharSecretsLeak(r);
   if (secretHits.length) errors.push(`char_secrets leak detected at ${secretHits[0]}`);
   if (r.version !== 1) errors.push(`unsupported version: ${String(r.version)}`);
+  if (r.schema_version !== undefined && r.schema_version !== SCHEMA_VERSION) errors.push(`unsupported schema_version: ${String(r.schema_version)}`);
+  if (r.branch_from_frame !== undefined && (typeof r.branch_from_frame !== "number" || !Number.isInteger(r.branch_from_frame) || r.branch_from_frame < 0 || r.branch_from_frame > 4)) errors.push(`invalid branch_from_frame: ${String(r.branch_from_frame)}`);
   if (!SNAP_SEEDS.includes(r.seed)) errors.push(`unknown seed: ${String(r.seed)}`);
   if (typeof r.frame_idx !== "number" || !Number.isInteger(r.frame_idx) || r.frame_idx < 0 || r.frame_idx > 4) {
     errors.push(`invalid frame_idx: ${String(r.frame_idx)}`);
@@ -334,7 +337,9 @@ export function validateSnapshot(r) {
 
 function runSnapshotTests() {
   const valid = {
+    schema_version: SCHEMA_VERSION,
     version: 1,
+    branch_from_frame: 2,
     seed: "storm_flood",
     frame_idx: 2,
     weather_preset: "停电夜",
@@ -348,6 +353,7 @@ function runSnapshotTests() {
 
   const negCases = [
     ["bad version", { ...valid, version: 2 }],
+    ["bad schema_version", { ...valid, schema_version: 2 }],
     ["unknown seed", { ...valid, seed: "evil_seed" }],
     ["unknown signpost node", { ...valid, signposts: { n_evil: "hi" } }],
     ["unknown friction char_id", { ...valid, frictions: [{ from: "c_chen", to: "c_ghost" }] }],

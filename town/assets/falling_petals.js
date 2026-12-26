@@ -25,14 +25,64 @@ export function buildFallingPetals(THREE, scene) {
     side,
   });
 
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
   const items = [];
-  for (let i = 0; i < PETALS.length; i++) {
-    const [x0, y0, z0, speed, phase] = PETALS[i];
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = false;
-    mesh.position.set(x0, y0, z0);
-    group.add(mesh);
-    items.push({ mesh, x0, y0, z0, speed, phase });
+
+  let im = null;
+  let tmpMat = null;
+  let tmpPos = null;
+  let tmpQuat = null;
+  let tmpEuler = null;
+  let tmpScale = null;
+
+  const writeMatrix = (i, x, y, z, rx, ry, rz) => {
+    if (tmpPos && tmpQuat && tmpEuler && tmpScale && typeof tmpMat.compose === 'function') {
+      tmpPos.set(x, y, z);
+      tmpEuler.set(rx, ry, rz);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+    } else if (typeof tmpMat.makeRotationFromEuler === 'function' && tmpEuler) {
+      tmpEuler.set(rx, ry, rz);
+      tmpMat.makeRotationFromEuler(tmpEuler);
+      tmpMat.setPosition?.(x, y, z);
+    } else if (typeof tmpMat.makeTranslation === 'function') {
+      tmpMat.makeTranslation(x, y, z);
+    } else {
+      tmpMat.setPosition?.(x, y, z);
+    }
+    im.setMatrixAt(i, tmpMat);
+  };
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, PETALS.length);
+    im.name = 'falling_petals_instanced';
+    im.castShadow = im.receiveShadow = false;
+
+    tmpMat = new THREE.Matrix4();
+    if (typeof THREE.Euler === 'function') tmpEuler = new THREE.Euler();
+    if (typeof THREE.Vector3 === 'function' && typeof THREE.Quaternion === 'function' && tmpEuler) {
+      tmpPos = new THREE.Vector3();
+      tmpQuat = new THREE.Quaternion();
+      tmpScale = new THREE.Vector3(1, 1, 1);
+    }
+
+    for (let i = 0; i < PETALS.length; i++) {
+      const [x0, y0, z0, speed, phase] = PETALS[i];
+      writeMatrix(i, x0, y0, z0, 0, 0, 0);
+      items.push({ x0, y0, z0, speed, phase });
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < PETALS.length; i++) {
+      const [x0, y0, z0, speed, phase] = PETALS[i];
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = mesh.receiveShadow = false;
+      mesh.position.set(x0, y0, z0);
+      group.add(mesh);
+      items.push({ mesh, x0, y0, z0, speed, phase });
+    }
   }
 
   let mode = 'normal';
@@ -57,6 +107,25 @@ export function buildFallingPetals(THREE, scene) {
   function update(t = 0) {
     if (disposed || !group.visible) return;
     const time = Number.isFinite(t) ? t : 0;
+    if (im) {
+      for (let i = 0; i < items.length; i++) {
+        const p = items[i];
+        let u = (p.y0 - Y_MIN - time * p.speed) % Y_SPAN;
+        if (u < 0) u += Y_SPAN;
+        writeMatrix(
+          i,
+          p.x0 + Math.sin(time * 0.9 + p.phase) * 0.45,
+          Y_MIN + u,
+          p.z0 + Math.cos(time * 0.65 + p.phase * 1.2) * 0.32,
+          time * 1.6 + p.phase,
+          time * 1.1 + p.phase * 0.7,
+          Math.sin(time * 1.3 + p.phase) * 0.65
+        );
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
+
     for (let i = 0; i < items.length; i++) {
       const p = items[i];
       let u = (p.y0 - Y_MIN - time * p.speed) % Y_SPAN;
@@ -76,9 +145,11 @@ export function buildFallingPetals(THREE, scene) {
     group.visible = false;
     if (group.parent?.remove) group.parent.remove(group);
     else if (scene?.remove) scene.remove(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
     items.length = 0;
+    im = null;
   }
 
   group.dispose = dispose;

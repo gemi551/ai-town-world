@@ -14,6 +14,7 @@ function resolveBrowColor(input) {
     const meta = RESIDENT_META[input];
     return meta.brow ?? meta.browColor ?? meta.hair ?? meta.hairColor ?? '#3a2e26';
   }
+  if (typeof input === 'string' && input.startsWith('c_')) return '#3a2e26';
   return input ?? '#3a2e26';
 }
 
@@ -101,5 +102,17 @@ export function buildCharBrows(THREE, browColor = '#3a2e26', mood = 'neutral') {
 
   setMood(mood);
 
-  return { group, setMood };
+  const geos = [leftGeo, rightGeo];
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    mat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
+
+  return { group, setMood, dispose };
 }

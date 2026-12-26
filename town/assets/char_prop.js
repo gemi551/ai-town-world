@@ -99,5 +99,21 @@ export function buildCharProp(THREE, residentId) {
   g.userData.residentId = id;
   if (RESIDENT_META?.[id]) g.userData.role = RESIDENT_META[id].role ?? id;
   BUILDERS[id](THREE, g);
+  const geos = new Set();
+  const mats = new Set();
+  g.traverse((o) => {
+    if (o.geometry) geos.add(o.geometry);
+    if (Array.isArray(o.material)) o.material.forEach((m) => { if (m) mats.add(m); });
+    else if (o.material) mats.add(o.material);
+  });
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (const geo of geos) geo.dispose?.();
+    for (const m of mats) m.dispose?.();
+  };
+  g.dispose = dispose;
+  g.userData = { ...(g.userData || {}), dispose };
   return g;
 }

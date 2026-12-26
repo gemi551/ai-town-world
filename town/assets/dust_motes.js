@@ -46,16 +46,60 @@ export function buildDustMotes(THREE, scene, opts = {}) {
     depthWrite: false,
   });
 
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
   const motes = [];
-  for (let i = 0; i < MOTE_SEEDS.length; i++) {
-    const s = MOTE_SEEDS[i];
-    const m = new THREE.Mesh(geo, mat);
-    m.name = `dust_mote_${i}`;
-    m.castShadow = false;
-    m.receiveShadow = false;
-    m.position.set(s.x, s.y, s.z);
-    group.add(m);
-    motes.push({ mesh: m, seed: s });
+
+  let im = null;
+  let tmpMat = null;
+  let tmpPos = null;
+  let tmpQuat = null;
+  let tmpScale = null;
+
+  const writeMatrix = (i, x, y, z, s) => {
+    if (tmpPos && tmpQuat && tmpScale && typeof tmpMat.compose === 'function') {
+      tmpPos.set(x, y, z);
+      tmpScale.set(s, s, s);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+    } else if (typeof tmpMat.makeTranslation === 'function') {
+      tmpMat.makeTranslation(x, y, z);
+    } else {
+      tmpMat.setPosition?.(x, y, z);
+    }
+    im.setMatrixAt(i, tmpMat);
+  };
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, MOTE_SEEDS.length);
+    im.name = 'dust_motes_instanced';
+    im.castShadow = false;
+    im.receiveShadow = false;
+
+    tmpMat = new THREE.Matrix4();
+    if (typeof THREE.Vector3 === 'function' && typeof THREE.Quaternion === 'function') {
+      tmpPos = new THREE.Vector3();
+      tmpQuat = new THREE.Quaternion();
+      tmpScale = new THREE.Vector3(1, 1, 1);
+    }
+
+    for (let i = 0; i < MOTE_SEEDS.length; i++) {
+      const s = MOTE_SEEDS[i];
+      writeMatrix(i, s.x, s.y, s.z, 1);
+      motes.push({ seed: s });
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < MOTE_SEEDS.length; i++) {
+      const s = MOTE_SEEDS[i];
+      const m = new THREE.Mesh(geo, mat);
+      m.name = `dust_mote_${i}`;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      m.position.set(s.x, s.y, s.z);
+      group.add(m);
+      motes.push({ mesh: m, seed: s });
+    }
   }
 
   const applyVis = () => {
@@ -72,6 +116,20 @@ export function buildDustMotes(THREE, scene, opts = {}) {
   const update = (t = 0) => {
     if (disposed || !group.visible) return;
     const sec = Number.isFinite(Number(t)) ? Number(t) : 0;
+    if (im) {
+      for (let i = 0; i < motes.length; i++) {
+        const { seed } = motes[i];
+        const w = sec * seed.speed + seed.phase;
+        const x = seed.x + Math.sin(w * 0.9) * 0.28;
+        const y = Math.min(3.2, Math.max(1.1, seed.y + Math.sin(w * 0.7 + 0.6) * 0.14));
+        const z = seed.z + Math.cos(w * 0.8) * 0.22;
+        const sc = 0.8 + 0.35 * (0.5 + 0.5 * Math.sin(sec * 1.4 + seed.phase));
+        writeMatrix(i, x, y, z, sc);
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
+
     for (let i = 0; i < motes.length; i++) {
       const { mesh, seed } = motes[i];
       const w = sec * seed.speed + seed.phase;
@@ -100,8 +158,10 @@ export function buildDustMotes(THREE, scene, opts = {}) {
     if (disposed) return;
     disposed = true;
     scene.remove?.(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
+    im = null;
   };
 
   group.dispose = dispose;

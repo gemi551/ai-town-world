@@ -7,7 +7,7 @@ import { PALETTE } from './palette.js';
 export const SUN_POS = [38, 18, 14];
 export const DUSK_SUN_POS = [42, 9.5, 16];
 const RIM_POS = [-30, 14, -18];
-const SHADOW_EXTENT = 32;
+const SHADOW_EXTENT = 40;
 
 const MORNING_LIGHT = {
   sunColor: '#ffe4b5', sunIntensity: 2.2, sunPos: SUN_POS,

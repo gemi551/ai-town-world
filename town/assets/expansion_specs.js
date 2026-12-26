@@ -78,4 +78,10 @@ export const EXTRA_ZONE_PROPS = [
   { id: 'beacon_crate_1', type: 'crate', x: 17.6, z: -15.5, w: 0.52, d: 0.52, h: 0.44, yOff: 0.14, rotY: 0.20 },
   { id: 'garden_fence_e', type: 'fence', x: 17.3, z: 13.4, w: 0.18, d: 3.60, h: 0.80, yOff: 0, rotY: 0 },
   { id: 'garden_crate_1', type: 'crate', x: 16.2, z: 15.6, w: 0.54, d: 0.54, h: 0.42, yOff: 0, rotY: -0.18 },
+  { id: 'watch_fence_w',  type: 'fence', x: -5.2,  z: -18.8, w: 0.18, d: 2.80, h: 0.78, yOff: 0,    rotY: 0 },
+  { id: 'watch_crate_1',  type: 'crate', x: -0.8,  z: -16.6, w: 0.48, d: 0.48, h: 0.40, yOff: 0,    rotY: 0.25 },
+  { id: 'garden_bench_s', type: 'deck',  x: 13.8,  z:  15.7, w: 1.80, d: 0.52, h: 0.42, yOff: 0,    rotY: 0 },
+  { id: 'orch_bench_e',   type: 'deck',  x: -15.3, z: -21.2, w: 0.52, d: 1.60, h: 0.42, yOff: 0,    rotY: 0 },
+  { id: 'beacon_fence_n', type: 'fence', x: 16.5,  z: -19.9, w: 2.80, d: 0.18, h: 0.75, yOff: 0,    rotY: 0 },
+  { id: 'dock_crate_4',   type: 'crate', x: -12.6, z:  15.1, w: 0.50, d: 0.50, h: 0.36, yOff: 0.14, rotY: -0.18 },
 ];

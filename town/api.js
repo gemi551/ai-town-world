@@ -247,7 +247,8 @@ function applyPalette(mode){
     t3d.sunLight.intensity = p.sunInt;
     t3d.hemiLight.color.setHex(p.hemiS);
     t3d.hemiLight.groundColor.setHex(p.hemiG);
-    t3d.winMat.emissiveIntensity = p.winEm;
+    if (t3d.winMat && "emissiveIntensity" in t3d.winMat) t3d.winMat.emissiveIntensity = p.winEm;
+    if (t3d.rich?.setWindowEmissive) t3d.rich.setWindowEmissive(p.winEm);
   }
 }
 function updateFocusHud(){

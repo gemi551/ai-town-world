@@ -74,18 +74,64 @@ export function buildBankMoss(THREE, scene, opts = {}) {
   const [c0, r0, o0] = pickLook(state);
   const mat = new THREE.MeshStandardMaterial({ color: c0, roughness: r0, metalness: 0, transparent: true, opacity: o0, depthWrite: false });
 
-  for (let i = 0; i < MOSS_SPECS.length; i++) {
-    const s = MOSS_SPECS[i];
-    const z = cZ(s.x) + s.side * (hW(s.x) + 0.25);
-    const m = new THREE.Mesh(geo, mat);
-    m.name = `bank_moss_${i}`;
-    m.rotation.x = -Math.PI / 2;
-    m.rotation.z = s.ry;
-    m.scale?.set?.(s.sx, s.sy, 1);
-    m.position.set(s.x, gY(s.x, z) + 0.025, z);
-    m.castShadow = false;
-    m.receiveShadow = true;
-    group.add(m);
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
+  let im = null;
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, MOSS_SPECS.length);
+    im.name = 'bank_moss_instanced';
+    im.castShadow = false;
+    im.receiveShadow = true;
+
+    const tmpMat = new THREE.Matrix4();
+    const canCompose =
+      typeof tmpMat.compose === 'function' &&
+      typeof THREE.Vector3 === 'function' &&
+      typeof THREE.Quaternion === 'function' &&
+      typeof THREE.Euler === 'function';
+    const tmpPos = canCompose ? new THREE.Vector3() : null;
+    const tmpQuat = canCompose ? new THREE.Quaternion() : null;
+    const tmpEuler = typeof THREE.Euler === 'function' ? new THREE.Euler() : null;
+    const tmpScale = canCompose ? new THREE.Vector3() : null;
+
+    for (let i = 0; i < MOSS_SPECS.length; i++) {
+      const s = MOSS_SPECS[i];
+      const z = cZ(s.x) + s.side * (hW(s.x) + 0.25);
+      const y = gY(s.x, z) + 0.025;
+      if (canCompose) {
+        tmpPos.set(s.x, y, z);
+        tmpEuler.set(-Math.PI / 2, 0, s.ry);
+        tmpQuat.setFromEuler(tmpEuler);
+        tmpScale.set(s.sx, s.sy, 1);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+      } else if (typeof tmpMat.makeRotationFromEuler === 'function' && tmpEuler) {
+        tmpEuler.set(-Math.PI / 2, 0, s.ry);
+        tmpMat.makeRotationFromEuler(tmpEuler);
+        tmpMat.setPosition?.(s.x, y, z);
+      } else if (typeof tmpMat.makeTranslation === 'function') {
+        tmpMat.makeTranslation(s.x, y, z);
+      } else {
+        tmpMat.setPosition?.(s.x, y, z);
+      }
+      im.setMatrixAt(i, tmpMat);
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < MOSS_SPECS.length; i++) {
+      const s = MOSS_SPECS[i];
+      const z = cZ(s.x) + s.side * (hW(s.x) + 0.25);
+      const m = new THREE.Mesh(geo, mat);
+      m.name = `bank_moss_${i}`;
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = s.ry;
+      m.scale?.set?.(s.sx, s.sy, 1);
+      m.position.set(s.x, gY(s.x, z) + 0.025, z);
+      m.castShadow = false;
+      m.receiveShadow = true;
+      group.add(m);
+    }
   }
 
   apply = () => {
@@ -101,8 +147,10 @@ export function buildBankMoss(THREE, scene, opts = {}) {
     if (disposed) return;
     disposed = true;
     scene.remove?.(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
+    im = null;
   };
 
   group.dispose = dispose;

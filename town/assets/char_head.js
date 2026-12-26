@@ -79,6 +79,18 @@ export function buildCharHead(THREE, skinColor = PALETTE.skin) {
   neckMesh.receiveShadow = true;
   group.add(neckMesh);
 
+  const geos = [headGeo, noseGeo, earGeo, innerEarGeo, neckGeo];
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    skinMat.dispose?.();
+    innerEarMat.dispose?.();
+  };
+
+  group.dispose = dispose;
   group.userData.anchors = HEAD_ANCHORS;
+  group.userData.dispose = dispose;
   return group;
 }

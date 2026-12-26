@@ -301,11 +301,19 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   };
 
   const getAtmoState = () => ({ ...atmoState });
+  const atmoApi = {
+    getState: getAtmoState,
+    setState: (p = {}) => { for (const k of ['flood', 'blackout', 'dusk']) if (p && k in p) atmoState[k] = Boolean(p[k]); syncMode(); return getAtmoState(); },
+    setMode: (m) => { atmoState.flood = m === 'flood'; atmoState.blackout = m === 'blackout'; syncMode(); },
+    setDusk, setLevel: setRiverLevel,
+  };
+  if (typeof globalThis !== 'undefined') globalThis.AiTownAtmo = atmoApi;
 
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (typeof globalThis !== 'undefined' && globalThis.AiTownAtmo === atmoApi) delete globalThis.AiTownAtmo;
     disposables.forEach((d) => tryDispose(d, scene));
     tryDispose(housesGroup, scene);
     scene?.remove?.(bridge);

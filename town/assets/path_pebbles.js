@@ -35,18 +35,65 @@ export function buildPathPebbles(THREE, scene) {
 
   let mode = 'normal';
   let disposed = false;
+  let im = null;
 
-  for (let i = 0; i < SPOTS.length; i++) {
-    const [x, bankSign, sx, sy, sz, rotY] = SPOTS[i];
-    const z = getRiverCenterZ(x) + bankSign * (getRiverHalfWidth(x) + 0.55);
-    const y = sampleGroundY(x, z) + 0.015;
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    mesh.scale?.set?.(sx, sy, sz);
-    mesh.rotation.y = rotY;
-    mesh.position.set(x, y, z);
-    group.add(mesh);
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, SPOTS.length);
+    im.name = 'path_pebbles_instanced';
+    im.castShadow = false;
+    im.receiveShadow = false;
+
+    const tmpMat = new THREE.Matrix4();
+    const canCompose =
+      typeof tmpMat.compose === 'function' &&
+      typeof THREE.Vector3 === 'function' &&
+      typeof THREE.Quaternion === 'function' &&
+      typeof THREE.Euler === 'function';
+    const tmpPos = canCompose ? new THREE.Vector3() : null;
+    const tmpQuat = canCompose ? new THREE.Quaternion() : null;
+    const tmpEuler = typeof THREE.Euler === 'function' ? new THREE.Euler() : null;
+    const tmpScale = canCompose ? new THREE.Vector3() : null;
+
+    for (let i = 0; i < SPOTS.length; i++) {
+      const [x, bankSign, sx, sy, sz, rotY] = SPOTS[i];
+      const z = getRiverCenterZ(x) + bankSign * (getRiverHalfWidth(x) + 0.55);
+      const y = sampleGroundY(x, z) + 0.015;
+      if (canCompose) {
+        tmpPos.set(x, y, z);
+        tmpEuler.set(0, rotY, 0);
+        tmpQuat.setFromEuler(tmpEuler);
+        tmpScale.set(sx, sy, sz);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+      } else if (typeof tmpMat.makeRotationFromEuler === 'function' && tmpEuler) {
+        tmpEuler.set(0, rotY, 0);
+        tmpMat.makeRotationFromEuler(tmpEuler);
+        if (typeof THREE.Vector3 === 'function') tmpMat.scale?.(new THREE.Vector3(sx, sy, sz));
+        tmpMat.setPosition?.(x, y, z);
+      } else if (typeof tmpMat.makeTranslation === 'function') {
+        tmpMat.makeTranslation(x, y, z);
+      } else {
+        tmpMat.setPosition?.(x, y, z);
+      }
+      im.setMatrixAt(i, tmpMat);
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < SPOTS.length; i++) {
+      const [x, bankSign, sx, sy, sz, rotY] = SPOTS[i];
+      const z = getRiverCenterZ(x) + bankSign * (getRiverHalfWidth(x) + 0.55);
+      const y = sampleGroundY(x, z) + 0.015;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.scale?.set?.(sx, sy, sz);
+      mesh.rotation.y = rotY;
+      mesh.position.set(x, y, z);
+      group.add(mesh);
+    }
   }
 
   if (scene?.add) scene.add(group);
@@ -62,8 +109,10 @@ export function buildPathPebbles(THREE, scene) {
     disposed = true;
     if (group.parent?.remove) group.parent.remove(group);
     else if (scene?.remove) scene.remove(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
+    im = null;
   }
 
   group.dispose = dispose;

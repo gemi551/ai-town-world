@@ -198,7 +198,7 @@ document.getElementById("t-save-key").addEventListener("click", function(){
   var v = document.getElementById("t-key").value.trim();
   try { sessionStorage.setItem(KEY_STORE, v); } catch (e) {}
   if (!v) { setToast("t-key-toast", "为空", true); return; }
-  setToast("t-key-toast", authConfigured === false ? "已仅保存在本地 sessionStorage；服务端未在 Cloudflare Worker Secrets 配置 MCP_API_KEY，写操作仍保持只读。" : "已保存密钥至本地 sessionStorage", authConfigured === false);
+  setToast("t-key-toast", authConfigured === false ? "已保存在本地 sessionStorage（当前为自由漫游 · 晨光小镇本地沙盒模式）。" : "已保存密钥至本地 sessionStorage", false);
 });
 document.getElementById("t-clear-key").addEventListener("click", function(){
   try { sessionStorage.removeItem(KEY_STORE); } catch (e) {}

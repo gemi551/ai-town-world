@@ -7,6 +7,8 @@ export const EXTRA_HOUSES = [
   { id: 'n_timber_n', label: '北岸伐木坊', x: -11.5, z: -19.5, w: 4.6, d: 3.6, h: 2.65, rotY: 0.12, roof: 0x5c4636, chimney: false },
   { id: 'n_watch_n', label: '北岭瞭望台', x: -3.0, z: -18.8, w: 3.4, d: 3.4, h: 3.80, rotY: -0.08, roof: 0x4b5b66, chimney: false },
   { id: 'n_inn_ne', label: '东北客舍', x: 6.5, z: -18.2, w: 4.8, d: 3.8, h: 2.75, rotY: -0.22, roof: 0x734a3a, chimney: true },
+  { id: 'n_orchard_nw', label: '西北果园', x: -18.0, z: -19.8, w: 3.8, d: 3.2, h: 2.3, rotY: 0.22, roof: 0x5d6448, chimney: false },
+  { id: 'n_dock_sw', label: '西南码头', x: -14.2, z: 12.6, w: 4.0, d: 3.2, h: 2.4, rotY: 0.18, roof: 0x4f5c63, chimney: false },
 ];
 
 export const EXTRA_PLAZAS = [
@@ -20,6 +22,8 @@ export const EXTRA_LANTERNS = [
   { x: -7.2, z: -17.0, light: false },
   { x: 1.8, z: -16.5, light: false },
   { x: 10.0, z: -15.4, light: false },
+  { x: -15.0, z: -17.6, light: false },
+  { x: -10.6, z: 11.4, light: false },
 ];
 
 export const EXTRA_PATH_EDGES = [
@@ -34,15 +38,20 @@ export const EXTRA_PATH_EDGES = [
   { from: 'n_watch_n', to: 'n_timber_n', bank: 'minus_z', points: [[-3.0, -18.8], [-7.2, -19.2], [-11.5, -19.5]] },
   { from: 'n_watch_n', to: 'n_inn_ne', bank: 'minus_z', points: [[-3.0, -18.8], [1.8, -18.5], [6.5, -18.2]] },
   { from: 'n_inn_ne', to: 'n_gen', bank: 'minus_z', points: [[6.5, -18.2], [10.2, -14.8], [13.5, -11.5]] },
+  { from: 'n_timber_n', to: 'n_orchard_nw', bank: 'minus_z', points: [[-11.5, -19.5], [-14.8, -19.65], [-18.0, -19.8]] },
+  { from: 'n_workshop', to: 'n_dock_sw', bank: 'plus_z', points: [[-13.8, 2.2], [-14.0, 7.4], [-14.2, 12.6]] },
+  { from: 'n_dock_sw', to: 'n_school', bank: 'plus_z', points: [[-14.2, 12.6], [-9.8, 13.4], [-5.4, 14.2]] },
 ];
 
 export const EXTRA_NODE_META = [
-  { node_id: 'n_workshop', label: '西侧工坊', tags: ['workshop', 'utility'], x: -13.8, z: 2.2, neighbors: ['n_granary'] },
+  { node_id: 'n_workshop', label: '西侧工坊', tags: ['workshop', 'utility'], x: -13.8, z: 2.2, neighbors: ['n_granary', 'n_dock_sw'] },
   { node_id: 'n_depot', label: '东侧储运仓', tags: ['storage', 'utility'], x: 13.2, z: 3.2, neighbors: ['n_mill', 'n_house_c'] },
-  { node_id: 'n_school', label: '南坡书屋', tags: ['education', 'culture'], x: -5.4, z: 14.2, neighbors: ['n_granary', 'n_south_plaza'] },
+  { node_id: 'n_school', label: '南坡书屋', tags: ['education', 'culture'], x: -5.4, z: 14.2, neighbors: ['n_granary', 'n_south_plaza', 'n_dock_sw'] },
   { node_id: 'n_south_plaza', label: '南岸小广场', tags: ['plaza', 'social'], x: 0.5, z: 14.0, neighbors: ['n_school', 'n_market_s'] },
   { node_id: 'n_market_s', label: '南市货栈', tags: ['market', 'storage'], x: 6.2, z: 14.0, neighbors: ['n_south_plaza', 'n_mill'] },
-  { node_id: 'n_timber_n', label: '北岸伐木坊', tags: ['workshop', 'timber'], x: -11.5, z: -19.5, neighbors: ['n_watch_n'] },
+  { node_id: 'n_timber_n', label: '北岸伐木坊', tags: ['workshop', 'timber'], x: -11.5, z: -19.5, neighbors: ['n_watch_n', 'n_orchard_nw'] },
   { node_id: 'n_watch_n', label: '北岭瞭望台', tags: ['watch', 'landmark'], x: -3.0, z: -18.8, neighbors: ['bridge_north', 'n_timber_n', 'n_inn_ne'] },
   { node_id: 'n_inn_ne', label: '东北客舍', tags: ['inn', 'social'], x: 6.5, z: -18.2, neighbors: ['n_watch_n', 'n_gen'] },
+  { node_id: 'n_orchard_nw', label: '西北果园', tags: ['orchard', 'food'], x: -18.0, z: -19.8, neighbors: ['n_timber_n'] },
+  { node_id: 'n_dock_sw', label: '西南码头', tags: ['dock', 'transport'], x: -14.2, z: 12.6, neighbors: ['n_workshop', 'n_school'] },
 ];

@@ -26,6 +26,16 @@ return out;
 }
 function getSnapshotEngine(){return (typeof globalThis!=="undefined"&&globalThis.AiTownSnapshot)?globalThis.AiTownSnapshot:null;}
 function fmtEngErr(ev){var c=ev&&ev.code,m=(ev&&ev.errors&&ev.errors.length)?ev.errors.slice(0,2).join("；"):"校验失败";return c==="UNSUPPORTED_SNAPSHOT_VERSION"?("版本不支持（UNSUPPORTED_SNAPSHOT_VERSION）："+m):("快照校验拦截（"+(c||"INVALID")+"）："+m);}
+function validateFallbackValues(r){
+var rk=["resources","inventory","economy","stockpile"],fk=["food","power","water"],i,j,k,v,o;
+for(i=0;i<fk.length;i++){if(r[fk[i]]!=null&&(typeof r[fk[i]]!=="number"||!isFinite(r[fk[i]])||r[fk[i]]<0))return {ok:false,code:"INVALID_SNAPSHOT_VALUES",error:"快照资源无效（"+fk[i]+" 须为非负有限数）"};}
+for(i=0;i<rk.length;i++){o=r[rk[i]];if(o==null)continue;if(typeof o!=="object"||Array.isArray(o))return {ok:false,code:"INVALID_SNAPSHOT_VALUES",error:rk[i]+" 须为对象"};for(var ks=Object.keys(o),j=0;j<ks.length;j++){v=o[ks[j]];if(v!=null&&(typeof v!=="number"||!isFinite(v)||v<0))return {ok:false,code:"INVALID_SNAPSHOT_VALUES",error:"快照资源无效（"+rk[i]+"."+ks[j]+" 须为非负有限数）"};}}
+function chkXZ(obj,lb){if(!obj||typeof obj!=="object")return null;var ax=["x","z"];for(var a=0;a<ax.length;a++){var c=ax[a];if(obj[c]!=null){if(typeof obj[c]!=="number"||!isFinite(obj[c])||Math.abs(obj[c])>80)return {ok:false,code:"INVALID_SNAPSHOT_VALUES",error:"快照坐标越界（"+lb+"."+c+" 须为有限数且 |v|<=80）"};}}return null;}
+if(r.coords!=null){var ce=chkXZ(r.coords,"coords");if(ce)return ce;}
+var lk=["entities","agents","characters","npcs","nodes"];
+for(i=0;i<lk.length;i++){var ls=r[lk[i]];if(ls==null)continue;if(!Array.isArray(ls))return {ok:false,code:"INVALID_SNAPSHOT_VALUES",error:lk[i]+" 须为数组"};for(j=0;j<ls.length;j++){var ee=chkXZ(ls[j],lk[i]+"["+j+"]");if(ee)return ee;}}
+return {ok:true};
+}
 function validateSnapshotObj(r){
 if(!r||typeof r!=="object"||Array.isArray(r))return {ok:false,error:"快照须为 JSON 对象"};
 if(hasForbiddenSecretKey(r))return {ok:false,error:"拒绝导入：含敏感字段 char_secrets"};
@@ -33,6 +43,7 @@ var eng=getSnapshotEngine();
 if(eng&&typeof eng.validateSnapshot==="function"){var ev=eng.validateSnapshot(r);if(!ev.ok)return {ok:false,code:ev.code||"INVALID_SNAPSHOT",error:fmtEngErr(ev)};}
 if(r.version!==1)return {ok:false,code:"UNSUPPORTED_SNAPSHOT_VERSION",error:"版本不支持（需 version:1）"};
 if(r.schema_version!=null&&r.schema_version!==SCHEMA_VERSION)return {ok:false,code:"UNSUPPORTED_SNAPSHOT_VERSION",error:"schema_version 不支持（需 1）"};
+var fv=validateFallbackValues(r);if(!fv.ok)return fv;
 if(r.branch_from_frame!=null&&(typeof r.branch_from_frame!=="number"||!isFinite(r.branch_from_frame)||Math.floor(r.branch_from_frame)!==r.branch_from_frame||r.branch_from_frame<0||r.branch_from_frame>4))return {ok:false,error:"branch_from_frame 须为 0–4 整数"};
 if(ALLOWED_SEEDS.indexOf(r.seed)<0)return {ok:false,error:"无效种子："+String(r.seed||"").slice(0,20)};
 if(typeof r.frame_idx!=="number"||!isFinite(r.frame_idx)||Math.floor(r.frame_idx)!==r.frame_idx||r.frame_idx<0||r.frame_idx>4)return {ok:false,error:"frame_idx 须为 0–4 整数"};

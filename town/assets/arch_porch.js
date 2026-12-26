@@ -1,6 +1,7 @@
 // ARC-07: Entry porch canopy with stepped stoop and stone-footed timber posts
 import { makeWoodTex, makeStoneTex } from './textures.js';
 import { PALETTE } from './palette.js';
+import { mergeStaticGeos } from './merge_geo.js';
 
 export function buildEntryPorch(THREE, pw = 2.1, pd = 1.0, plinthH = 0.45) {
   const group = new THREE.Group();
@@ -36,16 +37,11 @@ export function buildEntryPorch(THREE, pw = 2.1, pd = 1.0, plinthH = 0.45) {
     metalness: 0.04,
   });
 
-  const geos = [];
+  const srcGeos = [];
+  const items = [];
   const add = (geo, mat, x, y, z, rx = 0, cast = true) => {
-    if (!geos.includes(geo)) geos.push(geo);
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    if (rx) m.rotation.x = rx;
-    m.castShadow = cast;
-    m.receiveShadow = true;
-    group.add(m);
-    return m;
+    if (!srcGeos.includes(geo)) srcGeos.push(geo);
+    items.push({ geo, mat, x, y, z, rx, cast: !!cast, dispose: false });
   };
 
   // Two stepped stone stoop steps rising cleanly from y = 0 to y = plinthH (back flush at z = 0)
@@ -92,6 +88,63 @@ export function buildEntryPorch(THREE, pw = 2.1, pd = 1.0, plinthH = 0.45) {
 
   // Crisp front fascia board under overhanging canopy edge
   add(new THREE.BoxGeometry(roofW + 0.02, 0.09, 0.04), woodMat, 0, eaveY + 0.07, roofD + 0.01);
+
+  // Bucket by material + castShadow so draw calls drop while preserving exact shadow flags
+  const matMeta = new Map([
+    [stoneMat, 'porch_stone'],
+    [deckMat, 'porch_deck'],
+    [woodMat, 'porch_wood'],
+    [roofMat, 'porch_roof'],
+  ]);
+  const buckets = new Map();
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const base = matMeta.get(it.mat) || 'porch_part';
+    const key = `${base}:${it.cast ? 1 : 0}`;
+    let b = buckets.get(key);
+    if (!b) {
+      b = { name: base, mat: it.mat, cast: it.cast, list: [] };
+      buckets.set(key, b);
+    }
+    b.list.push(it);
+  }
+
+  let mergedOk = true;
+  const merged = [];
+  for (const b of buckets.values()) {
+    const geo = mergeStaticGeos(THREE, b.list);
+    if (!geo) {
+      mergedOk = false;
+      break;
+    }
+    merged.push({ name: b.name, mat: b.mat, cast: b.cast, geo });
+  }
+
+  const geos = [];
+  if (mergedOk) {
+    for (let i = 0; i < srcGeos.length; i++) srcGeos[i].dispose?.();
+    for (let i = 0; i < merged.length; i++) {
+      const part = merged[i];
+      geos.push(part.geo);
+      const m = new THREE.Mesh(part.geo, part.mat);
+      m.name = part.name;
+      m.castShadow = part.cast;
+      m.receiveShadow = true;
+      group.add(m);
+    }
+  } else {
+    for (let i = 0; i < merged.length; i++) merged[i].geo.dispose?.();
+    for (let i = 0; i < srcGeos.length; i++) geos.push(srcGeos[i]);
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const m = new THREE.Mesh(it.geo, it.mat);
+      m.position.set(it.x, it.y, it.z);
+      if (it.rx) m.rotation.x = it.rx;
+      m.castShadow = it.cast;
+      m.receiveShadow = true;
+      group.add(m);
+    }
+  }
 
   let disposed = false;
   const dispose = () => {

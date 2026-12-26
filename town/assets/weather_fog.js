@@ -1,6 +1,6 @@
 // Atmospheric weather & dusk distance fog module for AI Town
 const FOG_CFG = {
-  normal: { density: 0.0065, day: 0xd8e6ec, dusk: 0xd6beaa },
+  normal: { density: 0.0075, day: 0xcfe0ea, dusk: 0xb99f93 },
   flood: { density: 0.0145, day: 0xa9bdc9, dusk: 0xa9bdc9 },
   blackout: { density: 0.011, day: 0x687685, dusk: 0x687685 },
 };
@@ -21,21 +21,25 @@ export function buildWeatherFog(THREE, scene, opts = {}) {
   let dusk = Boolean(opts?.dusk);
   let disposed = false;
 
-  if (!THREE || !scene || typeof THREE.FogExp2 !== 'function') {
-    const noop = {
+  const prevFog = scene?.fog ?? null;
+  const canReuse = Boolean(prevFog && prevFog.color && typeof prevFog.color.setHex === 'function');
+
+  if (!THREE || !scene || (!canReuse && typeof THREE.FogExp2 !== 'function')) {
+    return {
       active: false,
+      ownsFog: false,
       setMode(m) { mode = normMode(m); return mode; },
       getMode() { return mode; },
       setDusk(flag) { dusk = Boolean(flag); return dusk; },
       isDusk() { return dusk; },
+      setState(s) { if (s?.mode !== undefined) mode = normMode(s.mode); if (s?.dusk !== undefined) dusk = Boolean(s.dusk); },
       dispose() { disposed = true; },
     };
-    return noop;
   }
 
-  const prevFog = scene.fog ?? null;
-  const fog = new THREE.FogExp2(0xd8e6ec, 0.0065);
-  scene.fog = fog;
+  const ownsFog = !canReuse;
+  const fog = canReuse ? prevFog : new THREE.FogExp2(FOG_CFG.normal.day, FOG_CFG.normal.density);
+  if (ownsFog) scene.fog = fog;
 
   const apply = () => {
     if (disposed) return;
@@ -46,8 +50,9 @@ export function buildWeatherFog(THREE, scene, opts = {}) {
 
   apply();
 
-  const api = {
+  return {
     active: true,
+    ownsFog,
     fog,
     setMode(m) {
       mode = normMode(m);
@@ -65,14 +70,17 @@ export function buildWeatherFog(THREE, scene, opts = {}) {
     isDusk() {
       return dusk;
     },
+    setState(s) {
+      if (s?.mode !== undefined) mode = normMode(s.mode);
+      if (s?.dusk !== undefined) dusk = Boolean(s.dusk);
+      apply();
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
-      scene.fog = prevFog;
+      if (ownsFog) scene.fog = prevFog;
     },
   };
-
-  return api;
 }
 
 export default buildWeatherFog;

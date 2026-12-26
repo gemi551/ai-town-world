@@ -131,41 +131,41 @@ function openQuickBar(mode, targetId, trig){
   }
   setQaDryrun(dr.text, !dr.reachable || dr.blockedFord);
   var acts = mode === "char" ? [
-    ["跟拍", function(){ setFollow(targetId); if (typeof updateRelLineFocus === "function") updateRelLineFocus(); }],
-    ["查契约", function(){ var io = (worldData.ious || []).find(function(x){ return x.debtor_id === targetId || x.creditor_id === targetId; }); setQaDryrun(io ? ("契约 " + (io.tx_id || io.id) + " · 抵押:" + (io.collateral || "无") + " · 期限seq#" + (io.due_seq || "-")) : "当前无关联欠条/契约", false); }],
-    ["预检/规划", function(){ var r = dryRunRoute(fromN, toN, worldData); setQaDryrun(r.text, !r.reachable || r.blockedFord); if (typeof showIntentPreview === "function") showIntentPreview(targetId, toN, 600); if (typeof openPlanner === "function") openPlanner(targetId, toN, document.getElementById("qa-3")); }],
-    ["自由输入", function(){ document.getElementById("drawer").classList.add("open"); var t = document.querySelector('[data-pane="pane-say"]'); if (t) t.click(); closeQuickBar(false); }]
+    ["跟拍",function(){setFollow(targetId);if(typeof updateRelLineFocus==="function")updateRelLineFocus();}],
+    ["查契约",function(){var io=(worldData.ious||[]).find(function(x){return x.debtor_id===targetId||x.creditor_id===targetId;});setQaDryrun(io?("契约 "+(io.tx_id||io.id)+" · 抵押:"+(io.collateral||"无")+" · 期限seq#"+(io.due_seq||"-")):"当前无关联欠条/契约",false);}],
+    ["预检/规划",function(){var r=dryRunRoute(fromN,toN,worldData);setQaDryrun(r.text,!r.reachable||r.blockedFord);if(typeof showIntentPreview==="function")showIntentPreview(targetId,toN,600);if(typeof openPlanner==="function")openPlanner(targetId,toN,document.getElementById("qa-3"));}],
+    ["自由输入",function(){document.getElementById("drawer").classList.add("open");var t=document.querySelector('[data-pane="pane-say"]');if(t)t.click();closeQuickBar(false);}]
   ] : [
-    ["投纸条",function(){var r=globalThis.AiTownQuickOverlay?.dropNote({node_id:targetId,author:followCharId||"observer",text:"本地纸条@"+targetId,worldData:worldData});if(r?.ok){syncTown3D();setQaDryrun("已投递纸条（本地预览）",false);}}],
-    ["辟谣",function(){var r=globalThis.AiTownQuickOverlay?.dispelRumor({targetId:targetId,worldData:worldData});if(r?.ok){syncTown3D();setQaDryrun("已标记辟谣（本地预览）",false);}else setQaDryrun("当前无匹配风声",false);}],
-    ["议事/规划", function(){ setQaDryrun("已开启动作链 @ " + nodeZh(targetId) + "（" + (dr.rules.join("/") || "无冲突") + "）", false); if (typeof openPlanner === "function") openPlanner(followCharId || "c_chen", targetId, document.getElementById("qa-3")); }],
-    ["自由输入", function(){ document.getElementById("drawer").classList.add("open"); var t = document.querySelector('[data-pane="pane-say"]'); if (t) t.click(); closeQuickBar(false); }]
+    ["投纸条",function(){var r=globalThis.AiTownQuickOverlay?.dropNote({node_id:targetId,author:followCharId||"observer",text:"本地纸条@"+targetId,worldData:worldData});if(r?.ok){syncTown3D();setQaDryrun("已投递纸条（本地预览）",false);syncUndoBtn();}}],
+    ["辟谣",function(){var r=globalThis.AiTownQuickOverlay?.dispelRumor({targetId:targetId,worldData:worldData});if(r?.ok){syncTown3D();setQaDryrun("已标记辟谣（本地预览）",false);syncUndoBtn();}else setQaDryrun("当前无匹配风声",false);}],
+    ["议事/规划",function(){setQaDryrun("已开启动作链 @ "+nodeZh(targetId)+"（"+(dr.rules.join("/")||"无冲突")+"）",false);if(typeof openPlanner==="function")openPlanner(followCharId||"c_chen",targetId,document.getElementById("qa-3"));}],
+    ["自由输入",function(){document.getElementById("drawer").classList.add("open");var t=document.querySelector('[data-pane="pane-say"]');if(t)t.click();closeQuickBar(false);}]
   ];
-  for (var i = 0; i < 4; i++) { (function(idx){ var btn = document.getElementById("qa-" + (idx + 1)); if (btn) { btn.disabled = false; btn.textContent = acts[idx][0]; btn._qaFn = acts[idx][1]; } })(i); }
-  b.hidden = false;
+  for(var i=0;i<4;i++){(function(idx){var btn=document.getElementById("qa-"+(idx+1));if(btn){btn.disabled=false;btn.textContent=acts[idx][0];btn._qaFn=acts[idx][1];}})(i);}
+  syncUndoBtn();b.hidden=false;
 }
 
-document.getElementById("cors-close-btn").addEventListener("click", function(){ showCorsBanner(false); });
-if (typeof wireFollowCard === "function") wireFollowCard();
-document.getElementById("t-fallback").addEventListener("click", function(ev){ var btn = ev.target.closest("[data-node-id]"); if (btn) selectNode(btn.getAttribute("data-node-id")); });
+document.getElementById("cors-close-btn").addEventListener("click",function(){showCorsBanner(false);});
+if(typeof wireFollowCard==="function")wireFollowCard();
+document.getElementById("t-fallback").addEventListener("click",function(ev){var btn=ev.target.closest("[data-node-id]");if(btn)selectNode(btn.getAttribute("data-node-id"));});
 document.getElementById("t-retry-3d").addEventListener("click", function(){
   var btn = document.getElementById("t-retry-3d"); btn.disabled = true; btn.textContent = "加载中...";
   ensureThreeAndInit(); setTimeout(function(){ btn.disabled = false; btn.textContent = "重试加载 3D"; }, 2500);
 });
-var dtTrigger = document.getElementById("drawer-toggle");
-if (dtTrigger) dtTrigger.addEventListener("click", function(){ lastDrawerTrigger = dtTrigger; document.getElementById("drawer").classList.toggle("open"); });
-document.getElementById("drawer-close").addEventListener("click", function(){ document.getElementById("drawer").classList.remove("open"); });
+var dtTrigger=document.getElementById("drawer-toggle");
+if(dtTrigger)dtTrigger.addEventListener("click",function(){lastDrawerTrigger=dtTrigger;document.getElementById("drawer").classList.toggle("open");});
+document.getElementById("drawer-close").addEventListener("click",function(){document.getElementById("drawer").classList.remove("open");});
 document.getElementById("t-reset-cam").addEventListener("click", resetTownCamera);
-var rulesPanelEl = document.getElementById("rules-panel"), rulesToggleBtn = document.getElementById("rules-toggle");
-rulesToggleBtn.addEventListener("click", function(){ lastRulesTrigger = rulesToggleBtn; setRulesOpen(rulesPanelEl.hidden); });
-document.getElementById("rules-close").addEventListener("click", function(){ setRulesOpen(false); });
-var tlToggleBtn = document.getElementById("timeline-toggle"), tlListEl = document.getElementById("timeline-list");
-tlToggleBtn.addEventListener("click", function(){ lastTimelineTrigger = tlToggleBtn; var open = tlListEl.hidden; tlListEl.hidden = !open; tlToggleBtn.setAttribute("aria-expanded", open ? "true" : "false"); });
-document.getElementById("pal-morning").addEventListener("click", function(){ applyPalette("morning"); });
-document.getElementById("pal-dusk").addEventListener("click", function(){ applyPalette("dusk"); });
-document.getElementById("pal-night").addEventListener("click", function(){ applyPalette("night"); });
-var wpBtns = document.querySelectorAll(".weather-pill");
-for (var wi = 0; wi < wpBtns.length; wi++) { wpBtns[wi].addEventListener("click", function(){ if (typeof applyWeatherPreset === "function") applyWeatherPreset(this.getAttribute("data-weather")); }); }
+var rulesPanelEl=document.getElementById("rules-panel"),rulesToggleBtn=document.getElementById("rules-toggle");
+rulesToggleBtn.addEventListener("click",function(){lastRulesTrigger=rulesToggleBtn;setRulesOpen(rulesPanelEl.hidden);});
+document.getElementById("rules-close").addEventListener("click",function(){setRulesOpen(false);});
+var tlToggleBtn=document.getElementById("timeline-toggle"),tlListEl=document.getElementById("timeline-list");
+tlToggleBtn.addEventListener("click",function(){lastTimelineTrigger=tlToggleBtn;var open=tlListEl.hidden;tlListEl.hidden=!open;tlToggleBtn.setAttribute("aria-expanded",open?"true":"false");});
+document.getElementById("pal-morning").addEventListener("click",function(){applyPalette("morning");});
+document.getElementById("pal-dusk").addEventListener("click",function(){applyPalette("dusk");});
+document.getElementById("pal-night").addEventListener("click",function(){applyPalette("night");});
+var wpBtns=document.querySelectorAll(".weather-pill");
+for(var wi=0;wi<wpBtns.length;wi++){wpBtns[wi].addEventListener("click",function(){if(typeof applyWeatherPreset==="function")applyWeatherPreset(this.getAttribute("data-weather"));});}
 var tabs = document.querySelectorAll(".tab");
 for (var ti = 0; ti < tabs.length; ti++) {
   tabs[ti].addEventListener("click", function(){
@@ -313,9 +313,11 @@ var _qs = (typeof URLSearchParams === "function") ? new URLSearchParams(location
 var pendingDeepNode = _qs ? _qs.get("node") : null;
 var pendingDeepChar = _qs ? _qs.get("char") : null;
 if (_qs && _qs.get("demo") === "1") setDemoMode(true);
-for (var qi = 1; qi <= 4; qi++) { (function(k){ var el = document.getElementById("qa-" + k); if (el) el.addEventListener("click", function(){ if (el._qaFn) el._qaFn(); }); })(qi); }
-var qcBtn = document.getElementById("quick-close"); if (qcBtn) qcBtn.addEventListener("click", function(){ closeQuickBar(true); });
-var rmcBtn = document.getElementById("rumor-close"); if (rmcBtn) rmcBtn.addEventListener("click", function(){ closeRumorProvenance(true); });
-if (typeof wireSignposts === "function") wireSignposts();
-if (typeof wireSnapshotUI === "function") wireSnapshotUI();
-if (typeof wireSandboxEd === "function") wireSandboxEd();
+for(var qi=1;qi<=4;qi++){(function(k){var el=document.getElementById("qa-"+k);if(el)el.addEventListener("click",function(){if(el._qaFn)el._qaFn();});})(qi);}
+function syncUndoBtn(){var u=document.getElementById("qa-undo"),o=window.AiTownQuickOverlay;if(u)u.hidden=!(o&&o.getOverlayState().canUndo);}
+var quBtn=document.getElementById("qa-undo");if(quBtn)quBtn.addEventListener("click",function(){var r=window.AiTownQuickOverlay?.undoLast({worldData:worldData});if(r?.ok){syncTown3D();setQaDryrun("已撤销上一步（本地预览）",false);}syncUndoBtn();});
+var qcBtn=document.getElementById("quick-close");if(qcBtn)qcBtn.addEventListener("click",function(){closeQuickBar(true);});
+var rmcBtn=document.getElementById("rumor-close");if(rmcBtn)rmcBtn.addEventListener("click",function(){closeRumorProvenance(true);});
+if(typeof wireSignposts==="function")wireSignposts();
+if(typeof wireSnapshotUI==="function")wireSnapshotUI();
+if(typeof wireSandboxEd==="function")wireSandboxEd();

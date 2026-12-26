@@ -1,6 +1,7 @@
 // Zero-dependency engineering gate for gemi551/ai-town-world
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
 const ROOT = process.argv[2] ? path.resolve(process.argv[2]) : process.cwd();
 const MAX_BYTES = 25600;
@@ -37,13 +38,23 @@ function collectTargets() {
   return out.sort();
 }
 
+function collectJsFiles(dir, base = dir, out = []) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (ent.name === ".git" || ent.name === "node_modules") continue;
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) collectJsFiles(full, base, out);
+    else if (/\.(?:js|mjs)$/i.test(ent.name)) out.push(path.relative(base, full).replace(/\\/g, "/"));
+  }
+  return out.sort();
+}
+
 const files = collectTargets();
+const jsFiles = collectJsFiles(ROOT);
 const failures = [];
 let checked = 0;
+let syntaxChecked = 0;
 
-if (!files.length) {
-  failures.push(`no target files found under ${ROOT}`);
-}
+if (!files.length) failures.push(`no target files found under ${ROOT}`);
 
 for (const rel of files) {
   const abs = path.join(ROOT, rel);
@@ -51,22 +62,12 @@ for (const rel of files) {
   const text = buf.toString("utf8");
   checked++;
 
-  if (buf.length > MAX_BYTES) {
-    failures.push(`[size] ${rel}: ${buf.length} B > ${MAX_BYTES} B`);
-  }
-  if (CTRL_RE.test(text)) {
-    failures.push(`[ctrl] ${rel}: contains stray control character`);
-  }
-  if (ONCLICK_RE.test(text)) {
-    failures.push(`[onclick] ${rel}: contains inline onclick=`);
-  }
-  if (BARE_API_RE.test(text)) {
-    failures.push(`[bare_api] ${rel}: contains bare relative /api/ call`);
-  }
+  if (buf.length > MAX_BYTES) failures.push(`[size] ${rel}: ${buf.length} B > ${MAX_BYTES} B`);
+  if (CTRL_RE.test(text)) failures.push(`[ctrl] ${rel}: contains stray control character`);
+  if (ONCLICK_RE.test(text)) failures.push(`[onclick] ${rel}: contains inline onclick=`);
+  if (BARE_API_RE.test(text)) failures.push(`[bare_api] ${rel}: contains bare relative /api/ call`);
   for (const re of SECRET_PATTERNS) {
-    if (re.test(text)) {
-      failures.push(`[secret] ${rel}: matched secret pattern ${re}`);
-    }
+    if (re.test(text)) failures.push(`[secret] ${rel}: matched secret pattern ${re}`);
   }
   if (!CHAR_SECRET_ALLOW.has(rel) && /char_secrets?/i.test(text)) {
     failures.push(`[char_secrets] ${rel}: unexpected char_secret(s) reference`);
@@ -82,16 +83,23 @@ for (const rel of files) {
       const resolved = clean.startsWith("/")
         ? path.join(ROOT, clean.slice(1))
         : path.resolve(path.dirname(abs), clean);
-      if (!fs.existsSync(resolved)) {
-        failures.push(`[ref] ${rel}: broken local path "${raw}" -> ${resolved}`);
-      }
+      if (!fs.existsSync(resolved)) failures.push(`[ref] ${rel}: broken local path "${raw}"`);
     }
   }
 }
 
+for (const rel of jsFiles) {
+  syntaxChecked++;
+  try {
+    execFileSync(process.execPath, ["--check", path.join(ROOT, rel)], { stdio: "pipe" });
+  } catch (err) {
+    failures.push(`[syntax] ${rel}: ${String(err.stderr || err.message).trim().split("\n")[0]}`);
+  }
+}
+
 if (failures.length) {
-  console.error(`GATE FAIL (${failures.length} issue(s) across ${checked} file(s)):`);
+  console.error(`GATE FAIL (${failures.length} issue(s) across ${checked} file(s), ${syntaxChecked} JS/MJS):`);
   for (const f of failures) console.error("  - " + f);
   process.exit(1);
 }
-console.log(`GATE PASS: ${checked} file(s) checked (size<=${MAX_BYTES}B, ctrl=0, onclick=0, secret=0, bare_api=0, refs=ok)`);
+console.log(`GATE PASS: ${checked} file(s) checked, ${syntaxChecked} JS/MJS syntax-checked (size<=${MAX_BYTES}B, ctrl=0, onclick=0, secret=0, bare_api=0, refs=ok)`);

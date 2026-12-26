@@ -100,4 +100,3 @@ export function buildRainSplashes(THREE, scene, opts = {}) {
 }
 
 export default buildRainSplashes;
-EOF

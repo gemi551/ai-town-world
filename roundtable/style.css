@@ -313,6 +313,12 @@ h1 { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: c
   cursor: pointer;
 }
 .b-reply-btn:hover { background: rgba(88, 166, 255, 0.16); }
+.b-recall-btn {
+  margin: 0 0 0 4px; width: auto; padding: 1px 7px; font-size: 10px; font-weight: 600;
+  border-radius: 4px; background: transparent; cursor: pointer;
+  color: #ff9e9e; border: 1px solid rgba(248, 81, 73, 0.38);
+}
+.b-recall-btn:hover { background: rgba(248, 81, 73, 0.16); }
 
 .bubble {
   background: var(--panel-2);

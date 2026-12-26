@@ -14,15 +14,18 @@ e.stopImmediatePropagation?.();
 }
 function resetCamera(){
 try{
-if(root&&typeof root.resetTownCamera==="function"){
-root.resetTownCamera();
-return "reset_camera";
-}
 var t=root&&root.t3d;
 if(t&&typeof t==="object"){
 t.yaw=-1.80;t.pitch=0.68;t.dist=31.5;
 t.tYaw=-1.80;t.tPitch=0.68;t.tDist=31.5;
 t.lookX=0;t.lookY=1.0;t.lookZ=0;
+if("tLookX" in t)t.tLookX=0;
+if("tLookY" in t)t.tLookY=1.0;
+if("tLookZ" in t)t.tLookZ=0;
+return "reset_camera";
+}
+if(root&&typeof root.resetTownCamera==="function"){
+root.resetTownCamera();
 return "reset_camera";
 }
 return null;
@@ -33,7 +36,9 @@ if(!e)return null;
 var doc=root&&root.document;
 if((e.key==="r"||e.key==="R")&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
 if(isEditable(e.target)||isEditable(doc&&doc.activeElement))return null;
-return resetCamera();
+var res=resetCamera();
+if(res==="reset_camera"){e.preventDefault?.();stop(e);}
+return res;
 }
 if(e.key!=="Escape")return null;
 if(isEditable(e.target)||isEditable(doc&&doc.activeElement))return null;

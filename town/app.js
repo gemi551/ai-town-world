@@ -56,8 +56,8 @@ function renderTownData(data){
     if (NODE_POS[nd] && (data.map_nodes || []).some(function(n){ return n.node_id === nd; })) selectNode(nd);
   }
   if (pendingDeepChar) {
-    var ch = pendingDeepChar; pendingDeepChar = null;
-    if ((data.characters || []).some(function(c){ return c.char_id === ch; })) setFollow(ch);
+    var ch = pendingDeepChar;
+    if ((data.characters || []).some(function(c){ return c.char_id === ch; })) { pendingDeepChar = null; setFollow(ch); }
   }
 }
 function setRulesOpen(open){

@@ -197,7 +197,7 @@ function mergeUniqueMessages(baseMsgs, apiMsgs, localMsgs) {
       : "sc:" + seq + ":" + String(m.card_id || "") + ":" + String(m.author || "") + ":" + String(m.content || "").slice(0, 32);
     if (seenKey[key]) return;
     // Skip older API copies whose seq & card already exist in richer static debates.json
-    if (source === "api" && seq > 0 && baseMsgs.some(function(b) { return Number(b.seq || 0) === seq; })) {
+    if (source === "d1" && seq > 0 && baseMsgs.some(function(b) { return Number(b.seq || 0) === seq; })) {
       return;
     }
     seenKey[key] = true;
@@ -355,8 +355,15 @@ async function rtPost(path, payload) {
     }
     var replyToSeq = normalizeReplyToSeq(p.reply_to_seq);
     if (replyToSeq === null) replyToSeq = normalizeReplyToSeq(p.reply_to);
+    var maxSeq = Number(merged.latest_seq || 0);
+    (ov.messages || []).forEach(function(m) {
+      if (m && Number(m.seq || 0) > maxSeq) maxSeq = Number(m.seq || 0);
+    });
+    var localSeq = -(ov.messages.length + 1);
     var msg = {
-      seq: Number(merged.latest_seq || 0) + 1,
+      seq: maxSeq + 1,
+      local_seq: localSeq,
+      local_only: true,
       card_id: p.card_id || (merged.cards[0] && merged.cards[0].id) || "rt-loc-1",
       role: p.role || "observer",
       author: p.author || p.role || "主持人",
@@ -600,4 +607,24 @@ function renderWorld(data) {
   var activeEv = (data.events_runtime || [])[0] || null;
   rtWorldState.spotlight = activeEv ? (activeEv.spotlight_text || activeEv.event_id) : "";
   rtSyncOrbVisual();
+}
+
+function recallLocalMessage(idOrKey) {
+  if (idOrKey === undefined || idOrKey === null || idOrKey === "") {
+    return { ok: false, reason: "not_found" };
+  }
+  var ov = loadLocalOverlay();
+  var list = Array.isArray(ov.messages) ? ov.messages : [];
+  var targetStr = String(idOrKey);
+  var idx = list.findIndex(function(m) {
+    if (!m) return false;
+    return (m.idempotency_key && m.idempotency_key === idOrKey) ||
+      String(m.seq) === targetStr ||
+      (m.id !== undefined && m.id !== null && m.id === idOrKey);
+  });
+  if (idx < 0) return { ok: false, reason: "not_found" };
+  var removed = list.splice(idx, 1)[0];
+  ov.messages = list;
+  saveLocalOverlay(ov);
+  return { ok: true, removed: removed };
 }

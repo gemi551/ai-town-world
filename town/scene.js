@@ -204,20 +204,15 @@ function initThree() {
           var rich = assemblyMod.mountRichValleyScene(THREE, scene, renderer, { waterY: -0.18 });
           t3d.rich = rich;
 
-          // Map rich node groups & make meshes pickable
           if (rich.nodes) {
-            Object.keys(rich.nodes).forEach(function (nid) {
-              var entry = rich.nodes[nid];
-              var grp = entry && (entry.group || entry);
-              if (grp) {
-                t3d.nodeGroups[nid] = grp;
-                tagSubtree(grp, "nodeId", nid, hitNodes);
-                if (NODE_POS && NODE_POS[nid]) {
-                  NODE_POS[nid].x = grp.position.x;
-                  NODE_POS[nid].y = grp.position.y;
-                  NODE_POS[nid].z = grp.position.z;
-                }
-              }
+            Object.keys(rich.nodes).forEach(function(nid){
+              var e=rich.nodes[nid],g=e&&(e.group||e);
+              if(!g)return;
+              var o=t3d.nodeGroups[nid];
+              if(o&&o!==g){scene.remove(o);for(var k=hitNodes.length-1;k>=0;k--)if(hitNodes[k].userData.nodeId===nid)hitNodes.splice(k,1);}
+              t3d.nodeGroups[nid]=g;
+              tagSubtree(g,"nodeId",nid,hitNodes);
+              if(NODE_POS&&NODE_POS[nid]){NODE_POS[nid].x=g.position.x;NODE_POS[nid].y=g.position.y;NODE_POS[nid].z=g.position.z;}
             });
           }
           if (rich.bridge) {
@@ -566,12 +561,11 @@ function syncTown3D() {
     Object.keys(fpByNode).forEach(function (fid) {
       var np = NODE_POS[fid];
       if (!np) return;
-      var total = Math.min(6, fpByNode[fid]);
+      var total=Math.min(6,fpByNode[fid]),fr=(t3d.rich?.nodeClearance?.[fid]||1.35)+0.2;
       for (var d = 0; d < total; d++) {
-        var ang = (d / Math.max(1, total)) * Math.PI * 2,
-          dot = new THREE.Mesh(t3d._fpGeo, t3d._fpMat);
+        var ang=(d/Math.max(1,total))*Math.PI*2,dot=new THREE.Mesh(t3d._fpGeo,t3d._fpMat);
         dot.rotation.x = -Math.PI / 2;
-        dot.position.set(np.x + Math.cos(ang) * 1.35, Math.max(0.08, np.y + 0.1), np.z + Math.sin(ang) * 1.35);
+        dot.position.set(np.x+Math.cos(ang)*fr,Math.max(0.08,np.y+0.1),np.z+Math.sin(ang)*fr);
         t3d.fpGroup.add(dot);
       }
     });

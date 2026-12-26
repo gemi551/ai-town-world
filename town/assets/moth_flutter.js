@@ -54,23 +54,80 @@ export function buildMothFlutter(THREE, scene, opts = {}) {
   if (THREE.DoubleSide !== undefined) matOpts.side = THREE.DoubleSide;
   const mat = new THREE.MeshBasicMaterial(matOpts);
 
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
+  let im = null;
+  let tmpMat = null;
+  let tmpPos = null;
+  let tmpQuat = null;
+  let tmpEuler = null;
+  let tmpScale = null;
   const moths = [];
-  for (let i = 0; i < COUNT; i++) {
-    const a = anchors[i % anchors.length];
-    const m = new THREE.Mesh(geo, mat);
-    m.name = `moth_${i}`;
-    m.castShadow = false;
-    m.receiveShadow = false;
-    m.position.set(a.x, a.y, a.z);
-    group.add(m);
-    moths.push({
-      mesh: m,
-      anchor: a,
-      radius: 0.24 + (i % 2) * 0.09,
-      speed: 2.1 + (i % 3) * 0.45,
-      phase: (i / COUNT) * Math.PI * 2,
-      bobFreq: 3.1 + (i % 2) * 0.7,
-    });
+
+  const setInstanceTransform = (i, x, y, z, ry = 0, rz = 0) => {
+    if (tmpPos && tmpQuat && tmpEuler && tmpScale && typeof tmpMat.compose === 'function') {
+      tmpPos.set(x, y, z);
+      tmpEuler.set(0, ry, rz);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+    } else if (typeof tmpMat.makeRotationFromEuler === 'function' && typeof THREE.Euler === 'function') {
+      tmpMat.makeRotationFromEuler(new THREE.Euler(0, ry, rz));
+      tmpMat.setPosition?.(x, y, z);
+    } else if (typeof tmpMat.makeTranslation === 'function') {
+      tmpMat.makeTranslation(x, y, z);
+    } else {
+      tmpMat.setPosition?.(x, y, z);
+    }
+    im.setMatrixAt(i, tmpMat);
+  };
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, COUNT);
+    im.name = 'moth_flutter_instanced';
+    im.castShadow = false;
+    im.receiveShadow = false;
+    tmpMat = new THREE.Matrix4();
+    if (
+      typeof THREE.Vector3 === 'function' &&
+      typeof THREE.Quaternion === 'function' &&
+      typeof THREE.Euler === 'function'
+    ) {
+      tmpPos = new THREE.Vector3();
+      tmpQuat = new THREE.Quaternion();
+      tmpEuler = new THREE.Euler();
+      tmpScale = new THREE.Vector3(1, 1, 1);
+    }
+    for (let i = 0; i < COUNT; i++) {
+      const a = anchors[i % anchors.length];
+      setInstanceTransform(i, a.x, a.y, a.z, 0, 0);
+      moths.push({
+        anchor: a,
+        radius: 0.24 + (i % 2) * 0.09,
+        speed: 2.1 + (i % 3) * 0.45,
+        phase: (i / COUNT) * Math.PI * 2,
+        bobFreq: 3.1 + (i % 2) * 0.7,
+      });
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < COUNT; i++) {
+      const a = anchors[i % anchors.length];
+      const m = new THREE.Mesh(geo, mat);
+      m.name = `moth_${i}`;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      m.position.set(a.x, a.y, a.z);
+      group.add(m);
+      moths.push({
+        mesh: m,
+        anchor: a,
+        radius: 0.24 + (i % 2) * 0.09,
+        speed: 2.1 + (i % 3) * 0.45,
+        phase: (i / COUNT) * Math.PI * 2,
+        bobFreq: 3.1 + (i % 2) * 0.7,
+      });
+    }
   }
 
   const applyVis = () => {
@@ -90,6 +147,20 @@ export function buildMothFlutter(THREE, scene, opts = {}) {
   const update = (t = 0) => {
     if (disposed || !group.visible) return;
     const sec = Number.isFinite(Number(t)) ? Number(t) : 0;
+    if (im) {
+      for (let i = 0; i < moths.length; i++) {
+        const m = moths[i];
+        const ang = sec * m.speed + m.phase;
+        const r = m.radius + Math.sin(sec * 1.9 + m.phase) * 0.05;
+        const x = m.anchor.x + Math.cos(ang) * r;
+        const z = m.anchor.z + Math.sin(ang) * r;
+        const y = m.anchor.y + Math.sin(sec * m.bobFreq + m.phase) * 0.12;
+        setInstanceTransform(i, x, y, z, -ang, Math.sin(sec * 18 + m.phase) * 0.45);
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
+
     for (let i = 0; i < moths.length; i++) {
       const m = moths[i];
       const ang = sec * m.speed + m.phase;
@@ -119,8 +190,10 @@ export function buildMothFlutter(THREE, scene, opts = {}) {
     if (disposed) return;
     disposed = true;
     scene.remove?.(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
+    im = null;
   };
 
   group.dispose = dispose;

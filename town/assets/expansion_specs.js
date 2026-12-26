@@ -17,6 +17,9 @@ export const EXTRA_LANTERNS = [
   { x: -10.8, z: 4.4, light: false },
   { x: 10.2, z: 5.4, light: false },
   { x: 0.5, z: 11.8, light: false },
+  { x: -7.2, z: -17.0, light: false },
+  { x: 1.8, z: -16.5, light: false },
+  { x: 10.0, z: -15.4, light: false },
 ];
 
 export const EXTRA_PATH_EDGES = [

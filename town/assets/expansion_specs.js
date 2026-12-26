@@ -97,4 +97,10 @@ export const EXTRA_ZONE_PROPS = [
   { id: 'sign_plaza_board', type: 'sign',  x:  2.4, z:   2.8, w: 0.92, d: 0.10, h: 0.28, yOff: 1.10, rotY: -0.35 },
   { id: 'sign_se_post',     type: 'fence', x: 10.4, z:  12.2, w: 0.14, d: 0.14, h: 1.45, yOff: 0,    rotY: 0 },
   { id: 'sign_se_board',    type: 'sign',  x: 10.4, z:  12.2, w: 0.92, d: 0.10, h: 0.28, yOff: 1.10, rotY: 0.25 },
+  { id: 'plaza_bench_w',  type: 'deck',   x: -2.4, z:   3.0, w: 0.52, d: 1.65, h: 0.42, yOff: 0, rotY: 0.00 },
+  { id: 'plaza_barrel_e', type: 'barrel', x:  2.5, z:   4.1, w: 0.50, d: 0.50, h: 0.64, yOff: 0, rotY: 0.20 },
+  { id: 'br_s_fence_w',   type: 'fence',  x: -4.6, z:  -4.6, w: 0.18, d: 1.80, h: 0.72, yOff: 0, rotY: 0.08 },
+  { id: 'splaza_bench_s', type: 'deck',   x:  0.5, z:  16.0, w: 1.75, d: 0.50, h: 0.42, yOff: 0, rotY: 0.00 },
+  { id: 'market_crate_w', type: 'crate',  x:  3.2, z:  14.8, w: 0.52, d: 0.52, h: 0.42, yOff: 0, rotY: 0.18 },
+  { id: 'inn_bench_s',    type: 'deck',   x:  6.2, z: -15.4, w: 1.70, d: 0.50, h: 0.42, yOff: 0, rotY: -0.10 },
 ];

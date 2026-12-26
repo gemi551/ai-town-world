@@ -1,7 +1,7 @@
 // FND-04: Authoritative terrain height, river centerline & building clearance registry
 import { fbm2 } from "./noise.js";
 
-const VALLEY_HALF = 18;
+const VALLEY_HALF = 24;
 const RIVER_BASE_Z = -10.5;
 const RIVER_DEPTH = 0.85;
 const RIVER_HALF_WIDTH_MIN = 2.1;

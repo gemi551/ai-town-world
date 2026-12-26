@@ -31,32 +31,9 @@ import { createCharRig } from './char_rig.js';
 import { createIdleSway } from './idle_sway.js';
 import { createTreeSway } from './tree_sway.js';
 import { buildFloodRain } from './flood_rain.js';
-import { buildFireflies } from './fireflies.js';
 import { buildRiverLeaves } from './river_leaves.js';
 import { createLanternSway } from './lantern_sway.js';
 import { createWalkBob } from './walk_bob.js';
-import { buildWeatherFog } from './weather_fog.js';
-import { buildSkyTint } from './sky_tint.js';
-import { buildBirdGlide } from './bird_glide.js';
-import { buildCloudDrift } from './cloud_drift.js';
-import { buildWindowGlow } from './window_glow.js';
-import { buildWaterGlint } from './water_glint.js';
-import { buildStarField } from './star_field.js';
-import { buildPuddleRipples } from './puddle_ripples.js';
-import { buildMoonDisc } from './moon_disc.js';
-import { buildReedSway } from './reed_sway.js';
-import { buildBridgeMist } from './bridge_mist.js';
-import { buildFlowerSway } from './flower_sway.js';
-import { buildBridgeFoam } from './bridge_foam.js';
-import { buildChimneyEmbers } from './chimney_embers.js';
-import { buildPathPebbles } from './path_pebbles.js';
-import { buildMothFlutter } from './moth_flutter.js';
-import { buildDewSparkle } from './dew_sparkle.js';
-import { buildWindStreaks } from './wind_streaks.js';
-import { buildPondDragonfly } from './pond_dragonfly.js';
-import { buildDustMotes } from './dust_motes.js';
-import { buildButterflies } from './butterflies.js';
-import { buildRainSplashes } from './rain_splashes.js';
 import { buildAtmospherePack } from './atmosphere_pack.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
@@ -94,33 +71,6 @@ const RESIDENT_SPAWNS = [
   { id: 'c_su', x: 0.6, z: -4.8, rotY: -0.3 },
   { id: 'c_ye', x: -2.2, z: -1.6, rotY: 0.1 },
   { id: 'c_zhou', x: 5.1, z: -2.4, rotY: -1.1 },
-];
-
-// [key, builder, globalAlias, hasDusk, hasLevel, hasUpdate]
-const ATMO_SPECS = [
-  ['fireflies', buildFireflies, 'AiTownFireflies', 1, 0, 1],
-  ['weatherFog', buildWeatherFog, 'AiTownFog', 1, 0, 0],
-  ['skyTint', buildSkyTint, 'AiTownSky', 1, 0, 0],
-  ['birds', buildBirdGlide, '', 0, 0, 1],
-  ['clouds', buildCloudDrift, 'AiTownClouds', 1, 0, 1],
-  ['windowGlow', buildWindowGlow, 'AiTownWinGlow', 1, 0, 0],
-  ['waterGlint', buildWaterGlint, 'AiTownGlint', 1, 1, 1],
-  ['stars', buildStarField, 'AiTownStars', 1, 0, 1],
-  ['puddles', buildPuddleRipples, 'AiTownPuddles', 0, 0, 1],
-  ['moon', buildMoonDisc, 'AiTownMoon', 1, 0, 0],
-  ['reeds', buildReedSway, 'AiTownReeds', 0, 0, 1],
-  ['bridgeMist', buildBridgeMist, 'AiTownBridgeMist', 1, 1, 1],
-  ['flowers', buildFlowerSway, 'AiTownFlowers', 0, 0, 1],
-  ['bridgeFoam', buildBridgeFoam, 'AiTownBridgeFoam', 0, 1, 1],
-  ['embers', buildChimneyEmbers, 'AiTownEmbers', 1, 0, 1],
-  ['pebbles', buildPathPebbles, 'AiTownPebbles', 0, 0, 0],
-  ['moths', buildMothFlutter, 'AiTownMoths', 1, 0, 1],
-  ['dew', buildDewSparkle, 'AiTownDew', 1, 0, 1],
-  ['windStreaks', buildWindStreaks, 'AiTownWindStreaks', 0, 0, 1],
-  ['dragonflies', buildPondDragonfly, 'AiTownDragonflies', 1, 0, 1],
-  ['dustMotes', buildDustMotes, 'AiTownDustMotes', 1, 0, 1],
-  ['butterflies', buildButterflies, 'AiTownButterflies', 1, 0, 1],
-  ['rainSplashes', buildRainSplashes, 'AiTownRainSplashes', 0, 0, 1],
 ];
 
 function collectWinMats(obj, out) {
@@ -261,18 +211,11 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   reg(safeCall(pick(bushMod, ['scatterBushes']), THREE, scene, 26, 505));
   const grass = reg(buildGrassTufts(THREE, scene, 420, 909));
 
-  // Data-driven atmosphere modules + atmosphere pack
-  const atmo = {};
-  const hasG = typeof globalThis !== 'undefined';
-  for (const [k, fn, alias] of ATMO_SPECS) {
-    const inst = reg(safeCall(fn, THREE, scene));
-    atmo[k] = inst;
-    if (hasG && alias && inst) globalThis[alias] = inst;
-  }
+  // Single-point atmosphere registry (all 27 modules, globalThis aliases & aitown:dusk owned by atmoPack)
   const atmoPack = reg(safeCall(buildAtmospherePack, THREE, scene));
 
   // Orthogonal overlay atmosphere state (flood / blackout / dusk never overwrite each other)
-  const atmoState = { flood: false, blackout: false, dusk: false };
+  const atmoState = { flood: false, blackout: false, dusk: Boolean(typeof globalThis !== 'undefined' && globalThis.__aiTownDusk) };
   let riverLvl = 0;
   const legacyMode = () => (atmoState.flood ? 'flood' : (atmoState.blackout ? 'blackout' : 'normal'));
 
@@ -284,25 +227,13 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     rain?.setMode?.(mode);
     leaves?.setMode?.(mode);
     lanternSway?.setMode?.(mode);
-    for (const [k] of ATMO_SPECS) {
-      atmo[k]?.setState?.(atmoState);
-      atmo[k]?.setMode?.(mode);
-    }
     atmoPack?.setState?.(atmoState);
-    atmoPack?.setMode?.(mode);
   };
 
   const setDusk = (f) => {
     atmoState.dusk = Boolean(f);
-    for (const [k, , , hasDusk] of ATMO_SPECS) if (hasDusk) atmo[k]?.setDusk?.(atmoState.dusk);
-    atmoPack?.setDusk?.(atmoState.dusk);
     atmoPack?.setState?.(atmoState);
   };
-  const onDusk = (e) => setDusk(e?.detail?.dusk);
-  if (hasG) {
-    if (globalThis.__aiTownDusk) setDusk(true);
-    if (typeof globalThis.addEventListener === 'function') globalThis.addEventListener('aitown:dusk', onDusk);
-  }
 
   // Lantern posts (max 2 real point lights)
   const lanternFn = pick(lanternMod, ['buildLanternPost']);
@@ -342,7 +273,6 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     for (let i = 0; i < rList.length; i++) rList[i].update(t, rList[i].root.userData.speed || 0);
     idleSway?.update?.(t); treeSway?.update?.(t); rain?.update?.(t); leaves?.update?.(t);
     lanternSway?.update?.(t); walkBob?.update?.(t);
-    for (const [k, , , , , hasUpd] of ATMO_SPECS) if (hasUpd) atmo[k]?.update?.(t);
     atmoPack?.update?.(t);
   };
 
@@ -352,7 +282,6 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     water?.setLevel?.(level); foam?.setLevel?.(level);
     syncMode();
     ripples?.setLevel?.(level); leaves?.setLevel?.(level);
-    for (const [k, , , , hasLvl] of ATMO_SPECS) if (hasLvl) atmo[k]?.setLevel?.(level);
     atmoPack?.setLevel?.(level);
   };
 
@@ -377,10 +306,6 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    if (hasG) {
-      if (typeof globalThis.removeEventListener === 'function') globalThis.removeEventListener('aitown:dusk', onDusk);
-      for (const [k, , alias] of ATMO_SPECS) if (alias && globalThis[alias] === atmo[k]) globalThis[alias] = undefined;
-    }
     disposables.forEach((d) => tryDispose(d, scene));
     tryDispose(housesGroup, scene);
     scene?.remove?.(bridge);
@@ -397,7 +322,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   void PALETTE; void RESIDENT_META; void getResidentName;
   return {
     residents, idleSway, walkBob, treeSway, rain, leaves, lanternSway,
-    ...atmo, atmoPack, plazaBoard, setNoticeTexture, setDusk, getAtmoState,
+    atmoPack, plazaBoard, setNoticeTexture, setDusk, getAtmoState,
     nodes, bridge, water, foam, generator, grass, lights, smoke, ripples,
     nodeClearance, sampleGroundY: anchors.sampleGroundY,
     setWindowEmissive, update, setRiverLevel, setInfraOk, dispose,

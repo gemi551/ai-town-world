@@ -38,7 +38,8 @@ import { createLanternSway } from './lantern_sway.js';
 import { createWalkBob } from './walk_bob.js';
 import { buildAtmospherePack } from './atmosphere_pack.js';
 import { createEnvIbl } from './env_ibl.js';
-import { EXTRA_HOUSES, EXTRA_PLAZAS, EXTRA_LANTERNS, EXTRA_PATH_EDGES } from './expansion_specs.js';
+import { EXTRA_HOUSES, EXTRA_PLAZAS, EXTRA_LANTERNS, EXTRA_PATH_EDGES, EXTRA_ZONE_PROPS } from './expansion_specs.js';
+import { buildZoneMarkers } from './prop_zone_markers.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -349,6 +350,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     }
   }
   const lanternSway = reg(safeCall(createLanternSway, lanterns));
+  const zoneMarkers = reg(safeCall(buildZoneMarkers, THREE, scene, EXTRA_ZONE_PROPS, anchors.sampleGroundY));
 
   // 4. Residents
   const residents = {};

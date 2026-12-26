@@ -239,6 +239,8 @@ tlToggleBtn.setAttribute("aria-expanded", "false");
 if (lastTimelineTrigger && lastTimelineTrigger.focus) lastTimelineTrigger.focus();
 return;
 }
+var plS=document.getElementById("planner-strip");
+if(plS&&!plS.hidden){closePlanner(true);return;}
 var rmD=document.getElementById("rumor-drawer");
 if(rmD&&!rmD.hidden){closeRumorProvenance(true);return;}
 var qb=document.getElementById("quick-bar");
@@ -321,6 +323,14 @@ fetchTown().then(scheduleNextTownPoll);
 }
 }
 }
+function setDemoSeed(sk){
+curDemoSeed=sk||"storm_flood";
+var sbs=document.querySelectorAll(".seed-btn");
+for(var i=0;i<sbs.length;i++)sbs[i].classList.toggle("active",sbs[i].getAttribute("data-seed")===curDemoSeed);
+if(demoMode){stopDemoPlay();renderDemoFrame(0);}
+}
+var sbsInit=document.querySelectorAll(".seed-btn");
+for(var si=0;si<sbsInit.length;si++){sbsInit[si].addEventListener("click",function(){setDemoSeed(this.getAttribute("data-seed"));});}
 var demoToggleBtn = document.getElementById("demo-toggle-btn");
 if (demoToggleBtn) demoToggleBtn.addEventListener("click", function(){ setDemoMode(!demoMode); });
 var demoPrevBtn = document.getElementById("demo-prev");
@@ -360,12 +370,12 @@ setQaDryrun(dr.text,!dr.reachable||dr.blockedFord);
 var acts=mode==="char"?[
 ["跟拍",function(){setFollow(targetId);if(typeof updateRelLineFocus==="function")updateRelLineFocus();}],
 ["查契约",function(){var io=(worldData.ious||[]).find(function(x){return x.debtor_id===targetId||x.creditor_id===targetId;});setQaDryrun(io?("契约 "+(io.tx_id||io.id)+" · 抵押:"+ (io.collateral||"无")+" · 期限seq#"+(io.due_seq||"-")):"当前无关联欠条/契约",false);}],
-["预检路线",function(){var r=dryRunRoute(fromN,toN,worldData);setQaDryrun(r.text,!r.reachable||r.blockedFord);if(typeof showIntentPreview==="function")showIntentPreview(targetId,toN,600);}],
+["预检/规划",function(){var r=dryRunRoute(fromN,toN,worldData);setQaDryrun(r.text,!r.reachable||r.blockedFord);if(typeof showIntentPreview==="function")showIntentPreview(targetId,toN,600);if(typeof openPlanner==="function")openPlanner(targetId,toN,document.getElementById("qa-3"));}],
 ["自由输入",function(){document.getElementById("drawer").classList.add("open");var t=document.querySelector('[data-pane="pane-say"]');if(t)t.click();closeQuickBar(false);}]
 ]:[
 ["投纸条",function(){if(!worldData.rumors)worldData.rumors=[];var s="本地纸条@"+nodeZh(targetId).slice(0,5);worldData.rumors.push({id:"loc-"+Date.now(),author_id:"c_zhou",source_id:"c_zhou",distortion:0.08,seq:++lastLogSeq,ttl_min:30,kind:"whisper",summary:s.slice(0,15)});syncTown3D();setQaDryrun(authConfigured===false?"本地沙盒已投递纸条（未写后端）":"已投递纸条",false);}],
 ["辟谣",function(){var rm=(worldData.rumors||[])[0];if(rm){rm.kind="refute";rm.distortion=0;rm.summary="已核实辟谣".slice(0,15);syncTown3D();}setQaDryrun("已标记辟谣（本地预览）",false);}],
-["议事",function(){setQaDryrun("已记录议事意向 @ "+nodeZh(targetId)+"（"+(dr.rules.join("/")||"无冲突")+"）",false);}],
+["议事/规划",function(){setQaDryrun("已开启动作链 @ "+nodeZh(targetId)+"（"+(dr.rules.join("/")||"无冲突")+"）",false);if(typeof openPlanner==="function")openPlanner(followCharId||"c_chen",targetId,document.getElementById("qa-3"));}],
 ["自由输入",function(){document.getElementById("drawer").classList.add("open");var t=document.querySelector('[data-pane="pane-say"]');if(t)t.click();closeQuickBar(false);}]
 ];
 for(var i=0;i<4;i++){(function(idx){var btn=document.getElementById("qa-"+(idx+1));if(btn){btn.textContent=acts[idx][0];btn._qaFn=acts[idx][1];}})(i);}

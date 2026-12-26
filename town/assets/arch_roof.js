@@ -2,6 +2,16 @@
 import { makeRoofTex, makeWoodTex } from './textures.js';
 import { PALETTE } from './palette.js';
 
+function cloneTexWithRepeat(tex, rx, ry) {
+  if (!tex || typeof tex.clone !== 'function') return tex || undefined;
+  const cloned = tex.clone();
+  if (cloned && cloned.repeat && typeof cloned.repeat.set === 'function') {
+    cloned.repeat.set(rx, ry);
+  }
+  if (cloned) cloned.needsUpdate = true;
+  return cloned || undefined;
+}
+
 export function buildPitchedRoof(
   THREE,
   w = 4.4,
@@ -22,15 +32,16 @@ export function buildPitchedRoof(
   const ny = Math.cos(angle);
   const nz = Math.sin(angle);
 
-  const roofTex = makeRoofTex(THREE, seed);
-  if (roofTex.repeat && typeof roofTex.repeat.set === 'function') {
-    roofTex.repeat.set(Math.max(2, totalW / 1.8), Math.max(1.5, slopeLen / 1.4));
-  }
-
-  const woodTex = makeWoodTex(THREE, seed + 17);
-  if (woodTex.repeat && typeof woodTex.repeat.set === 'function') {
-    woodTex.repeat.set(Math.max(2, totalW / 2.2), 1);
-  }
+  const roofTex = cloneTexWithRepeat(
+    makeRoofTex(THREE, seed),
+    Math.max(2, totalW / 1.8),
+    Math.max(1.5, slopeLen / 1.4)
+  );
+  const woodTex = cloneTexWithRepeat(
+    makeWoodTex(THREE, seed + 17),
+    Math.max(2, totalW / 2.2),
+    1
+  );
 
   // Subtle tint preserving shingle detail from procedural texture
   const roofColor = new THREE.Color(colorHex || PALETTE.roofMain);
@@ -38,7 +49,7 @@ export function buildPitchedRoof(
   const ridgeTint = roofColor.clone().lerp(new THREE.Color('#2b241f'), 0.25);
 
   const slabMat = new THREE.MeshStandardMaterial({
-    map: roofTex,
+    map: roofTex || undefined,
     color: slabTint,
     roughness: 0.84,
     metalness: 0.04,
@@ -51,7 +62,7 @@ export function buildPitchedRoof(
   });
 
   const soffitMat = new THREE.MeshStandardMaterial({
-    map: woodTex,
+    map: woodTex || undefined,
     color: new THREE.Color('#e6dac4'),
     roughness: 0.86,
     metalness: 0.0,
@@ -60,6 +71,7 @@ export function buildPitchedRoof(
   const slabGeo = new THREE.BoxGeometry(totalW, slabT, slopeLen);
   const soffitGeo = new THREE.BoxGeometry(totalW - 0.04, 0.045, overhang + 0.08);
   const fasciaGeo = new THREE.BoxGeometry(totalW + 0.02, slabT + 0.02, 0.045);
+  const bargeGeo = new THREE.BoxGeometry(0.05, slabT + 0.05, slopeLen);
 
   // Two thick tilted roof slabs with pale timber soffit & fascia trim
   for (const s of [-1, 1]) {
@@ -86,7 +98,6 @@ export function buildPitchedRoof(
     group.add(fascia);
 
     // Gable end bargeboard trim on both ±X overhangs
-    const bargeGeo = new THREE.BoxGeometry(0.05, slabT + 0.05, slopeLen);
     for (const ex of [-1, 1]) {
       const barge = new THREE.Mesh(bargeGeo, soffitMat);
       barge.name = `roof_barge_${ex > 0 ? 'e' : 'w'}_${s > 0 ? 'f' : 'b'}`;
@@ -111,5 +122,18 @@ export function buildPitchedRoof(
   ridge.receiveShadow = true;
   group.add(ridge);
 
+  const geos = [slabGeo, soffitGeo, fasciaGeo, bargeGeo, ridgeGeo];
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    slabMat.dispose?.();
+    ridgeMat.dispose?.();
+    soffitMat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   return group;
 }

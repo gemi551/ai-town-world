@@ -33,7 +33,7 @@ function rtStepActiveCard(delta) {
   cards.forEach(function(el, i){ el.classList.toggle("kb-active", i === rtKbCardIdx); });
   var cur = cards[rtKbCardIdx], cid = cur.getAttribute("data-card-id");
   var rm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (cur.scrollIntoView) cur.scrollIntoView({ behavior: rm ? "auto" : "smooth", block: "nearest" });
+  if (cur.scrollIntoView) cur.scrollView ? cur.scrollView() : cur.scrollIntoView({ behavior: rm ? "auto" : "smooth", block: "nearest" });
   var sel = document.getElementById("active-topic");
   if (sel && cid) sel.value = cid;
   if (typeof rtFocusTopicSeats === "function" && cid) rtFocusTopicSeats(cid);
@@ -144,11 +144,16 @@ function rtResetFilters() {
 
 var RT_TOWN_NODES = { n_plaza: 1, n_pump: 1, n_gen: 1, n_granary: 1, n_bridge: 1, n_ford: 1, n_house_a: 1, n_house_b: 1, n_house_c: 1, n_mill: 1 };
 var RT_TOWN_CHARS = { c_chen: 1, c_lin: 1, c_su: 1, c_zhou: 1, c_ye: 1 };
+function rtTownBaseUrl() {
+  var h = (typeof location !== "undefined" && location && location.hostname) ? String(location.hostname).toLowerCase() : "";
+  return (h === "valege.cc.cd" || h.endsWith(".valege.cc.cd")) ? "https://town.valege.cc.cd/" : "../town/";
+}
 function linkifyTownTokens(raw) {
   var safe = esc(raw == null ? "" : raw);
+  var base = rtTownBaseUrl();
   return safe.replace(/\b(n_(?:plaza|pump|gen|granary|bridge|ford|house_[abc]|mill)|c_(?:chen|lin|su|zhou|ye))\b/g, function(tok) {
-    if (RT_TOWN_NODES[tok]) return '<a class="rt-deeplink" href="../town/?node=' + encodeURIComponent(tok) + '">' + tok + '</a>';
-    if (RT_TOWN_CHARS[tok]) return '<a class="rt-deeplink rt-deeplink-char" href="../town/?char=' + encodeURIComponent(tok) + '">' + tok + '</a>';
+    if (RT_TOWN_NODES[tok]) return '<a class="rt-deeplink" href="' + base + '?node=' + encodeURIComponent(tok) + '">' + tok + '</a>';
+    if (RT_TOWN_CHARS[tok]) return '<a class="rt-deeplink rt-deeplink-char" href="' + base + '?char=' + encodeURIComponent(tok) + '">' + tok + '</a>';
     return tok;
   });
 }

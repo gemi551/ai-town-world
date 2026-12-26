@@ -343,6 +343,17 @@ export function validateSnapshot(r) {
       }
     }
   }
+  if (r.custom_event != null) {
+    const ev = r.custom_event;
+    if (typeof ev !== "object" || Array.isArray(ev)) errors.push("custom_event must be an object");
+    else {
+      if (ev.id !== "r_custom") errors.push(`invalid custom_event.id: ${String(ev.id)}`);
+      if (!isSafeSnapText(ev.title) || !ev.title.trim()) errors.push("unsafe or >15-char custom_event.title");
+      if (typeof ev.target_node_id !== "string" || !SNAP_NODES.has(ev.target_node_id)) errors.push(`unknown custom_event.target_node_id: ${String(ev.target_node_id)}`);
+      if (typeof ev.flood !== "boolean") errors.push("custom_event.flood must be boolean");
+      if (ev.broadcast != null && !isSafeSnapText(ev.broadcast)) errors.push("unsafe or >15-char custom_event.broadcast");
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -359,6 +370,7 @@ function runSnapshotTests() {
     frictions: [{ from: "c_chen", to: "c_lin" }],
     rumors: [{ author_id: "c_ye", kind: "whisper", summary: "桥头有人影" }],
     routines: { c_chen: { label: "守桥", target_node_id: "n_bridge" } },
+    custom_event: { id: "r_custom", title: "临时封桥演练", target_node_id: "n_bridge", flood: true, broadcast: "桥面检修绕行" },
   };
   assert.equal(validateSnapshot(valid).ok, true, "expected valid v1 snapshot to pass");
   console.log("PASS [snap pos] valid v1 snapshot (with frictions + rumors)");
@@ -377,6 +389,8 @@ function runSnapshotTests() {
     ["invalid routine label", { ...valid, routines: { c_chen: { label: "偷渡" } } }],
     ["unknown routine char_id", { ...valid, routines: { c_ghost: { label: "巡查" } } }],
     ["unknown routine target_node_id", { ...valid, routines: { c_chen: { label: "守桥", target_node_id: "n_moon" } } }],
+    ["custom_event broadcast > 15 chars", { ...valid, custom_event: { id: "r_custom", title: "演练", target_node_id: "n_bridge", flood: false, broadcast: "一二三四五六七八九十一二三四五六" } }],
+    ["custom_event unknown target_node_id", { ...valid, custom_event: { id: "r_custom", title: "演练", target_node_id: "n_void", flood: false, broadcast: "绕行" } }],
   ];
   for (const [name, sample] of negCases) {
     const res = validateSnapshot(sample);

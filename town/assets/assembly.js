@@ -27,6 +27,7 @@ import * as lanternMod from './prop_lantern.js';
 import { buildChimneySmoke } from './chimney_smoke.js';
 import { buildRiverRipples } from './river_ripples.js';
 import { createCharRig } from './char_rig.js';
+import { createIdleSway } from './idle_sway.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -269,6 +270,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     scene?.add?.(rig.root);
     residents[sp.id] = rig;
   }
+  const idleSway = safeCall(createIdleSway, residents);
+  if (idleSway) disposables.push(idleSway);
 
   const update = (t = 0) => {
     water?.update?.(t);
@@ -281,6 +284,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     ripples?.update?.(t);
     const rList = Object.values(residents);
     for (let i = 0; i < rList.length; i++) rList[i].update(t, rList[i].root.userData.speed || 0);
+    idleSway?.update?.(t);
   };
 
   let infraOk = true;
@@ -336,5 +340,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, idleSway, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

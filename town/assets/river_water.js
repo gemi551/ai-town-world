@@ -138,7 +138,7 @@ export function buildRiverWater(THREE, scene, waterY = -0.18) {
   mesh.receiveShadow = true;
   if (scene && typeof scene.add === "function") scene.add(mesh);
 
-  let targetY = baseY, currentY = baseY, lastT = null;
+  let targetY = baseY, currentY = baseY, lastT = null, curLv = 0, flowPhase = 0;
   const baseHex = typeof PALETTE.riverDeep === "string" ? parseInt(PALETTE.riverDeep.slice(1), 16) : (Number(PALETTE.riverDeep) || 0x2f7fa3);
   const lerpHex = (a, b, t) => {
     const ch = (s) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t);
@@ -146,10 +146,11 @@ export function buildRiverWater(THREE, scene, waterY = -0.18) {
   };
 
   function setLevel(level) {
-    const lv = Math.max(0, Math.min(1, Number(level) || 0));
-    targetY = currentY = baseY + lv * FLOOD_RISE;
+    curLv = Math.max(0, Math.min(1, Number(level) || 0));
+    targetY = currentY = baseY + curLv * FLOOD_RISE;
     mesh.position.y = currentY;
-    material.color?.setHex?.(lerpHex(baseHex, FLOOD_COLOR, lv));
+    material.color?.setHex?.(lerpHex(baseHex, FLOOD_COLOR, curLv));
+    if ("bumpScale" in material) material.bumpScale = 0.035 + curLv * 0.025;
   }
 
   function update(t) {
@@ -157,9 +158,11 @@ export function buildRiverWater(THREE, scene, waterY = -0.18) {
     const dt = lastT === null ? 0.016 : Math.max(0, Math.min(0.1, time - lastT));
     lastT = time;
     currentY += (targetY - currentY) * (1 - Math.exp(-3.2 * dt));
-    mesh.position.y = currentY + Math.sin(time * 1.1) * 0.012;
+    const amp = 0.012 + curLv * 0.014;
+    mesh.position.y = currentY + Math.sin(time * 1.1) * amp;
+    flowPhase += dt * (0.14 + curLv * 0.18);
     if (rippleTex) {
-      rippleTex.offset.x = -time * 0.14;
+      rippleTex.offset.x = -flowPhase;
       rippleTex.offset.y = Math.sin(time * 0.35) * 0.035;
     }
   }

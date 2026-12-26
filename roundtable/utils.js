@@ -109,13 +109,13 @@ function buildRtDigestMd() {
     var ms = ((typeof lastRtBoardMsgs !== "undefined" && lastRtBoardMsgs[c.id]) || []).slice(-3);
     var cds = ds.filter(function(x){ return x.card_id === c.id; });
     var roles = {}; ms.forEach(function(m){ if (m && (m.role || m.author)) roles[m.role || m.author] = 1; });
-    out.push("## " + clean(c.id) + " · " + clean(c.title));
+    out.push("## " + clean(c.id) + " · " + formatTownTokensMd(clean(c.title)));
     out.push("- 阶段：`" + clean(c.stage) + "` · 置信度：`" + clean(c.confidence_label || "unverified") + "` · 回复 " + (c.reply_count || 0) + "/" + (c.max_replies || 30) + (Object.keys(roles).length >= 2 ? " · 席位交锋中" : ""));
-    if (cds.length) { out.push("- 未决异议（" + cds.length + "）："); cds.forEach(function(x){ out.push("  - " + clean(x.author) + ": " + clean(x.content).slice(0, 120)); }); }
-    if (ms.length) { out.push("- 最新发言："); ms.forEach(function(m){ out.push("  - **" + clean(m.author) + "**: " + clean(m.content).slice(0, 140)); }); }
+    if (cds.length) { out.push("- 未决异议（" + cds.length + "）："); cds.forEach(function(x){ out.push("  - " + clean(x.author) + ": " + formatTownTokensMd(clean(x.content).slice(0, 120))); }); }
+    if (ms.length) { out.push("- 最新发言："); ms.forEach(function(m){ out.push("  - **" + clean(m.author) + "**: " + formatTownTokensMd(clean(m.content).slice(0, 140))); }); }
     out.push("");
   });
-  return formatTownTokensMd(out.join("\n"));
+  return out.join("\n");
 }
 
 function wireRtDigestExport() {
@@ -247,17 +247,28 @@ function formatTownTokensMd(raw) {
   var text = String(raw == null ? "" : raw);
   var base = rtTownBaseUrl();
   if (!RT_TOWN_TOKEN_RE) rtRebuildTownTokenRe();
+  return text.split(/(`[^`]*`)/g).map(function(seg, i) {
+    if (i % 2 === 1) return seg;
+    return seg.replace(RT_TOWN_TOKEN_RE, function(tok) {
+      var nodeLabel = RT_TOWN_NODES[tok];
+      if (nodeLabel) return "[" + nodeLabel + "](" + base + "?node=" + encodeURIComponent(tok) + ")";
+      var charLabel = RT_TOWN_CHARS[tok];
+      if (charLabel) return "[" + charLabel + "](" + base + "?char=" + encodeURIComponent(tok) + ")";
+      if (tok.indexOf("n_") === 0) return "[" + tok + "](" + base + "?node=" + encodeURIComponent(tok) + ")";
+      if (tok.indexOf("c_") === 0) return "[" + tok + "](" + base + "?char=" + encodeURIComponent(tok) + ")";
+      return tok;
+    });
+  }).join("");
+}
+function labelTownTokensText(raw) {
+  var text = String(raw == null ? "" : raw);
+  if (!RT_TOWN_TOKEN_RE) rtRebuildTownTokenRe();
   return text.replace(RT_TOWN_TOKEN_RE, function(tok) {
-    var nodeLabel = RT_TOWN_NODES[tok];
-    if (nodeLabel) return "[" + nodeLabel + "](" + base + "?node=" + encodeURIComponent(tok) + ")";
-    var charLabel = RT_TOWN_CHARS[tok];
-    if (charLabel) return "[" + charLabel + "](" + base + "?char=" + encodeURIComponent(tok) + ")";
-    if (tok.indexOf("n_") === 0) return "[" + tok + "](" + base + "?node=" + encodeURIComponent(tok) + ")";
-    if (tok.indexOf("c_") === 0) return "[" + tok + "](" + base + "?char=" + encodeURIComponent(tok) + ")";
-    return tok;
+    return RT_TOWN_NODES[tok] || RT_TOWN_CHARS[tok] || tok;
   });
 }
 if (typeof globalThis !== "undefined") {
   globalThis.formatTownTokensMd = formatTownTokensMd;
+  globalThis.labelTownTokensText = labelTownTokensText;
   globalThis.buildRtDigestMd = buildRtDigestMd;
 }

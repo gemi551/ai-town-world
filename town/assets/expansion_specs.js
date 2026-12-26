@@ -55,3 +55,14 @@ export const EXTRA_NODE_META = [
   { node_id: 'n_orchard_nw', label: '西北果园', tags: ['orchard', 'food'], x: -18.0, z: -19.8, neighbors: ['n_timber_n'] },
   { node_id: 'n_dock_sw', label: '西南码头', tags: ['dock', 'transport'], x: -14.2, z: 12.6, neighbors: ['n_workshop', 'n_school'] },
 ];
+
+export const EXTRA_ZONE_PROPS = [
+  { id: 'orch_fence_n1', type: 'fence', x: -18.0, z: -22.2, w: 4.40, d: 0.18, h: 0.85, rotY: 0 },
+  { id: 'orch_fence_w1', type: 'fence', x: -20.8, z: -19.8, w: 0.18, d: 3.80, h: 0.85, rotY: 0 },
+  { id: 'orch_crate_1', type: 'crate', x: -17.0, z: -17.5, w: 0.55, d: 0.55, h: 0.46, yOff: 0, rotY: 0.18 },
+  { id: 'orch_crate_2', type: 'crate', x: -16.3, z: -17.4, w: 0.48, d: 0.48, h: 0.38, yOff: 0, rotY: -0.22 },
+  { id: 'dock_deck_s', type: 'deck', x: -14.2, z: 15.1, w: 4.20, d: 1.40, h: 0.14, yOff: 0, rotY: 0 },
+  { id: 'dock_crate_1', type: 'crate', x: -15.6, z: 15.0, w: 0.65, d: 0.65, h: 0.55, yOff: 0.14, rotY: 0.12 },
+  { id: 'dock_crate_2', type: 'crate', x: -14.8, z: 15.2, w: 0.56, d: 0.56, h: 0.46, yOff: 0.14, rotY: -0.15 },
+  { id: 'dock_crate_3', type: 'crate', x: -15.6, z: 15.0, w: 0.44, d: 0.44, h: 0.40, yOff: 0.69, rotY: 0.35 },
+];

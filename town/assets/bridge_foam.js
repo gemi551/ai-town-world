@@ -42,15 +42,64 @@ export function buildBridgeFoam(THREE, scene) {
   const baseY = () => 0.09 + level * 0.48;
   const patches = [];
 
-  for (let i = 0; i < PATCHES.length; i++) {
-    const [x0, speed, s, phase] = PATCHES[i];
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = false;
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.scale?.set?.(s, s, 1);
-    mesh.position.set(x0, baseY(), getRiverCenterZ(x0));
-    group.add(mesh);
-    patches.push({ mesh, x0, speed, phase });
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
+  let im = null;
+  let tmpMat = null;
+  let tmpPos = null;
+  let tmpQuat = null;
+  let tmpEuler = null;
+  let tmpScale = null;
+
+  const writeMatrix = (i, x, y, z, s) => {
+    if (tmpPos && tmpQuat && tmpScale && typeof tmpMat.compose === 'function') {
+      tmpPos.set(x, y, z);
+      tmpScale.set(s, s, 1);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+    } else if (typeof tmpMat.makeRotationFromEuler === 'function' && tmpEuler) {
+      tmpMat.makeRotationFromEuler(tmpEuler);
+      tmpMat.setPosition?.(x, y, z);
+    } else if (typeof tmpMat.makeTranslation === 'function') {
+      tmpMat.makeTranslation(x, y, z);
+    } else {
+      tmpMat.setPosition?.(x, y, z);
+    }
+    im.setMatrixAt(i, tmpMat);
+  };
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, PATCHES.length);
+    im.name = 'bridge_foam_instanced';
+    im.castShadow = im.receiveShadow = false;
+
+    tmpMat = new THREE.Matrix4();
+    if (typeof THREE.Euler === 'function') tmpEuler = new THREE.Euler(-Math.PI / 2, 0, 0);
+    if (typeof THREE.Vector3 === 'function' && typeof THREE.Quaternion === 'function' && tmpEuler) {
+      tmpPos = new THREE.Vector3();
+      tmpQuat = new THREE.Quaternion().setFromEuler(tmpEuler);
+      tmpScale = new THREE.Vector3(1, 1, 1);
+    }
+
+    const by = baseY();
+    for (let i = 0; i < PATCHES.length; i++) {
+      const [x0, speed, s, phase] = PATCHES[i];
+      const z = getRiverCenterZ(x0);
+      writeMatrix(i, x0, by, z, s);
+      patches.push({ x: x0, z, x0, speed, s, phase });
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < PATCHES.length; i++) {
+      const [x0, speed, s, phase] = PATCHES[i];
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = mesh.receiveShadow = false;
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.scale?.set?.(s, s, 1);
+      mesh.position.set(x0, baseY(), getRiverCenterZ(x0));
+      group.add(mesh);
+      patches.push({ mesh, x0, speed, s, phase });
+    }
   }
 
   function applyMode() {
@@ -67,6 +116,14 @@ export function buildBridgeFoam(THREE, scene) {
     if (!Number.isFinite(lvl)) return;
     level = clamp(lvl, 0, 1);
     const by = baseY();
+    if (im) {
+      for (let i = 0; i < patches.length; i++) {
+        const p = patches[i];
+        writeMatrix(i, p.x, by, p.z, p.s);
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
     for (let i = 0; i < patches.length; i++) patches[i].mesh.position.y = by;
   }
 
@@ -78,6 +135,20 @@ export function buildBridgeFoam(THREE, scene) {
     const [mult] = modeCfg(mode);
     travel += dt * mult;
     const by = baseY();
+    if (im) {
+      for (let i = 0; i < patches.length; i++) {
+        const p = patches[i];
+        let u = (p.x0 - X_MIN + travel * p.speed) % SPAN;
+        if (u < 0) u += SPAN;
+        const x = X_MIN + u;
+        const z = getRiverCenterZ(x) + Math.sin(time * 0.9 + p.phase) * 0.14;
+        p.x = x;
+        p.z = z;
+        writeMatrix(i, x, by, z, p.s);
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
     for (let i = 0; i < patches.length; i++) {
       const p = patches[i];
       let u = (p.x0 - X_MIN + travel * p.speed) % SPAN;
@@ -94,10 +165,12 @@ export function buildBridgeFoam(THREE, scene) {
     disposed = true;
     if (group.parent?.remove) group.parent.remove(group);
     else if (scene?.remove) scene.remove(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
     tex?.dispose?.();
     patches.length = 0;
+    im = null;
   }
 
   group.dispose = dispose;

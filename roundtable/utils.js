@@ -224,23 +224,26 @@ function linkifyTownTokens(raw) {
   var safe = esc(raw == null ? "" : raw);
   var base = rtTownBaseUrl();
   if (!RT_TOWN_TOKEN_RE) rtRebuildTownTokenRe();
-  return safe.replace(RT_TOWN_TOKEN_RE, function(tok) {
-    var nodeLabel = RT_TOWN_NODES[tok];
-    if (nodeLabel) {
-      return '<a class="rt-deeplink" href="' + base + '?node=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(nodeLabel) + '</a>';
-    }
-    var charLabel = RT_TOWN_CHARS[tok];
-    if (charLabel) {
-      return '<a class="rt-deeplink rt-deeplink-char" href="' + base + '?char=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(charLabel) + '</a>';
-    }
-    if (tok.indexOf("n_") === 0) {
-      return '<a class="rt-deeplink" href="' + base + '?node=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(tok) + '</a>';
-    }
-    if (tok.indexOf("c_") === 0) {
-      return '<a class="rt-deeplink rt-deeplink-char" href="' + base + '?char=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(tok) + '</a>';
-    }
-    return tok;
-  });
+  return safe.split(/(`[^`]*`)/g).map(function(seg, i) {
+    if (i % 2 === 1) return seg;
+    return seg.replace(RT_TOWN_TOKEN_RE, function(tok) {
+      var nodeLabel = RT_TOWN_NODES[tok];
+      if (nodeLabel) {
+        return '<a class="rt-deeplink" href="' + base + '?node=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(nodeLabel) + '</a>';
+      }
+      var charLabel = RT_TOWN_CHARS[tok];
+      if (charLabel) {
+        return '<a class="rt-deeplink rt-deeplink-char" href="' + base + '?char=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(charLabel) + '</a>';
+      }
+      if (tok.indexOf("n_") === 0) {
+        return '<a class="rt-deeplink" href="' + base + '?node=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(tok) + '</a>';
+      }
+      if (tok.indexOf("c_") === 0) {
+        return '<a class="rt-deeplink rt-deeplink-char" href="' + base + '?char=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(tok) + '</a>';
+      }
+      return tok;
+    });
+  }).join("");
 }
 
 function formatTownTokensMd(raw) {

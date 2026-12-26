@@ -56,7 +56,7 @@ const HOUSE_SPECS = [
 ];
 
 const RESIDENT_SPAWNS = [
-  { id: 'c_chen', x: 11.4, z: -9.8, rotY: -0.9 },
+  { id: 'c_chen', x: 11.4, z: -13.0, rotY: -0.9 },
   { id: 'c_lin', x: -5.2, z: -3.1, rotY: 0.6 },
   { id: 'c_su', x: 0.6, z: -4.8, rotY: -0.3 },
   { id: 'c_ye', x: -2.2, z: -1.6, rotY: 0.1 },
@@ -187,10 +187,12 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   }
   scene?.add?.(bridge);
 
-  // Stone paths connecting plaza, bridge approaches, and cottages
+  // Stone paths connecting plaza, bridge approaches, and cottages (routed around n_house_b footprint)
   const path = safeCall(pick(pathMod, ['buildStonePath']), THREE, [
-    { x: -7.2, z: -2.4 }, { x: -2.2, z: -3.2 }, { x: bx, z: bz - bw * 0.52 },
-    { x: bx, z: bz + bw * 0.52 }, { x: -1.8, z: 6.4 }, { x: 4.8, z: 5.6 },
+    { x: -7.2, z: -2.4 }, { x: -4.8, z: -3.6 }, { x: -4.8, z: -8.6 },
+    { x: bx, z: bz - bw * 0.52 }, { x: bx - 2.6, z: bz + bw * 0.52 },
+    { x: -4.6, z: -4.0 }, { x: -1.8, z: -3.2 }, { x: -1.8, z: 6.4 },
+    { x: 4.8, z: 5.6 },
   ], 1.15, 606);
   const pathObj = asObj(path);
   if (pathObj && !pathObj.parent && scene?.add) scene.add(pathObj);

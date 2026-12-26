@@ -1,4 +1,4 @@
-// AI Town — Capture-phase Escape closer + R camera reset + 1/2/3 mode keys
+// AI Town — Capture-phase Escape closer + R reset + 1/2/3 mode + D dusk
 (function(root){
 "use strict";
 var boundDoc=null;
@@ -12,6 +12,17 @@ return tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT";
 function stop(e){
 e.stopPropagation?.();
 e.stopImmediatePropagation?.();
+}
+function toggleDusk(force){
+var next=(typeof force==="boolean")?force:!Boolean(root&&root.__aiTownDusk);
+if(root&&typeof root==="object")root.__aiTownDusk=next;
+try{root&&root.AiTownFireflies&&root.AiTownFireflies.setDusk?.(next);}catch(err){}
+try{
+if(root&&typeof root.dispatchEvent==="function"&&typeof CustomEvent==="function"){
+root.dispatchEvent(new CustomEvent("aitown:dusk",{detail:{dusk:next}}));
+}
+}catch(err){}
+return next;
 }
 function switchMode(mode){
 try{
@@ -45,6 +56,12 @@ return null;
 function handleKey(e){
 if(!e)return null;
 var doc=root&&root.document;
+if((e.key==="d"||e.key==="D")&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+if(isEditable(e.target)||isEditable(doc&&doc.activeElement))return null;
+var dn=toggleDusk();
+e.preventDefault?.();stop(e);
+return dn?"dusk:on":"dusk:off";
+}
 var mk=MODE_KEYS[e.key];
 if(mk&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
 if(isEditable(e.target)||isEditable(doc&&doc.activeElement))return null;
@@ -95,7 +112,7 @@ boundDoc=doc;
 doc.addEventListener("keydown",handleKey,true);
 return true;
 }
-var api={mount:mount,handleKey:handleKey,resetCamera:resetCamera,switchMode:switchMode};
+var api={mount:mount,handleKey:handleKey,resetCamera:resetCamera,switchMode:switchMode,toggleDusk:toggleDusk};
 if(root&&typeof root==="object"){
 root.AiTownEscClose=api;
 var d=root.document;

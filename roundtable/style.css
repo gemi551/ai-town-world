@@ -201,3 +201,8 @@
 
 .topic-hi{box-shadow:0 0 0 2px rgba(255,210,125,.85),0 0 12px rgba(255,210,125,.55);transform:translate(-50%,-100%) scale(1.06);}
 .topic-dim{opacity:.32 !important;filter:saturate(.35);}
+
+.rt-status-bar{justify-content:flex-start;}
+.rt-search{width:auto;min-width:160px;flex:1;padding:6px 10px;border-radius:999px;font-size:12px;background:#0d121b;border:1px solid var(--border);color:var(--text);}
+.card.kb-active{outline:2px solid #ffd27d;box-shadow:0 0 0 4px rgba(255,210,125,.18);}
+@media(max-width:768px){.sf-btn,.rt-search{min-height:44px;}}

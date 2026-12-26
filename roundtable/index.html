@@ -80,6 +80,13 @@
       <button type="button" class="sf-btn" data-seat-filter="observer" aria-pressed="false">主持人 <span class="sf-cnt" id="sfc-observer">0</span></button>
       <button type="button" class="sf-btn" data-seat-filter="qa_reviewer" aria-pressed="false">验收官 <span class="sf-cnt" id="sfc-qa_reviewer">0</span></button>
     </div>
+    <div class="seat-filter-bar rt-status-bar" id="rt-status-bar" role="toolbar" aria-label="按状态筛选与搜索议题">
+      <button type="button" class="sf-btn st-btn active" data-status-filter="all" aria-pressed="true">全部</button>
+      <button type="button" class="sf-btn st-btn" data-status-filter="discussing" aria-pressed="false">discussing</button>
+      <button type="button" class="sf-btn st-btn" data-status-filter="accepted" aria-pressed="false">accepted</button>
+      <button type="button" class="sf-btn st-btn" data-status-filter="blocked" aria-pressed="false">blocked</button>
+      <input type="search" id="rt-search-input" class="rt-search" placeholder="搜索议题/发言 (/)" aria-label="搜索议题或发言" />
+    </div>
     <div class="rt-readonly-box" id="rt-readonly-box" role="status" aria-live="polite">
       <strong>只读观察模式：</strong>服务端尚未在 Cloudflare Worker Secrets 配置 <code>MCP_API_KEY</code>，当前仅可浏览圆桌议题与异议记录，所有写入操作已禁用。
     </div>
@@ -253,6 +260,7 @@
 </main>
 <script src="./api.js"></script>
 <script src="./scene.js"></script>
+<script src="./utils.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>

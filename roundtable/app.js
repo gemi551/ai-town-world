@@ -276,7 +276,11 @@ $id("cards-container").innerHTML =
 '<li>在「新建圆桌议题」填写标题与初始阶段，创建后即可抢占 90s 租约并发言或挂起异议。</li>' +
 '</ol></div>';
 } else {
-$id("cards-container").innerHTML = cardsArr.map(function(c){
+var visCards = (typeof rtCardMatchesFilter === "function") ? cardsArr.filter(function(c){ return rtCardMatchesFilter(c, msgsBy[c.id] || []); }) : cardsArr;
+if (!visCards.length) {
+$id("cards-container").innerHTML = '<div class="filter-empty-note">当前状态或搜索条件下无匹配议题。</div>';
+} else {
+$id("cards-container").innerHTML = visCards.map(function(c){
 var allCardMsgs = msgsBy[c.id] || [];
 var msgs = allCardMsgs.filter(function(m){ return msgMatchesSeat(m, seatFilter); });
 var dList = disBy[c.id] || [];
@@ -332,6 +336,7 @@ v1Fields+'<div class="steps">'+renderSteps(c.stage)+'</div><div class="card-note
 '</div>' +
 '</article>';
 }).join("");
+}
 }
 updateLeaseCountdowns();
 lastSyncAt = Date.now(); updateRtSyncBadge();
@@ -423,31 +428,5 @@ setTimeout(function(){ rtRetryBtn.disabled = false; rtRetryBtn.textContent = "�
 var _rtCorsCloseBtn = $id("rt-cors-close-btn");
 if (_rtCorsCloseBtn) _rtCorsCloseBtn.addEventListener("click", function(){ var b = $id("rt-cors-banner"); if (b) b.classList.remove("show"); });
 
-function buildRtDigestMd(){
-var d=lastRtBoardData||{cards:[],dissents:[]},cs=d.cards||[],ds=d.dissents||[];
-function clean(s){return String(s==null?"":s).replace(/[\r\n]+/g," ").replace(/[<>]/g,"").replace(/char_secrets?/gi,"").trim();}
-var out=["# Roundtable 交锋摘要","","> 生成时间："+new Date().toISOString()+" · 议题 "+cs.length+" · 异议 "+ds.length+" · 最新 seq #"+(typeof lastSeq!=="undefined"?lastSeq:0),""];
-if(!cs.length){out.push("暂无议题数据（请先刷新同步圆桌）。");return out.join("\n");}
-cs.forEach(function(c){
-var ms=(lastRtBoardMsgs[c.id]||[]).slice(-3);
-var cds=ds.filter(function(x){return x.card_id===c.id;});
-var roles={};ms.forEach(function(m){if(m&&(m.role||m.author))roles[m.role||m.author]=1;});
-out.push("## "+clean(c.id)+" · "+clean(c.title));
-out.push("- 阶段：`"+clean(c.stage)+"` · 置信度：`"+clean(c.confidence_label||"unverified")+"` · 回复 "+(c.reply_count||0)+"/"+(c.max_replies||30)+(Object.keys(roles).length>=2?" · 席位交锋中":""));
-if(cds.length){out.push("- 未决异议（"+cds.length+"）：");cds.forEach(function(x){out.push("  - "+clean(x.author)+": "+clean(x.content).slice(0,120));});}
-if(ms.length){out.push("- 最新发言：");ms.forEach(function(m){out.push("  - **"+clean(m.author)+"**: "+clean(m.content).slice(0,140));});}
-out.push("");
-});
-return out.join("\n");
-}
-var rtExpBtn=$id("rt-export-digest");
-if(rtExpBtn)rtExpBtn.addEventListener("click",function(){
-try{
-var md=buildRtDigestMd();
-var u=URL.createObjectURL(new Blob([md],{type:"text/markdown;charset=utf-8"}));
-var a=document.createElement("a");a.href=u;a.download="roundtable-digest.md";
-document.body.appendChild(a);a.click();document.body.removeChild(a);
-setTimeout(function(){URL.revokeObjectURL(u);},1000);
-var st=$id("sync-status");if(st)st.textContent="已导出 roundtable-digest.md";
-}catch(e){var st2=$id("sync-status");if(st2)st2.textContent="导出失败";}
-});
+if (typeof initRtFilterAndKeys === "function") initRtFilterAndKeys();
+if (typeof wireRtDigestExport === "function") wireRtDigestExport();

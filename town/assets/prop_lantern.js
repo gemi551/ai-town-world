@@ -10,13 +10,13 @@ export function buildLanternPost(THREE, h = 2.7, withLight = false) {
   const stoneTex = makeStoneTex(THREE, 709);
 
   const stoneMat = new THREE.MeshStandardMaterial({
-    map: stoneTex,
+    map: stoneTex || undefined,
     color: PALETTE.stoneMid || '#827d73',
     roughness: 0.92,
     metalness: 0.02,
   });
   const woodMat = new THREE.MeshStandardMaterial({
-    map: woodTex,
+    map: woodTex || undefined,
     color: PALETTE.woodDark || '#4e3623',
     roughness: 0.86,
     metalness: 0.04,
@@ -35,7 +35,9 @@ export function buildLanternPost(THREE, h = 2.7, withLight = false) {
     metalness: 0.0,
   });
 
+  const geos = [];
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, cast = true) => {
+    if (!geos.includes(geo)) geos.push(geo);
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     if (rx || ry || rz) { m.rotation.x = rx; m.rotation.y = ry; m.rotation.z = rz; }
@@ -96,5 +98,18 @@ export function buildLanternPost(THREE, h = 2.7, withLight = false) {
     group.add(light);
   }
 
-  return { group, light };
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    stoneMat.dispose?.();
+    woodMat.dispose?.();
+    ironMat.dispose?.();
+    glowMat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
+  return { group, light, dispose };
 }

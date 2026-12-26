@@ -86,7 +86,7 @@ function makeDemoFrames(seedKey) {
     { node_id:"n_house_b", label:"东屋", floodable:0, neighbors:["n_plaza","n_gen"] },
     { node_id:"n_house_c", label:"西屋", floodable:0, neighbors:["n_plaza","n_granary"] }
   ];
-  baseNodes.forEach(function(n){ n.district_id = DEFAULT_DISTRICT; n.tags = NODE_TAGS[n.node_id] || []; });
+  baseNodes.forEach(function(n){ n.district_id = n.district_id || DEFAULT_DISTRICT; if (!Array.isArray(n.tags) || !n.tags.length) n.tags = (NODE_TAGS[n.node_id] || []).slice(); });
   var baseChars = function(pos, stateMap, fric, intents){
     var im = intents || {};
     var mk = function(cid, home, role, col, fWith){

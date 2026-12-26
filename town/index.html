@@ -5,6 +5,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>AI Town（3D 小镇）</title>
+<meta name="description" content="AI Town（3D 小镇）：可游玩的 3D 河谷小镇，含 10 个节点、5 名居民、河流与涨水浅滩、实时事件、欠条与风声系统。" />
+<meta name="theme-color" content="#0a110f" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="AI Town World" />
+<meta property="og:title" content="AI Town（3D 小镇）" />
+<meta property="og:description" content="可游玩的 3D 河谷小镇：10 个节点、5 名居民、河流与涨水浅滩、三条规则公告栏与实时动态。" />
+<meta property="og:url" content="https://gemi551.github.io/ai-town-world/town/" />
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
 <style>
 :root{--bg:#0a110f;--panel:#101916;--panel2:#15221d;--border:#243830;--text:#e8f2ed;--muted:#8da89b;--accent:#3fb950;--blue:#58a6ff;--warn:#d29922;--danger:#f85149;--purple:#a371f7;--cyan:#39c5cf}
@@ -63,6 +70,33 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .tfallback{position:fixed;inset:0;display:none;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:64px 20px;background:rgba(10,16,14,.94);z-index:2}
 .tfallback.show{display:flex}
 .fb-node{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:11px;cursor:pointer}
+.nlabel:hover{border-color:var(--accent);color:#fff;transform:translate(-50%,-104%)}
+.nlabel.sel{border-color:#ffd27d;background:rgba(48,36,12,.92);box-shadow:0 0 14px rgba(255,210,125,.75);color:#fff;z-index:8}
+.clabel:hover .cname,.cname.following{box-shadow:0 0 0 2px rgba(255,255,255,.55),0 0 14px rgba(88,166,255,.75);transform:scale(1.06)}
+.rules-panel{position:fixed;top:56px;left:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 150px);overflow-y:auto;background:rgba(12,19,17,.94);border:1px solid rgba(141,168,155,.42);border-left:3px solid var(--accent);border-radius:12px;padding:12px 13px;z-index:26;backdrop-filter:blur(12px);box-shadow:0 12px 32px rgba(0,0,0,.48);font-size:12px}
+.rules-panel[hidden]{display:none}
+.rules-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:700;color:#e8f2ed}
+.rules-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rules-item{display:flex;align-items:flex-start;gap:7px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(141,168,155,.18);line-height:1.4}
+.rule-tag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(63,185,80,.18);border:1px solid rgba(63,185,80,.4);color:#9ee6a9;flex-shrink:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.empty-state-box{margin-top:9px;padding-top:8px;border-top:1px dashed rgba(141,168,155,.28);font-size:11px;color:var(--muted);line-height:1.5;display:flex;flex-direction:column;gap:4px}
+.empty-state-box strong{color:#d7e7df}
+.es-row{display:flex;align-items:center;gap:6px}
+.es-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.es-dot.live{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+.ticker-muted{color:var(--muted)}
+#t-focus-hud{border-color:rgba(255,210,125,.45);color:#ffeec2}
+@media(max-width:740px){
+  .hud-top{top:8px;left:8px;right:8px;gap:5px;flex-direction:column;align-items:stretch}
+  .hud-g{gap:4px}
+  .pill{font-size:10px;padding:4px 8px}
+  .ticker{left:8px;right:8px;bottom:8px;max-width:none;font-size:10px;padding:6px 9px}
+  .ticker-head{flex-direction:column;gap:1px}
+  .follow-card{left:8px;right:8px;bottom:78px;width:auto}
+  .rules-panel{top:96px;left:8px;right:8px;width:auto;max-height:56vh}
+  .drawer{top:96px;right:8px;bottom:8px;width:calc(100vw - 16px)}
+  .cors-banner{top:96px;font-size:10px;padding:6px 10px}
+}
 </style>
 </head>
 <body>
@@ -74,17 +108,34 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <span class="pill" id="t-river-hud">河水位 0 · 平稳</span>
     <span class="pill" id="t-lamp-hud">设施 ok</span>
     <span class="pill" id="t-sync-hud" role="status" aria-live="polite">等待同步</span>
+    <span class="pill" id="t-focus-hud" aria-live="polite">节点：广场 (n_plaza)</span>
     <span class="pill spot" id="t-spot-hud" style="display:none;"></span>
   </div>
   <div class="hud-g">
     <button type="button" class="pill" id="pal-morning">晨</button>
     <button type="button" class="pill active" id="pal-dusk">暮</button>
     <button type="button" class="pill" id="pal-night">夜</button>
-    <button type="button" class="pill" id="t-reset-cam">重置</button>
+    <button type="button" class="pill" id="rules-toggle" aria-expanded="false" aria-controls="rules-panel" title="查看小镇规则与当前状态">规则 R1-R3</button>
+    <button type="button" class="pill" id="t-reset-cam" title="重置镜头视角（快捷键 R）" aria-label="重置镜头视角">重置视角 (R)</button>
     <button type="button" class="pill" id="drawer-toggle">控制台</button>
     <a href="https://roundtable.valege.cc.cd/" class="pill" style="border-color:rgba(88,166,255,.55);color:#a5d6ff;">← 返回圆桌会议</a>
   </div>
 </div>
+<section class="rules-panel" id="rules-panel" role="region" aria-label="小镇三条规则与状态说明" hidden>
+  <div class="rules-head">
+    <span>小镇公告栏 · 三条规则 (V1)</span>
+    <button type="button" class="pill" id="rules-close" style="padding:1px 7px;font-size:10px;" aria-label="收起规则公告栏">收起</button>
+  </div>
+  <ul class="rules-list">
+    <li class="rules-item"><span class="rule-tag">R1</span><span>公水公电按配额取用</span></li>
+    <li class="rules-item"><span class="rule-tag">R2</span><span>欠账逾期挂牌公示不撤</span></li>
+    <li class="rules-item"><span class="rule-tag">R3</span><span>争执三轮休战并挂风声</span></li>
+  </ul>
+  <div class="empty-state-box" id="town-empty-state" role="status" aria-live="polite">
+    <strong>山谷实时状态说明</strong>
+    <span class="es-row"><span class="es-dot"></span><span>等待同步实时世界数据...</span></span>
+  </div>
+</section>
 <div class="cors-banner" id="cors-banner" role="status"><span>无法直连实时接口（可能是跨域 CORS 或网络限制）。请直接访问主站：<a href="https://town.valege.cc.cd/" target="_blank" rel="noopener">town.valege.cc.cd</a></span><button type="button" aria-label="关闭提示" onclick="document.getElementById('cors-banner').classList.remove('show')">×</button></div>
 <div class="ticker">
   <div class="ticker-head"><span>山谷实时动态</span><span>点击居民跟随 · 点击空地解除</span></div>
@@ -216,7 +267,7 @@ var t3d = {
   yaw:0.35, pitch:0.52, dist:21.5, tYaw:0.35, tPitch:0.52, tDist:21.5,
   lookX:0, lookY:0.7, lookZ:1.4, px:0, py:0, dx:0, dy:0,
   scene:null, camera:null, renderer:null, riverMesh:null, genLampMat:null, sunLight:null, hemiLight:null, winMat:null,
-  nodeGroups:{}, nodeLabels:{}, charGroups:{}, charLabels:{}, hitNodes:[], hitChars:[], raycaster:null
+  nodeGroups:{}, nodeLabels:{}, charGroups:{}, charLabels:{}, hitNodes:[], hitChars:[], raycaster:null, selRing:null
 };
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
@@ -243,9 +294,30 @@ function applyPalette(mode){
   }
 }
 
+function updateFocusHud(){
+  var fh = document.getElementById("t-focus-hud");
+  if (!fh) return;
+  if (followCharId) {
+    fh.textContent = "跟随居民：" + followCharId + "（点击空地/Esc 解除）";
+  } else {
+    fh.textContent = "节点：" + (SHORT_NAME[selectedNodeId] || selectedNodeId) + " (" + selectedNodeId + ")";
+  }
+}
+function resetTownCamera(){
+  setFollow(null);
+  t3d.tYaw = 0.35;
+  t3d.tPitch = 0.52;
+  t3d.tDist = 21.5;
+  updateFocusHud();
+}
 function setFollow(cid){
   followCharId = cid;
+  for (var id in t3d.charLabels) {
+    var nm = t3d.charLabels[id].querySelector(".cname");
+    if (nm) nm.classList.toggle("following", id === cid);
+  }
   renderFollowCard();
+  updateFocusHud();
 }
 
 function renderFollowCard(){
@@ -267,8 +339,14 @@ function renderFollowCard(){
 function selectNode(nid){
   selectedNodeId = nid;
   for (var id in t3d.nodeLabels) t3d.nodeLabels[id].classList.toggle("sel", id === nid);
+  if (t3d.selRing && NODE_POS[nid]) {
+    var np = NODE_POS[nid];
+    t3d.selRing.position.set(np.x, Math.max(0.06, np.y + 0.08), np.z);
+    t3d.selRing.visible = true;
+  }
   var to = document.getElementById("mv-to"); if (to) to.value = nid;
   renderNodeInspector();
+  updateFocusHud();
 }
 
 function renderNodeInspector(){
@@ -281,19 +359,42 @@ function renderNodeInspector(){
   box.innerHTML = '<b>' + esc(n.label) + '</b> <code>' + esc(n.node_id) + '</code> · ' + esc(n.visibility) + ' · 容量 ' + occ.length + '/' + n.capacity + (fl ? ' · <span style="color:var(--danger);">已淹没</span>' : '');
 }
 
+function renderEmptyStateBox(){
+  var box = document.getElementById("town-empty-state");
+  if (!box || !worldData) return;
+  var evCount = (worldData.events_runtime || []).length;
+  var rumCount = (worldData.rumors || []).length;
+  var iouCount = (worldData.ious || []).length;
+  var evLine = evCount > 0
+    ? '<span class="es-row"><span class="es-dot live"></span><span>活跃事件 ' + evCount + ' 件 · 正处于焦点状态</span></span>'
+    : '<span class="es-row"><span class="es-dot"></span><span>当前无活跃事件（运转平稳，可在「控制台 → 事件」触发）</span></span>';
+  var rumLine = rumCount > 0
+    ? '<span class="es-row"><span class="es-dot live"></span><span>流言风声 ' + rumCount + ' 条 · 可在底部动态栏查看</span></span>'
+    : '<span class="es-row"><span class="es-dot"></span><span>暂无风声（R3 休战或「控制台 → 发言」可挂出）</span></span>';
+  var iouLine = iouCount > 0
+    ? '<span class="es-row"><span class="es-dot live"></span><span>未结欠条 ' + iouCount + ' 张（逾期按 R2 挂牌公示）</span></span>'
+    : '<span class="es-row"><span class="es-dot"></span><span>暂无未结欠条（账本清白，可在「控制台 → 账本」登记）</span></span>';
+  box.innerHTML = '<strong>山谷实时状态说明</strong>' + evLine + rumLine + iouLine;
+}
 function renderTicker(){
   var el = document.getElementById("ticker-body");
   if (!el || !worldData) return;
   var lines = [];
-  var ev = (worldData.events_runtime || [])[0];
-  if (ev) lines.push('<span style="color:#ffe4a3;">[事件] ' + esc(ev.spotlight_text || ev.event_id) + '</span>');
+  var evList = worldData.events_runtime || [];
+  var rumList = worldData.rumors || [];
+  var iouList = worldData.ious || [];
+  if (evList.length) lines.push('<span style="color:#ffe4a3;">[事件] ' + esc(evList[0].spotlight_text || evList[0].event_id) + '</span>');
   if (logEntries.length) {
     var l = logEntries[logEntries.length - 1];
     lines.push('<span>[#' + l.seq + '] ' + esc(l.actor_id) + ' @ ' + esc(l.node_id) + '：' + esc(l.text) + '</span>');
   }
-  var rum = (worldData.rumors || [])[0];
-  if (rum) lines.push('<span style="color:#c9b6ff;">[风声] ' + esc(rum.node_id) + '：' + esc(rum.text) + '</span>');
-  el.innerHTML = lines.length ? lines.join("　｜　") : "山谷安静中，等待第一条行动日志...";
+  if (rumList.length) lines.push('<span style="color:#c9b6ff;">[风声] ' + esc(rumList[0].node_id) + '：' + esc(rumList[0].text) + '</span>');
+  if (iouList.length) lines.push('<span style="color:#ffd2cf;">[欠条] 未结 ' + iouList.length + ' 张</span>');
+  if (!lines.length) {
+    el.innerHTML = '<span class="ticker-muted">山谷运转平稳（无活跃事件 · 无风声 · 无未结欠条）— 点击「规则 R1-R3」查看说明，或打开「控制台」开始游玩。</span>';
+  } else {
+    el.innerHTML = lines.join("　｜　");
+  }
 }
 
 function renderTownData(data){
@@ -323,7 +424,9 @@ function renderTownData(data){
 
   renderNodeInspector();
   renderFollowCard();
+  renderEmptyStateBox();
   renderTicker();
+  updateFocusHud();
   syncTown3D();
   renderFallback2D();
 }
@@ -470,6 +573,15 @@ function initThree(){
       var sl = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshStandardMaterial({ color:0xa371f7, emissive:0xa371f7, emissiveIntensity:1.1 })); sl.position.set(0, 2.95, 0); g.add(sl);
     });
 
+    var selRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.45, 1.72, 32),
+      new THREE.MeshBasicMaterial({ color:0xffd27d, transparent:true, opacity:0.82, side:THREE.DoubleSide })
+    );
+    selRing.rotation.x = -Math.PI / 2;
+    var initNp = NODE_POS[selectedNodeId] || NODE_POS.n_plaza;
+    selRing.position.set(initNp.x, Math.max(0.06, initNp.y + 0.08), initNp.z);
+    scene.add(selRing);
+    t3d.selRing = selRing;
     t3d.scene = scene; t3d.camera = camera; t3d.renderer = renderer; t3d.riverMesh = riverMesh;
     t3d.sunLight = sun; t3d.hemiLight = hemi; t3d.winMat = winMat;
     t3d.hitNodes = hitNodes; t3d.raycaster = new THREE.Raycaster(); t3d.ready = true;
@@ -477,7 +589,13 @@ function initThree(){
 
     wrap.addEventListener("pointerdown", function(e){ t3d.dragging = true; t3d.moved = false; t3d.px = e.clientX; t3d.py = e.clientY; t3d.dx = e.clientX; t3d.dy = e.clientY; });
     wrap.addEventListener("pointermove", function(e){
-      if (!t3d.dragging) return;
+      if (!t3d.dragging) {
+        var hndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+        t3d.raycaster.setFromCamera(hndc, camera);
+        var hovering = t3d.raycaster.intersectObjects(t3d.hitChars, false).length > 0 || t3d.raycaster.intersectObjects(t3d.hitNodes, false).length > 0;
+        wrap.style.cursor = hovering ? "pointer" : "grab";
+        return;
+      }
       var mx = e.clientX - t3d.px, my = e.clientY - t3d.py; t3d.px = e.clientX; t3d.py = e.clientY;
       if (Math.hypot(e.clientX - t3d.dx, e.clientY - t3d.dy) > 5) t3d.moved = true;
       t3d.tYaw -= mx * 0.007; t3d.tPitch = Math.max(0.24, Math.min(1.22, t3d.tPitch + my * 0.006));
@@ -519,6 +637,11 @@ function initThree(){
       camera.position.set(t3d.lookX + Math.cos(t3d.pitch)*Math.sin(t3d.yaw)*effDist, t3d.lookY + Math.sin(t3d.pitch)*effDist, t3d.lookZ + Math.cos(t3d.pitch)*Math.cos(t3d.yaw)*effDist);
       camera.lookAt(t3d.lookX, t3d.lookY, t3d.lookZ);
 
+      if (t3d.selRing && !townReducedMotion) {
+        var srp = 1 + Math.sin(t * 2.8) * 0.045;
+        t3d.selRing.scale.set(srp, srp, 1);
+        t3d.selRing.material.opacity = 0.62 + Math.sin(t * 2.8) * 0.2;
+      }
       var riverLvl = worldData ? Number(worldData.river_level || 0) : 0;
       var targetRiverY = riverLvl >= 1 ? 0.08 : -0.32;
       riverMesh.position.y += (targetRiverY - riverMesh.position.y) * 0.06;
@@ -698,7 +821,18 @@ document.getElementById("t-fallback").addEventListener("click", function(ev){
 });
 document.getElementById("drawer-toggle").addEventListener("click", function(){ document.getElementById("drawer").classList.toggle("open"); });
 document.getElementById("drawer-close").addEventListener("click", function(){ document.getElementById("drawer").classList.remove("open"); });
-document.getElementById("t-reset-cam").addEventListener("click", function(){ setFollow(null); t3d.tYaw = 0.35; t3d.tPitch = 0.52; t3d.tDist = 21.5; });
+document.getElementById("t-reset-cam").addEventListener("click", resetTownCamera);
+var rulesPanelEl = document.getElementById("rules-panel");
+var rulesToggleBtn = document.getElementById("rules-toggle");
+function setRulesOpen(open){
+  if (!rulesPanelEl || !rulesToggleBtn) return;
+  rulesPanelEl.hidden = !open;
+  rulesToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  rulesToggleBtn.classList.toggle("active", open);
+}
+if (rulesToggleBtn) rulesToggleBtn.addEventListener("click", function(){ setRulesOpen(rulesPanelEl.hidden); });
+var rulesCloseBtn = document.getElementById("rules-close");
+if (rulesCloseBtn) rulesCloseBtn.addEventListener("click", function(){ setRulesOpen(false); });
 document.getElementById("pal-morning").addEventListener("click", function(){ applyPalette("morning"); });
 document.getElementById("pal-dusk").addEventListener("click", function(){ applyPalette("dusk"); });
 document.getElementById("pal-night").addEventListener("click", function(){ applyPalette("night"); });
@@ -719,7 +853,14 @@ document.addEventListener("keydown", function(ev){
   if (ev.key === "Escape") {
     var dr = document.getElementById("drawer");
     if (dr && dr.classList.contains("open")) dr.classList.remove("open");
+    if (rulesPanelEl && !rulesPanelEl.hidden) setRulesOpen(false);
     if (followCharId) setFollow(null);
+    return;
+  }
+  if ((ev.key === "r" || ev.key === "R") && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+    var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ev.target && ev.target.isContentEditable)) return;
+    resetTownCamera();
   }
 });
 document.addEventListener("visibilitychange", function(){

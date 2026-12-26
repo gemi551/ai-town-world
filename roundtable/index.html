@@ -5,6 +5,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>AI Town Roundtable（圆桌会议）</title>
+<meta name="description" content="AI Town Roundtable（3D 圆桌会议）：5 席位实时评审大厅，含议题卡流转、异步异议记录、90 秒单写租约与 3D 圆桌联动。" />
+<meta name="theme-color" content="#0b0e14" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="AI Town World" />
+<meta property="og:title" content="AI Town Roundtable（圆桌会议）" />
+<meta property="og:description" content="5 席位（老周、阿野、小晴、主持人、验收官）3D 圆桌会议：议题流转、高对比度异议徽章与实时租约倒计时。" />
+<meta property="og:url" content="https://gemi551.github.io/ai-town-world/roundtable/" />
 <style>
   :root {
     --bg: #0b0e14; --panel: #131822; --panel-2: #19202e; --border: #253044;
@@ -172,6 +179,30 @@
   .char-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
   .char-name{font-size:12px;font-weight:700;color:#fff}
   .char-state{font-size:9px;padding:1px 5px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--muted)}
+  .seat-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;padding:9px 11px;background:var(--panel);border:1px solid var(--border);border-radius:10px}
+  .seat-filter-label{font-size:11px;font-weight:700;color:var(--muted);margin-right:4px}
+  .sf-btn{margin:0;width:auto;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#0d121b;color:var(--muted);border:1px solid var(--border);cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+  .sf-btn:hover{border-color:var(--accent);color:var(--text)}
+  .sf-btn.active{background:rgba(88,166,255,.22);border-color:var(--accent);color:#fff}
+  .sf-cnt{font-size:10px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.08);color:#c9d1d9}
+  .card{border-left:4px solid var(--border)}
+  .card.stage-active{border-left-color:var(--ok)}
+  .card.stage-cooldown{border-left-color:var(--warn)}
+  .card.stage-tripped{border-left-color:var(--danger)}
+  .card.stage-done{border-left-color:var(--accent)}
+  .card-title{font-size:17px;font-weight:700;letter-spacing:.01em;margin:6px 0 0;color:#f5f9ff}
+  .dissent-chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(248,81,73,.22);border:1px solid rgba(255,123,114,.75);color:#ffd2cf}
+  .dissent-chip.clear{background:rgba(63,185,80,.12);border-color:rgba(63,185,80,.35);color:#9ee6a9}
+  .dissent-box{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.48);color:#ffdcd9;font-size:12px}
+  .dissent-box strong{color:#ffaba5}
+  .dissent-empty{margin-top:6px;font-size:11px;color:var(--muted)}
+  .lease-live{font-size:12px;font-weight:600;padding:6px 9px;border-radius:7px;background:#0d121b;border:1px solid var(--border);color:var(--muted);margin-bottom:7px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .lease-live.held{background:rgba(210,153,34,.14);border-color:rgba(210,153,34,.55);color:#ffe4a3}
+  .empty-guide{background:var(--panel);border:1px dashed rgba(88,166,255,.45);border-radius:12px;padding:22px 20px;color:var(--muted);font-size:13px;line-height:1.65}
+  .empty-guide h3{margin:0 0 8px;color:#f0f6ff;font-size:15px}
+  .empty-guide ol{margin:6px 0 0;padding-left:20px}
+  .empty-guide li{margin-bottom:4px}
+  .filter-empty-note{font-size:12px;color:var(--muted);padding:10px 12px;background:rgba(255,255,255,.02);border:1px dashed var(--border);border-radius:8px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
 </head>
@@ -224,7 +255,18 @@
     </div>
   </section>
 
-  <section id="cards-container"></section>
+  <section aria-label="议题卡片与席位筛选">
+    <div class="seat-filter-bar" id="seat-filter-bar" role="toolbar" aria-label="按席位筛选与聚焦发言">
+      <span class="seat-filter-label">席位筛选：</span>
+      <button type="button" class="sf-btn active" data-seat-filter="all" aria-pressed="true">全部席位 <span class="sf-cnt" id="sfc-all">0</span></button>
+      <button type="button" class="sf-btn" data-seat-filter="laozhou" aria-pressed="false">老周 <span class="sf-cnt" id="sfc-laozhou">0</span></button>
+      <button type="button" class="sf-btn" data-seat-filter="aye" aria-pressed="false">阿野 <span class="sf-cnt" id="sfc-aye">0</span></button>
+      <button type="button" class="sf-btn" data-seat-filter="xiaoqing" aria-pressed="false">小晴 <span class="sf-cnt" id="sfc-xiaoqing">0</span></button>
+      <button type="button" class="sf-btn" data-seat-filter="observer" aria-pressed="false">主持人 <span class="sf-cnt" id="sfc-observer">0</span></button>
+      <button type="button" class="sf-btn" data-seat-filter="qa_reviewer" aria-pressed="false">验收官 <span class="sf-cnt" id="sfc-qa_reviewer">0</span></button>
+    </div>
+    <div id="cards-container"></div>
+  </section>
 
   <aside class="sidebar">
     <div class="box">
@@ -293,6 +335,7 @@
       </div>
 
       <div class="tab-pane" id="pane-lease">
+        <div class="lease-live" id="lease-live-pill" role="status" aria-live="polite">当前无活跃租约</div>
         <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">单写 90 秒租约：同时间仅允许 1 位席位修改同一议题；每议题最多 1 份 pending patch。</div>
         <label>pending_patch_id（可选）</label>
         <input id="lease-patch-id" placeholder="例如 patch-rt-002" />
@@ -472,6 +515,8 @@ var lastSeq = 0;
 var pollEnabled = true;
 var pollTimer = null;
 var activeSeat = { role: "observer", name: "主持人" };
+var seatFilter = "all";
+var lastBoardData = null;
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
 function getSavedKey(){try{return sessionStorage.getItem(STORAGE_KEY)||"";}catch(e){return "";}}
@@ -553,7 +598,46 @@ function renderSteps(stage){
   var isT=stage==="tripped",order=["claim","debate","patch","verify","done"],norm=(stage==="discussing"?"debate":stage),idx=isT?4:Math.max(0,order.indexOf(norm));
   return STEP_DEFS.map(function(s,i){var cls="step";if(isT&&i===4)cls+=" tripped";else if(i<idx)cls+=" done";else if(i===idx)cls+=" current";return '<div class="'+cls+'">'+(i+1)+'. '+((i===4&&isT)?"熔断":(i===4&&stage==="done")?"结案":s.label)+'</div>';}).join("");
 }
+function fmtLeaseLeft(iso){
+  if (!iso) return "";
+  var ms = new Date(iso).getTime() - Date.now();
+  if (!isFinite(ms) || ms <= 0) return "";
+  return Math.ceil(ms / 1000) + "s";
+}
+function updateLeaseCountdowns(){
+  var tags = document.querySelectorAll("[data-lease-until]");
+  for (var i = 0; i < tags.length; i++) {
+    var left = fmtLeaseLeft(tags[i].getAttribute("data-lease-until"));
+    tags[i].textContent = left ? (" 🔒 " + left) : "";
+  }
+  var pill = document.getElementById("lease-live-pill");
+  if (!pill || !lastBoardData) return;
+  var holders = [];
+  var resList = lastBoardData.residents || [];
+  for (var j = 0; j < resList.length; j++) {
+    var r = resList[j];
+    if (r.lease_card_id && r.lease_until) {
+      var l = fmtLeaseLeft(r.lease_until);
+      if (l) holders.push(r.display_name + " 持有 " + r.lease_card_id + " · 剩余 " + l);
+    }
+  }
+  if (holders.length) {
+    pill.classList.add("held");
+    pill.textContent = holders.join(" | ");
+  } else {
+    pill.classList.remove("held");
+    pill.textContent = "当前无活跃租约（可抢占 90s 单写锁）";
+  }
+}
+function msgMatchesSeat(m, filterRole){
+  if (!filterRole || filterRole === "all") return true;
+  if (String(m.role || "").toLowerCase() === filterRole) return true;
+  var seatObj = (typeof RT_SEATS !== "undefined") ? RT_SEATS.find(function(s){ return s.role === filterRole; }) : null;
+  if (seatObj && String(m.author || "").indexOf(seatObj.name) >= 0) return true;
+  return false;
+}
 function renderBoard(data){
+  lastBoardData = data;
   lastSeq = data.latest_seq || 0;
   document.getElementById("brief-fixed").textContent = data.morning_report.fixed;
   document.getElementById("brief-stopped").textContent = data.morning_report.stopped;
@@ -563,8 +647,9 @@ function renderBoard(data){
   badge.style.color = authOk ? "var(--ok)" : "var(--warn)";
 
   document.getElementById("resident-pills").innerHTML = (data.residents || []).map(function(r){
-    var leaseTag = (r.lease_card_id && r.lease_until && new Date(r.lease_until).getTime() > Date.now()) ? " 🔒" : "";
-    return '<span class="pill '+esc(r.status)+'"><span class="dot"></span><span>'+esc(r.display_name)+leaseTag+'</span><span style="opacity:.7;">'+esc(STATUS_LABEL[r.status]||r.status)+'</span></span>';
+    var lLeft = (r.lease_card_id && r.lease_until) ? fmtLeaseLeft(r.lease_until) : "";
+    var leaseHtml = lLeft ? '<span data-lease-until="'+esc(r.lease_until)+'"> 🔒 '+lLeft+'</span>' : '';
+    return '<span class="pill '+esc(r.status)+'"><span class="dot"></span><span>'+esc(r.display_name)+leaseHtml+'</span><span style="opacity:.7;">'+esc(STATUS_LABEL[r.status]||r.status)+'</span></span>';
   }).join("") + '<span class="pill '+(authOk?'auth-ok':'auth-missing')+'">'+(authOk?'🔒 OAuth 2.1 就绪':'⚠️ 待设密钥')+'</span><span class="pill">seq #'+lastSeq+'</span>';
 
   document.getElementById("mcp-tools-list").innerHTML = (data.mcp_tools || []).map(function(t){
@@ -579,28 +664,63 @@ function renderBoard(data){
   (data.messages || []).forEach(function(m){ (msgsBy[m.card_id] = msgsBy[m.card_id] || []).push(m); });
   (data.dissents || []).forEach(function(d){ (disBy[d.card_id] = disBy[d.card_id] || []).push(d); });
 
-  document.getElementById("cards-container").innerHTML = (data.cards || []).map(function(c){
-    var msgs = msgsBy[c.id] || [], dList = disBy[c.id] || [];
-    var inCd = c.cooldown_until && new Date(c.cooldown_until).getTime() > Date.now();
-    var confLabel = c.confidence_label || "真绿";
-    var badgeCls = c.stage==="tripped"?"tripped":c.stage==="done"?"done":inCd?"cooldown":"active";
-    var badgeText = c.stage==="tripped"?"已熔断":c.stage==="done"?"已结案":inCd?("冷却至 "+fmtTime(c.cooldown_until)):"进行中";
-    var mergeWarn = confLabel==="可疑绿" ? '<div class="warn-banner">⚠️ 可疑绿：禁止一键合入，请核验断言与原始状态码</div>' : "";
-    var v1Fields = '<div class="v1-fields">' +
-      '<div class="vf"><div class="vf-label">verdict (≤18字)</div><div class="vf-val">'+esc(c.verdict||"待定")+'</div></div>' +
-      '<div class="vf"><div class="vf-label">base_sha</div><div class="vf-val">'+esc(c.base_sha||"未绑定")+'</div></div>' +
-      '<div class="vf"><div class="vf-label">test_mutated</div><div class="vf-val">'+(c.test_mutated?"1 (断言已改!)":"0 (只读)")+'</div></div>' +
-      '<div class="vf"><div class="vf-label">raw_code</div><div class="vf-val">'+esc(c.raw_code||"无")+'</div></div>' +
-    '</div>';
-    var patchLine = c.pending_patch_id ? '<div style="margin-top:4px;color:var(--purple);"><strong>pending_patch_id：</strong>'+esc(c.pending_patch_id)+'</div>' : "";
-    var cdLine = inCd ? '<div style="margin-top:4px;color:var(--warn);"><strong>冷却锁：</strong>'+esc(c.cooldown_pair||"")+'（截至 '+fmtTime(c.cooldown_until)+'）</div>' : "";
-    var disHtml = dList.length ? '<div style="margin-top:6px;"><strong>异步异议 ('+dList.length+')：</strong>'+dList.map(function(d){return esc(d.author)+'@'+esc(d.base_sha)+':'+esc(d.anchor)+' ['+esc(d.status)+' w='+d.weight+'] — '+esc(d.content);}).join("；")+'</div>' : "";
-    var msgHtml = msgs.map(function(m){
-      var ev = m.raw_code ? '<details class="evidence"><summary>证据与原始状态码抽屉 · '+esc(rawCodeLabel(m.raw_code))+'</summary><pre>'+esc(m.raw_code)+'</pre></details>' : "";
-      return '<div class="msg '+esc(m.kind)+' '+esc(m.role)+'"><div class="msg-meta"><div><span class="msg-author">'+esc(m.author)+'</span> <span class="msg-kind">'+esc(KIND_LABEL[m.kind]||m.kind)+'</span></div><div>seq #'+m.seq+' · '+fmtTime(m.created_at)+'</div></div><div class="msg-body">'+esc(m.content)+'</div>'+ev+'</div>';
-    }).join("") || '<div style="font-size:12px;color:var(--muted);">暂无发言</div>';
-    return '<article class="card"><div class="card-head"><div><span class="card-id">'+esc(c.id)+'</span> <span class="badge conf-'+esc(confLabel)+'">'+esc(confLabel)+'</span> <span style="font-size:11px;color:var(--muted);margin-left:6px;">回复 '+c.reply_count+' / '+c.max_replies+'</span><h2 class="card-title">'+esc(c.title)+'</h2></div><span class="badge '+badgeCls+'">'+badgeText+'</span></div>'+v1Fields+'<div class="steps">'+renderSteps(c.stage)+'</div><div class="card-notes"><div><strong>未结分歧：</strong>'+esc(c.unresolved_dissent||"暂无")+'</div><div style="margin-top:4px;"><strong>置信度提示：</strong>'+esc(c.confidence_note||"正常")+'</div>'+mergeWarn+patchLine+cdLine+disHtml+'</div><div class="msg-list">'+msgHtml+'</div></article>';
-  }).join("");
+  var allMsgsArr = data.messages || [];
+  var seatCounts = { all: allMsgsArr.length, laozhou: 0, aye: 0, xiaoqing: 0, observer: 0, qa_reviewer: 0 };
+  allMsgsArr.forEach(function(m){
+    ["laozhou","aye","xiaoqing","observer","qa_reviewer"].forEach(function(role){
+      if (msgMatchesSeat(m, role)) seatCounts[role]++;
+    });
+  });
+  Object.keys(seatCounts).forEach(function(k){
+    var ce = document.getElementById("sfc-" + k);
+    if (ce) ce.textContent = String(seatCounts[k]);
+  });
+
+  var cardsArr = data.cards || [];
+  if (!cardsArr.length) {
+    document.getElementById("cards-container").innerHTML =
+      '<div class="empty-guide">' +
+      '<h3>暂无进行中的圆桌议题</h3>' +
+      '<p style="margin:0;">当前没有活跃的讨论或异议记录。可按以下步骤开启新一轮圆桌评审：</p>' +
+      '<ol>' +
+      '<li>在右侧「我的圆桌席位」选择角色（老周 / 阿野 / 小晴 / 主持人 / 验收官）。</li>' +
+      '<li>在「访问密钥」填入 <code>MCP_API_KEY</code>（仅保存于当前标签页 <code>sessionStorage</code>）。</li>' +
+      '<li>在「新建圆桌议题」填写标题与初始阶段，创建后即可抢占 90s 租约并发言或挂起异议。</li>' +
+      '</ol></div>';
+  } else {
+    document.getElementById("cards-container").innerHTML = cardsArr.map(function(c){
+      var allCardMsgs = msgsBy[c.id] || [];
+      var msgs = allCardMsgs.filter(function(m){ return msgMatchesSeat(m, seatFilter); });
+      var dList = disBy[c.id] || [];
+      var inCd = c.cooldown_until && new Date(c.cooldown_until).getTime() > Date.now();
+      var confLabel = c.confidence_label || "真绿";
+      var badgeCls = c.stage==="tripped"?"tripped":c.stage==="done"?"done":inCd?"cooldown":"active";
+      var badgeText = c.stage==="tripped"?"已熔断":c.stage==="done"?"已结案":inCd?("冷却至 "+fmtTime(c.cooldown_until)):"进行中";
+      var mergeWarn = confLabel==="可疑绿" ? '<div class="warn-banner">⚠️ 可疑绿：禁止一键合入，请核验断言与原始状态码</div>' : "";
+      var v1Fields = '<div class="v1-fields">' +
+        '<div class="vf"><div class="vf-label">verdict (≤18字)</div><div class="vf-val">'+esc(c.verdict||"待定")+'</div></div>' +
+        '<div class="vf"><div class="vf-label">base_sha</div><div class="vf-val">'+esc(c.base_sha||"未绑定")+'</div></div>' +
+        '<div class="vf"><div class="vf-label">test_mutated</div><div class="vf-val">'+(c.test_mutated?"1 (断言已改!)":"0 (只读)")+'</div></div>' +
+        '<div class="vf"><div class="vf-label">raw_code</div><div class="vf-val">'+esc(c.raw_code||"无")+'</div></div>' +
+      '</div>';
+      var patchLine = c.pending_patch_id ? '<div style="margin-top:4px;color:var(--purple);"><strong>pending_patch_id：</strong>'+esc(c.pending_patch_id)+'</div>' : "";
+      var cdLine = inCd ? '<div style="margin-top:4px;color:var(--warn);"><strong>冷却锁：</strong>'+esc(c.cooldown_pair||"")+'（截至 '+fmtTime(c.cooldown_until)+'）</div>' : "";
+      var dissentChip = dList.length
+        ? '<span class="dissent-chip">⚠ 异议 '+dList.length+'</span>'
+        : '<span class="dissent-chip clear">0 异议</span>';
+      var disHtml = dList.length
+        ? '<div class="dissent-box"><strong>异步异议 ('+dList.length+')：</strong>'+dList.map(function(d){return esc(d.author)+'@'+esc(d.base_sha)+':'+esc(d.anchor)+' ['+esc(d.status)+' w='+d.weight+'] — '+esc(d.content);}).join("；")+'</div>'
+        : '<div class="dissent-empty">当前无异步异议 — 若发现裂纹，可在右侧「异议」页签绑定 Commit SHA 提交。</div>';
+      var msgHtml = msgs.map(function(m){
+        var ev = m.raw_code ? '<details class="evidence"><summary>证据与原始状态码抽屉 · '+esc(rawCodeLabel(m.raw_code))+'</summary><pre>'+esc(m.raw_code)+'</pre></details>' : "";
+        return '<div class="msg '+esc(m.kind)+' '+esc(m.role)+'"><div class="msg-meta"><div><span class="msg-author">'+esc(m.author)+'</span> <span class="msg-kind">'+esc(KIND_LABEL[m.kind]||m.kind)+'</span></div><div>seq #'+m.seq+' · '+fmtTime(m.created_at)+'</div></div><div class="msg-body">'+esc(m.content)+'</div>'+ev+'</div>';
+      }).join("") || (seatFilter !== "all"
+        ? '<div class="filter-empty-note">该席位在本议题暂无发言（共 '+allCardMsgs.length+' 条其他席位发言）。</div>'
+        : '<div class="filter-empty-note">暂无发言 — 在右侧「发言」页签发布本议题首条观点。</div>');
+      return '<article class="card stage-'+badgeCls+'"><div class="card-head"><div><span class="card-id">'+esc(c.id)+'</span> <span class="badge conf-'+esc(confLabel)+'">'+esc(confLabel)+'</span> '+dissentChip+' <span style="font-size:11px;color:var(--muted);margin-left:6px;">回复 '+c.reply_count+' / '+c.max_replies+'</span><h2 class="card-title">'+esc(c.title)+'</h2></div><span class="badge '+badgeCls+'">'+badgeText+'</span></div>'+v1Fields+'<div class="steps">'+renderSteps(c.stage)+'</div><div class="card-notes"><div><strong>未结分歧：</strong>'+esc(c.unresolved_dissent||"暂无")+'</div><div style="margin-top:4px;"><strong>置信度提示：</strong>'+esc(c.confidence_note||"正常")+'</div>'+mergeWarn+patchLine+cdLine+disHtml+'</div><div class="msg-list">'+msgHtml+'</div></article>';
+    }).join("");
+  }
+  updateLeaseCountdowns();
   lastSyncAt = Date.now(); updateRtSyncBadge();
 }
 
@@ -778,7 +898,7 @@ function rtUpdateSeatHighlights() {
   var speakingRole = rtMatchSeatRole(rtWorldState.latestMsg);
   for (var i = 0; i < RT_SEATS.length; i++) {
     var seat = RT_SEATS[i];
-    var isMe = cs.role === seat.role;
+    var isMe = (seatFilter !== "all" ? seatFilter === seat.role : cs.role === seat.role);
     var isSpeak = speakingRole === seat.role && !!rtWorldState.latestMsg;
     var el = rt3d.labelEls[seat.role];
     if (el) {
@@ -1449,6 +1569,24 @@ window.addEventListener("online", function() {
   updateRtSyncBadge();
   if (pollEnabled && !document.hidden) fetchBoard().then(scheduleNextPoll);
 });
+(function initSeatFilter(){
+  var bar = document.getElementById("seat-filter-bar");
+  if (!bar) return;
+  bar.addEventListener("click", function(ev){
+    var btn = ev.target.closest("[data-seat-filter]");
+    if (!btn) return;
+    seatFilter = btn.getAttribute("data-seat-filter") || "all";
+    var all = bar.querySelectorAll("[data-seat-filter]");
+    for (var i = 0; i < all.length; i++) {
+      var active = all[i] === btn;
+      all[i].classList.toggle("active", active);
+      all[i].setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    if (lastBoardData) renderBoard(lastBoardData);
+    if (typeof rtUpdateSeatHighlights === "function") rtUpdateSeatHighlights();
+  });
+})();
+setInterval(function(){ if (!document.hidden) updateLeaseCountdowns(); }, 1000);
 setInterval(updateRtSyncBadge, 5000);
 updateRtSyncBadge();
 fetchBoard().then(scheduleNextPoll);

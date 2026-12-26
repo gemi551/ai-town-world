@@ -215,6 +215,7 @@ function initThree() {
         if (assemblyMod && typeof assemblyMod.mountRichValleyScene === "function") {
           var rich = assemblyMod.mountRichValleyScene(THREE, scene, renderer, { waterY: -0.18 });
           t3d.rich = rich;
+          t3d.nodes = rich.nodes;
 
           if (rich.nodes) {
             Object.keys(rich.nodes).forEach(function(nid){
@@ -222,8 +223,10 @@ function initThree() {
               if(!g)return;
               var o=t3d.nodeGroups[nid];
               if(o&&o!==g){scene.remove(o);for(var k=hitNodes.length-1;k>=0;k--)if(hitNodes[k].userData.nodeId===nid)hitNodes.splice(k,1);}
+              var hasHit=hitNodes.some(function(h){return h&&h.userData&&h.userData.nodeId===nid;});
               t3d.nodeGroups[nid]=g;
-              tagSubtree(g,"nodeId",nid,hitNodes);
+              if(!hasHit)tagSubtree(g,"nodeId",nid,hitNodes);
+              if(!t3d.nodeLabels[nid]&&overlay)t3d.nodeLabels[nid]=makeNodeLabel(overlay,nid);
               if(NODE_POS&&NODE_POS[nid]){NODE_POS[nid].x=g.position.x;NODE_POS[nid].y=g.position.y;NODE_POS[nid].z=g.position.z;}
             });
           }
@@ -276,12 +279,12 @@ function initThree() {
     if (typeof t3d.tLookX !== "number") t3d.tLookX = 0;
     if (typeof t3d.tLookZ !== "number") t3d.tLookZ = 0;
     function focusNode(nid) {
-      var np = typeof NODE_POS !== "undefined" && NODE_POS ? NODE_POS[nid] : null;
-      if (!np) return false;
+      const p = t3d.nodeGroups?.[nid]?.position || t3d.rich?.nodes?.[nid]?.position || NODE_POS?.[nid];
+      if (!p) return false;
       if (typeof setFollow === "function") setFollow(null);
       else followCharId = null;
-      t3d.tLookX = Math.max(-32, Math.min(32, Number(np.x) || 0));
-      t3d.tLookZ = Math.max(-32, Math.min(32, Number(np.z) || 0));
+      t3d.tLookX = Math.max(-32, Math.min(32, Number(p.x) || 0));
+      t3d.tLookZ = Math.max(-32, Math.min(32, Number(p.z) || 0));
       return true;
     }
     t3d.focusNode = focusNode;

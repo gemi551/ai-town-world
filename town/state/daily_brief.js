@@ -9,12 +9,13 @@ flood:{badge:"今日村事·演示涨水",rows:["供电：正常（演示）","�
 };
 function computeSummary(){
 var wd=root&&root.worldData;
+var emptyCounts={rumors:0,post:0,whisper:0,ious:0,violations:0,encounters:0};
 if(!wd||typeof wd!=="object"){
 if(demoMode&&DEMO_SUMMARY[demoMode]){
 var d=DEMO_SUMMARY[demoMode];
-return {badge:d.badge,rows:d.rows.slice()};
+return {badge:d.badge,rows:d.rows.slice(),counts:emptyCounts,isEmpty:true};
 }
-return {badge:"今日村事 · 离线",rows:["供电：—","水位：—","未连接，仅只读预览"]};
+return {badge:"今日村事 · 离线",rows:["供电：—","水位：—","未连接，仅只读预览"],counts:emptyCounts,isEmpty:true};
 }
 var rv=Number(wd.river_level),hasRv=Number.isFinite(rv)?rv:0;
 var lamp=wd.infra_lamp;
@@ -23,11 +24,13 @@ var lampStr=lamp==="ok"?"正常":(lamp==="low"?"停电低亮":String(lamp||"未�
 var rvStr=hasRv>0.5?"涨水警报 ("+hasRv+")":"平稳 ("+hasRv+")";
 var parts=[];
 var actRumors=Array.isArray(wd.rumors)?wd.rumors.filter(function(r){return r&&r.dispelled!==true&&r.active!==false&&r.status!=="dispelled";}):[];
-var rc=actRumors.length;
+var rc=actRumors.length,postCnt=0,whisperCnt=0;
+for(var ri=0;ri<rc;ri++){var rk=actRumors[ri]&&actRumors[ri].kind;if(rk==="post")postCnt++;else if(rk==="whisper")whisperCnt++;}
 var ic=Array.isArray(wd.ious)?wd.ious.filter(function(x){return x&&x.settled!==true&&x.resolved!==true&&x.status!=="settled"&&x.status!=="resolved";}).length:0;
 var vc=Array.isArray(wd.violations)?wd.violations.filter(Boolean).length:0;
 var ec=Array.isArray(wd.encounters)?wd.encounters.filter(Boolean).length:0;
-if(rc>0)parts.push("风声 "+rc);
+var counts={rumors:rc,post:postCnt,whisper:whisperCnt,ious:ic,violations:vc,encounters:ec};
+if(rc>0){var rLabel="风声 "+rc;if(postCnt>0&&whisperCnt>0)rLabel+="（张贴 "+postCnt+" / 耳语 "+whisperCnt+"）";parts.push(rLabel);}
 if(ic>0)parts.push("欠条 "+ic);
 if(vc>0)parts.push("违章 "+vc);
 if(ec>0)parts.push("照面 "+ec);
@@ -40,9 +43,10 @@ var rt=(lr&&typeof lr==="object")?String(lr.summary||lr.text||"").trim():(typeof
 var rArr=Array.from(rt);
 evTxt=rArr.length>16?rArr.slice(0,16).join(""):rt;
 }
+var isEmpty=(rc===0&&ic===0&&vc===0&&ec===0&&evs.length===0);
 if(evTxt)parts.push(parts.length?"最新："+evTxt:evTxt);
-var briefTxt=parts.length?parts.join(" · "):"今日暂无新村事";
-return {badge:badge,rows:["供电："+lampStr,"水位："+rvStr,"村事："+briefTxt]};
+var briefTxt=isEmpty?"暂无记录 · 可选择节点添加本地条目或切换视图":(parts.length?parts.join(" · "):"今日暂无新村事");
+return {badge:badge,rows:["供电："+lampStr,"水位："+rvStr,"村事："+briefTxt],counts:counts,isEmpty:isEmpty};
 }
 function getRootEl(doc){
 return (doc&&doc.querySelector)?doc.querySelector(".daily-brief"):null;

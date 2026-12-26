@@ -19,7 +19,7 @@ var townOffline = (typeof navigator !== "undefined" && navigator.onLine === fals
 var KEY_STORE = "ai_town_mcp_api_key";
 
 var NODE_POS = {
-  n_plaza:{x:0,z:3.4,y:0}, n_bridge:{x:-1.8,z:-0.1,y:0.15}, n_ford:{x:3.6,z:-0.1,y:0},
+  n_plaza:{x:0,z:3.4,y:0}, n_bridge:{x:-1.8,z:-0.1,y:0.15}, n_ford:{x:3.6,z:-9.262,y:0},
   n_pump:{x:4.9,z:2.6,y:0}, n_gen:{x:-6.4,z:5.0,y:0.45}, n_granary:{x:4.4,z:6.2,y:0},
   n_house_a:{x:-4.2,z:2.8,y:0}, n_house_b:{x:-3.2,z:6.4,y:0}, n_house_c:{x:1.4,z:6.8,y:0},
   n_mill:{x:0.3,z:-5.2,y:0.1}

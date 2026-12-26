@@ -24,6 +24,7 @@ import { scatterPines } from './prop_pine.js';
 import * as bushMod from './prop_bush.js';
 import { buildGrassTufts } from './prop_grass.js';
 import * as lanternMod from './prop_lantern.js';
+import { buildChimneySmoke } from './chimney_smoke.js';
 import { createCharRig } from './char_rig.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
@@ -45,6 +46,8 @@ function safeCall(fn, ...args) {
   try { return fn ? fn(...args) : null; }
   catch (e) { console.warn('[assembly] part mount fallback:', e?.message || e); return null; }
 }
+
+const SMOKE_HOUSE_IDS = new Set(['n_house_a', 'n_house_b']);
 
 const HOUSE_SPECS = [
   { id: 'n_house_a', label: '树影小屋', x: -7.8, z: -4.8, w: 4.2, d: 3.4, h: 2.35, rotY: 0.42, roof: '#8f4f3c', chimney: true },
@@ -156,12 +159,26 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   housesGroup.name = 'village_houses';
   const regClearance = anchors.registerBuildingClearance;
 
+  const smokeEmitters = [];
   for (const cfg of HOUSE_SPECS) {
     const h = buildVillageHouse(THREE, cfg, regClearance, winMats, nodeClearance);
     housesGroup.add(h);
     nodes[cfg.id] = { id: cfg.id, label: cfg.label, group: h, position: h.position };
+    if (SMOKE_HOUSE_IDS.has(cfg.id)) {
+      const rotY = cfg.rotY || 0;
+      const lx = cfg.w * 0.28, ly = 0.42 + cfg.h + 0.15 + 2.1, lz = -cfg.d * 0.2;
+      const gy = anchors.sampleGroundY(cfg.x, cfg.z);
+      smokeEmitters.push({
+        id: cfg.id,
+        x: cfg.x + lx * Math.cos(rotY) + lz * Math.sin(rotY),
+        y: gy + ly,
+        z: cfg.z - lx * Math.sin(rotY) + lz * Math.cos(rotY),
+      });
+    }
   }
   scene?.add?.(housesGroup);
+  const smoke = safeCall(buildChimneySmoke, THREE, scene, smokeEmitters);
+  if (smoke) disposables.push(smoke);
 
   const gx = 13.5, gz = -11.5;
   const generator = buildRidgeGenerator(THREE, scene, { x: gx, y: anchors.sampleGroundY(gx, gz), z: gz });
@@ -249,18 +266,29 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     grass?.update?.(t);
     sky?.update?.(t);
     for (let i = 0; i < lanterns.length; i++) lanterns[i]?.update?.(t);
+    smoke?.update?.(t);
     const rList = Object.values(residents);
     for (let i = 0; i < rList.length; i++) rList[i].update(t, rList[i].root.userData.speed || 0);
   };
 
+  let infraOk = true;
+  let riverLvl = 0;
+  const syncSmokeMode = () => {
+    smoke?.setMode?.(riverLvl > 0.5 ? 'flood' : (!infraOk ? 'blackout' : 'normal'));
+  };
+
   const setRiverLevel = (level = 0) => {
+    riverLvl = Number(level) || 0;
     water?.setLevel?.(level);
     foam?.setLevel?.(level);
+    syncSmokeMode();
   };
 
   const setInfraOk = (ok = true) => {
+    infraOk = Boolean(ok);
     generator?.setStatus?.(ok);
-    for (let i = 0; i < lanterns.length; i++) lanterns[i]?.setLit?.(Boolean(ok));
+    for (let i = 0; i < lanterns.length; i++) lanterns[i]?.setLit?.(infraOk);
+    syncSmokeMode();
   };
 
   const setWindowEmissive = (intensity = 0.48) => {
@@ -293,5 +321,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, nodes, bridge, water, foam, generator, grass, lights, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, nodes, bridge, water, foam, generator, grass, lights, smoke, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

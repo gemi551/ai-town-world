@@ -8,13 +8,15 @@ export function buildTimberDoor(THREE, doorW = 0.92, doorH = 1.82) {
   const woodTex = makeWoodTex(THREE, 606);
   const glowHex = PALETTE.windowGlow || '#ffcf70';
 
-  const frameMat = new THREE.MeshStandardMaterial({ map: woodTex, color: PALETTE.woodDark || '#4e3623', roughness: 0.86, metalness: 0.03 });
-  const slabMat = new THREE.MeshStandardMaterial({ map: woodTex, color: '#664228', roughness: 0.82, metalness: 0.02 });
+  const frameMat = new THREE.MeshStandardMaterial({ map: woodTex || undefined, color: PALETTE.woodDark || '#4e3623', roughness: 0.86, metalness: 0.03 });
+  const slabMat = new THREE.MeshStandardMaterial({ map: woodTex || undefined, color: '#664228', roughness: 0.82, metalness: 0.02 });
   const seamMat = new THREE.MeshStandardMaterial({ color: '#3a2415', roughness: 0.9, metalness: 0 });
   const glassMat = new THREE.MeshStandardMaterial({ color: glowHex, emissive: glowHex, emissiveIntensity: 0.65, roughness: 0.25, metalness: 0.05 });
   const brassMat = new THREE.MeshStandardMaterial({ color: PALETTE.brass || '#d4a64a', roughness: 0.28, metalness: 0.72 });
 
+  const geos = [];
   const add = (geo, mat, x, y, z, rx = 0, cast = true) => {
+    if (!geos.includes(geo)) geos.push(geo);
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     if (rx) m.rotation.x = rx;
@@ -63,5 +65,19 @@ export function buildTimberDoor(THREE, doorW = 0.92, doorH = 1.82) {
   add(new THREE.CylinderGeometry(0.012, 0.012, 0.036, 8), brassMat, kX, kY, kZ + 0.025, Math.PI * 0.5, false);
   add(new THREE.SphereGeometry(0.032, 12, 10), brassMat, kX, kY, kZ + 0.052, 0, false);
 
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    frameMat.dispose?.();
+    slabMat.dispose?.();
+    seamMat.dispose?.();
+    glassMat.dispose?.();
+    brassMat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   return group;
 }

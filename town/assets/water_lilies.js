@@ -1,6 +1,5 @@
-import { getRiverCenterZ, getRiverHalfWidth } from './anchors.js';
+import { getRiverCenterZ, getRiverHalfWidth, WATER_BASE_Y, FLOOD_RISE } from './anchors.js';
 
-// 4 lily pads (+ 2 blossoms) in quiet water west of bridge (x in [-6.8, -3.5])
 const PADS = [
   [-6.5, 0.58, 1.05, 0.4, true, 0.0],
   [-5.7, 0.46, 0.88, 2.1, false, 1.5],
@@ -8,19 +7,39 @@ const PADS = [
   [-3.8, 0.48, 0.92, 5.2, false, 4.6],
 ];
 
-const MODE_COLORS = {
-  normal: [0x5d9966, 0xf4b6c2],
-  flood: [0x46704e, 0xc9929e],
-  blackout: [0x2b4133, 0x7d5a64],
+const PAL = {
+  day: [0x558c5d, 0xebb3be, 0xd4b66a],
+  dusk: [0x486e4c, 0xd49a96, 0xb89658],
+  flood: [0x3f6346, 0xba8b95, 0x9c8650],
+  blackout: [0x283a2f, 0x755962, 0x5c5238],
+  floodBlackout: [0x1f2e26, 0x57424a, 0x453e2b],
 };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const normMode = (m) => (m === 'flood' || m === 'blackout' ? m : 'normal');
+const normMode = (m) => (m === 'flood' || m === 'blackout' || m === 'flood_blackout' ? m : 'normal');
+const setHex = (m, h) => { if (m.color?.setHex) m.color.setHex(h); else if (m.color?.set) m.color.set(h); else m.color = h; };
 
-function setMatColor(mat, hex) {
-  if (mat.color?.setHex) mat.color.setHex(hex);
-  else if (mat.color?.set) mat.color.set(hex);
-  else mat.color = hex;
+function buildBlossom(THREE, pGeo, cGeo, pMat, cMat) {
+  const g = new THREE.Group();
+  const ring = (n, off, r, y, rx, sc) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + off;
+      const p = new THREE.Mesh(pGeo, pMat);
+      p.castShadow = p.receiveShadow = false;
+      p.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      p.rotation.y = -a + Math.PI / 2;
+      p.rotation.x = rx;
+      if (sc !== 1) p.scale?.set?.(sc, sc, sc);
+      g.add(p);
+    }
+  };
+  ring(5, 0, 0.052, 0.032, 0.52, 1);
+  ring(4, 0.4, 0.03, 0.05, 0.92, 0.77);
+  const core = new THREE.Mesh(cGeo, cMat);
+  core.castShadow = core.receiveShadow = false;
+  core.position.set(0, 0.04, 0);
+  g.add(core);
+  return g;
 }
 
 export function buildWaterLilies(THREE, scene) {
@@ -29,19 +48,21 @@ export function buildWaterLilies(THREE, scene) {
   const side = THREE.DoubleSide !== undefined ? THREE.DoubleSide : 2;
 
   const padGeo = new THREE.CircleGeometry(0.22, 10, 0, Math.PI * 1.85);
-  const flowerGeo = new THREE.OctahedronGeometry(0.085, 0);
-  const padMat = new THREE.MeshBasicMaterial({ color: MODE_COLORS.normal[0], side });
-  const flowerMat = new THREE.MeshBasicMaterial({ color: MODE_COLORS.normal[1] });
+  const petalGeo = new THREE.PlaneGeometry(0.055, 0.095);
+  const coreGeo = new THREE.CylinderGeometry(0.022, 0.018, 0.028, 6);
 
-  let mode = 'normal', level = 0, disposed = false;
-  const baseY = () => 0.065 + level * 0.48;
+  const padMat = new THREE.MeshStandardMaterial({ color: PAL.day[0], roughness: 0.72, metalness: 0.02, side });
+  const petalMat = new THREE.MeshStandardMaterial({ color: PAL.day[1], roughness: 0.68, metalness: 0.0, side });
+  const coreMat = new THREE.MeshStandardMaterial({ color: PAL.day[2], roughness: 0.85, metalness: 0.0 });
+
+  let mode = 'normal', dusk = false, flood = false, blackout = false, level = 0, disposed = false;
+  const baseY = () => WATER_BASE_Y + 0.015 + level * FLOOD_RISE;
   const nodes = [];
 
   for (let i = 0; i < PADS.length; i++) {
-    const [x, frac, s, rot, hasFlower, phase] = PADS[i];
-    const z = getRiverCenterZ(x) + getRiverHalfWidth(x) * frac;
+    const [x, frac, s, rot, hasFl, phase] = PADS[i];
     const rig = new THREE.Group();
-    rig.position.set(x, baseY(), z);
+    rig.position.set(x, baseY(), getRiverCenterZ(x) + getRiverHalfWidth(x) * frac);
 
     const pad = new THREE.Mesh(padGeo, padMat);
     pad.castShadow = pad.receiveShadow = false;
@@ -50,62 +71,68 @@ export function buildWaterLilies(THREE, scene) {
     pad.scale?.set?.(s, s, 1);
     rig.add(pad);
 
-    if (hasFlower) {
-      const fl = new THREE.Mesh(flowerGeo, flowerMat);
-      fl.castShadow = fl.receiveShadow = false;
-      fl.position.set(0.02, 0.055, 0.02);
-      fl.scale?.set?.(1, 0.72, 1);
+    if (hasFl) {
+      const fl = buildBlossom(THREE, petalGeo, coreGeo, petalMat, coreMat);
+      fl.position.set(0.02, 0.008, 0.02);
       rig.add(fl);
     }
-
     group.add(rig);
-    nodes.push({ rig, rot, phase });
+    nodes.push({ rig, phase });
   }
 
   if (scene?.add) scene.add(group);
 
-  function setMode(next) {
+  const applyPal = () => {
     if (disposed) return;
-    mode = normMode(next);
-    const [pc, fc] = MODE_COLORS[mode];
-    setMatColor(padMat, pc);
-    setMatColor(flowerMat, fc);
-  }
-
-  function setLevel(lvl) {
-    if (disposed || !Number.isFinite(lvl)) return;
-    level = clamp(lvl, 0, 1);
+    const k = flood && blackout ? 'floodBlackout' : blackout ? 'blackout' : flood ? 'flood' : dusk ? 'dusk' : 'day';
+    const [pc, fc, cc] = PAL[k];
+    setHex(padMat, pc); setHex(petalMat, fc); setHex(coreMat, cc);
+  };
+  const syncY = () => {
     const by = baseY();
     for (let i = 0; i < nodes.length; i++) nodes[i].rig.position.y = by;
-  }
+  };
 
+  function setLevel(lvl) { if (!disposed && Number.isFinite(lvl)) { level = clamp(lvl, 0, 1); syncY(); } }
+  function setDusk(isDusk) { dusk = Boolean(isDusk); applyPal(); }
+  function setMode(next) {
+    mode = normMode(next);
+    flood = mode === 'flood' || mode === 'flood_blackout';
+    blackout = mode === 'blackout' || mode === 'flood_blackout';
+    applyPal();
+  }
+  function setState(st = {}) {
+    if (!st || typeof st !== 'object') return;
+    if (st.mode !== undefined) setMode(st.mode);
+    if (st.dusk !== undefined) dusk = Boolean(st.dusk);
+    if (st.flood !== undefined) flood = Boolean(st.flood);
+    if (st.blackout !== undefined) blackout = Boolean(st.blackout);
+    if (Number.isFinite(st.level)) level = clamp(st.level, 0, 1);
+    applyPal(); syncY();
+  }
   function update(t = 0) {
     if (disposed) return;
-    const time = Number.isFinite(t) ? t : 0;
-    const by = baseY();
+    const time = Number.isFinite(t) ? t : 0, by = baseY();
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       n.rig.position.y = by + Math.sin(time * 1.1 + n.phase) * 0.012;
       n.rig.rotation.y = Math.sin(time * 0.45 + n.phase) * 0.08;
     }
   }
-
   function dispose() {
     if (disposed) return;
     disposed = true;
     if (group.parent?.remove) group.parent.remove(group);
     else if (scene?.remove) scene.remove(group);
-    padGeo.dispose?.();
-    flowerGeo.dispose?.();
-    padMat.dispose?.();
-    flowerMat.dispose?.();
+    padGeo.dispose?.(); petalGeo.dispose?.(); coreGeo.dispose?.();
+    padMat.dispose?.(); petalMat.dispose?.(); coreMat.dispose?.();
     nodes.length = 0;
   }
 
   group.dispose = dispose;
   group.userData = group.userData || {};
   group.userData.dispose = dispose;
-  return { group, count: PADS.length, update, setMode, setLevel, dispose };
+  return { group, count: PADS.length, setDusk, setLevel, setMode, setState, update, dispose };
 }
 
 export default buildWaterLilies;

@@ -359,7 +359,12 @@ async function rtPost(path, payload) {
     (ov.messages || []).forEach(function(m) {
       if (m && Number(m.seq || 0) > maxSeq) maxSeq = Number(m.seq || 0);
     });
-    var localSeq = -(ov.messages.length + 1);
+    var minLocalSeq = 0;
+    (ov.messages || []).forEach(function(m) {
+      var ls = m && m.local_seq !== undefined && m.local_seq !== null ? Number(m.local_seq) : 0;
+      if (ls < minLocalSeq) minLocalSeq = ls;
+    });
+    var localSeq = minLocalSeq - 1;
     var msg = {
       seq: maxSeq + 1,
       local_seq: localSeq,
@@ -620,6 +625,7 @@ function recallLocalMessage(idOrKey) {
     if (!m) return false;
     return (m.idempotency_key && m.idempotency_key === idOrKey) ||
       String(m.seq) === targetStr ||
+      (m.local_seq !== undefined && String(m.local_seq) === targetStr) ||
       (m.id !== undefined && m.id !== null && m.id === idOrKey);
   });
   if (idx < 0) return { ok: false, reason: "not_found" };

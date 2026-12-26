@@ -28,6 +28,7 @@ import { buildChimneySmoke } from './chimney_smoke.js';
 import { buildRiverRipples } from './river_ripples.js';
 import { createCharRig } from './char_rig.js';
 import { createIdleSway } from './idle_sway.js';
+import { createTreeSway } from './tree_sway.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -233,6 +234,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
 
   const pines = scatterPines(THREE, scene, 28, 707);
   disposables.push(pines);
+  const treeSway = safeCall(createTreeSway, pines?.group?.children || []);
+  if (treeSway) disposables.push(treeSway);
 
   const bushes = safeCall(pick(bushMod, ['scatterBushes']), THREE, scene, 26, 505);
   if (bushes) disposables.push(bushes);
@@ -285,6 +288,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     const rList = Object.values(residents);
     for (let i = 0; i < rList.length; i++) rList[i].update(t, rList[i].root.userData.speed || 0);
     idleSway?.update?.(t);
+    treeSway?.update?.(t);
   };
 
   let infraOk = true;
@@ -293,6 +297,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     const mode = riverLvl > 0.5 ? 'flood' : (!infraOk ? 'blackout' : 'normal');
     smoke?.setMode?.(mode);
     ripples?.setMode?.(mode);
+    treeSway?.setMode?.(mode);
   };
 
   const setRiverLevel = (level = 0) => {
@@ -340,5 +345,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, idleSway, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, idleSway, treeSway, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

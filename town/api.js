@@ -306,3 +306,86 @@ function renderIous(){
       '</li>';
   }).join("");
 }
+
+function renderRulesList(){
+  var ul = document.getElementById("rules-list");
+  if (!ul) return;
+  var rules = (worldData && Array.isArray(worldData.rules) && worldData.rules.length)
+    ? worldData.rules
+    : [
+        { rule_id:"R1", text:"公水公电按配额取用" },
+        { rule_id:"R2", text:"欠账逾期挂牌公示不撤" },
+        { rule_id:"R3", text:"争执三轮休战并挂风声" }
+      ];
+  ul.innerHTML = rules.map(function(r){
+    return '<li class="rules-item"><span class="rule-tag">' + esc(r.rule_id || "R") + '</span><span>' + esc(r.text || "") + '</span></li>';
+  }).join("");
+}
+function renderNodeInspector(){
+  var box = document.getElementById("node-inspector");
+  if (!box || !worldData) return;
+  var n = (worldData.map_nodes || []).find(function(x){ return x.node_id === selectedNodeId; });
+  if (!n) return;
+  var occ = (worldData.characters || []).filter(function(c){ return (c.current_node || c.home_node) === n.node_id; });
+  var fl = Number(worldData.river_level || 0) >= 1 && Number(n.floodable) === 1;
+  var fpCount = getFootprintsByNode()[n.node_id] || 0;
+  var vioCount = getViolationsByTarget().byNode[n.node_id] || 0;
+  var occHtml = occ.length
+    ? occ.map(function(c){ return esc(charName(c.char_id)) + (c.friction_with ? '(与' + esc(charName(c.friction_with)) + '有摩擦)' : ''); }).join("、")
+    : "无人";
+  var rulesHtml = "";
+  if (n.node_id === "n_plaza") {
+    var rules = (Array.isArray(worldData.rules) && worldData.rules.length) ? worldData.rules : [];
+    if (rules.length) {
+      rulesHtml = '<div style="margin-top:5px;padding-top:5px;border-top:1px dashed var(--border);"><b>公告栏规则：</b>' +
+        rules.map(function(r){ return '<div style="font-size:10.5px;color:#d7e7df;"><code>' + esc(r.rule_id) + '</code> ' + esc(r.text) + '</div>'; }).join("") +
+        '</div>';
+    }
+  }
+  box.innerHTML =
+    '<div><b>' + esc(nodeZh(n.node_id)) + '</b> <span class="raw-id">' + esc(n.node_id) + ' · ' + esc(n.label) + '</span>' +
+    (vioCount > 0 ? ' <span class="v-badge">违章 ' + vioCount + '</span>' : '') +
+    (fl ? ' <span style="color:var(--danger);font-weight:700;">已淹没</span>' : '') + '</div>' +
+    '<div>可见性：' + esc(VIS_ZH[n.visibility] || n.visibility) + ' · 容量 ' + occ.length + '/' + esc(n.capacity) + ' · 足迹 ' + fpCount + '</div>' +
+    '<div>在场：' + occHtml + '</div>' + rulesHtml;
+}
+function renderEmptyStateBox(){
+  var box = document.getElementById("town-empty-state");
+  if (!box || !worldData) return;
+  var evCount = (worldData.events_runtime || []).length;
+  var rumCount = (worldData.rumors || []).length;
+  var iouCount = (worldData.ious || []).length;
+  var fpCount = (worldData.footprints || []).length;
+  var vioCount = (worldData.violations || []).length;
+  var evLine = evCount > 0
+    ? '<span class="es-row"><span class="es-dot live"></span><span>活跃事件 ' + evCount + ' 件 · 正处于焦点状态</span></span>'
+    : '<span class="es-row"><span class="es-dot"></span><span>当前无活跃事件（运转平稳）</span></span>';
+  var rumLine = rumCount > 0
+    ? '<span class="es-row"><span class="es-dot live"></span><span>流言风声 ' + rumCount + ' 条</span></span>'
+    : '<span class="es-row"><span class="es-dot"></span><span>暂无风声（R3 休战或发言可挂出）</span></span>';
+  var iouLine = iouCount > 0
+    ? '<span class="es-row"><span class="es-dot live"></span><span>未结欠条 ' + iouCount + ' 张（逾期按 R2 公示）</span></span>'
+    : '<span class="es-row"><span class="es-dot"></span><span>暂无未结欠条（账本清白）</span></span>';
+  var extraLine = '<span class="es-row"><span class="es-dot' + ((fpCount + vioCount) > 0 ? ' live' : '') + '"></span><span>足迹 ' + fpCount + ' 条 · 违章 ' + vioCount + ' 条</span></span>';
+  box.innerHTML = '<strong>山谷实时状态说明</strong>' + evLine + rumLine + iouLine + extraLine;
+
+  var encBox = document.getElementById("town-encounters-box");
+  if (encBox) {
+    var encs = Array.isArray(worldData.encounters) ? worldData.encounters : [];
+    encBox.innerHTML = '<strong>近期照面（encounters · ' + encs.length + '）</strong>' + (encs.length
+      ? encs.slice(0, 6).map(function(en){
+          var who = Array.isArray(en.participants) ? en.participants.map(charName).join(" / ") : (charName(en.actor_a) + " / " + charName(en.actor_b));
+          return '<div class="sub-item">' + esc(who) + ' @ ' + esc(nodeZh(en.node_id)) + (en.summary ? ('：' + esc(en.summary)) : '') + '</div>';
+        }).join("")
+      : '<span class="sub-empty">暂无照面记录（两名居民同节点移动后生成）</span>');
+  }
+  var vBox = document.getElementById("town-violations-box");
+  if (vBox) {
+    var vios = Array.isArray(worldData.violations) ? worldData.violations : [];
+    vBox.innerHTML = '<strong>违章公示（violations · ' + vios.length + '）</strong>' + (vios.length
+      ? vios.slice(0, 8).map(function(v){
+          return '<div class="sub-item overdue">' + esc(v.rule_id || "R?") + ' · ' + esc(charName(v.char_id || v.actor_id)) + ' @ ' + esc(nodeZh(v.node_id)) + (v.reason ? ('：' + esc(v.reason)) : '') + '</div>';
+        }).join("")
+      : '<span class="sub-empty">暂无违章公示记录</span>');
+  }
+}

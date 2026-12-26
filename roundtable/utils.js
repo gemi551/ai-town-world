@@ -78,6 +78,17 @@ function initRtFilterAndKeys() {
       rtKbCardIdx = -1;
       if (lastBoardData) renderBoard(lastBoardData);
     });
+    inp.addEventListener("keydown", function(ev){
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      if (inp.value || rtSearchQuery) {
+        inp.value = "";
+        rtSearchQuery = "";
+        rtKbCardIdx = -1;
+        if (lastBoardData) renderBoard(lastBoardData);
+      }
+      inp.blur();
+    });
   }
   var cc = document.getElementById("cards-container");
   if (cc) {

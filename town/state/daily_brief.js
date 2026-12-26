@@ -81,7 +81,7 @@ panel.appendChild(r);
 }
 var hint=doc.createElement("div");
 hint.className="daily-brief-hint";
-hint.textContent="Esc 收起 · R 回全景 · 1/2/3 切演示";
+hint.textContent="Esc 收起 · R 回全景 · 1/2/3 切演示 · D 暮色";
 if(hint.style)hint.style.cssText="font-size:10px;opacity:.62;margin-top:2px";
 panel.appendChild(hint);
 box.appendChild(btn);

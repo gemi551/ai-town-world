@@ -77,35 +77,37 @@ function buildVillageHouse(THREE, cfg, regClearance, winMats, nodeClearance) {
   g.position.set(cfg.x, gy, cfg.z);
   g.rotation.y = cfg.rotY || 0;
 
-  const opts = { w: cfg.w, d: cfg.d, h: cfg.h, width: cfg.w, depth: cfg.d, height: cfg.h, roofColor: cfg.roof };
-  const plinth = asObj(safeCall(pick(plinthMod, ['buildArchPlinth', 'buildPlinth']), THREE, cfg.w, cfg.d, opts));
-  const walls = asObj(safeCall(pick(wallsMod, ['buildArchWalls', 'buildWalls']), THREE, cfg.w, cfg.h, cfg.d, opts));
-  const roof = asObj(safeCall(pick(roofMod, ['buildArchRoof', 'buildRoof']), THREE, cfg.w, cfg.d, opts));
-  const gable = asObj(safeCall(pick(gableMod, ['buildArchGable', 'buildGable']), THREE, cfg.w, cfg.d, opts));
-  const door = asObj(safeCall(pick(doorMod, ['buildArchDoor', 'buildDoor']), THREE, opts));
-  const porch = asObj(safeCall(pick(porchMod, ['buildArchPorch', 'buildPorch']), THREE, cfg.w, opts));
+  const pH = 0.42;
+  const roofH = Math.max(1.35, cfg.d * 0.45);
+  const overhang = 0.42;
+  const seed = [...String(cfg.id)].reduce((a, c) => a + c.charCodeAt(0), 17);
+  const plinth = asObj(safeCall(pick(plinthMod, ['buildPlinth', 'buildArchPlinth']), THREE, cfg.w, cfg.d, pH, seed));
+  const walls = asObj(safeCall(pick(wallsMod, ['buildTimberWalls', 'buildArchWalls', 'buildWalls']), THREE, cfg.w, cfg.d, cfg.h, seed + 10));
+  const roof = asObj(safeCall(pick(roofMod, ['buildPitchedRoof', 'buildArchRoof', 'buildRoof']), THREE, cfg.w, cfg.d, roofH, overhang, cfg.roof, seed + 20));
+  const gable = asObj(safeCall(pick(gableMod, ['buildGableTrim', 'buildArchGable', 'buildGable']), THREE, cfg.w, cfg.d, roofH, overhang));
+  const door = asObj(safeCall(pick(doorMod, ['buildTimberDoor', 'buildArchDoor', 'buildDoor']), THREE, 0.92, 1.82));
+  const porch = asObj(safeCall(pick(porchMod, ['buildEntryPorch', 'buildArchPorch', 'buildPorch']), THREE, 2.0, 0.95, pH));
 
-  const pH = 0.28;
   if (plinth) g.add(plinth);
-  if (walls) { walls.position.y = walls.position.y || pH; g.add(walls); }
-  if (roof) { roof.position.y = roof.position.y || (pH + cfg.h); g.add(roof); }
-  if (gable) { gable.position.y = gable.position.y || (pH + cfg.h); g.add(gable); }
-  if (door) { door.position.set(0, pH, cfg.d * 0.5 + 0.04); g.add(door); }
-  if (porch) { porch.position.set(0, 0, cfg.d * 0.5 + 0.65); g.add(porch); }
+  if (walls) { walls.position.y = pH; g.add(walls); }
+  if (roof) { roof.position.y = pH + cfg.h; g.add(roof); }
+  if (gable) { gable.position.y = pH + cfg.h; g.add(gable); }
+  if (door) { door.position.set(0, pH, cfg.d * 0.5 + 0.02); g.add(door); }
+  if (porch) { porch.position.set(0, 0, cfg.d * 0.5); g.add(porch); }
 
-  const winFn = pick(winMod, ['buildArchWindow', 'buildWindow']);
+  const winFn = pick(winMod, ['buildWarmWindow', 'buildArchWindow', 'buildWindow']);
   if (winFn) {
     for (const sx of [-1, 1]) {
-      const wF = asObj(safeCall(winFn, THREE, opts));
-      if (wF) { wF.position.set(sx * cfg.w * 0.29, pH + cfg.h * 0.54, cfg.d * 0.5 + 0.04); if (winMats) collectWinMats(wF, winMats); g.add(wF); }
-      const wS = asObj(safeCall(winFn, THREE, opts));
-      if (wS) { wS.position.set(sx * (cfg.w * 0.5 + 0.04), pH + cfg.h * 0.54, 0); wS.rotation.y = sx * Math.PI * 0.5; if (winMats) collectWinMats(wS, winMats); g.add(wS); }
+      const wF = asObj(safeCall(winFn, THREE, 0.72, 0.84, 0.48));
+      if (wF) { wF.position.set(sx * cfg.w * 0.3, pH + cfg.h * 0.54, cfg.d * 0.5 + 0.02); if (winMats) collectWinMats(wF, winMats); g.add(wF); }
+      const wS = asObj(safeCall(winFn, THREE, 0.72, 0.84, 0.48));
+      if (wS) { wS.position.set(sx * (cfg.w * 0.5 + 0.02), pH + cfg.h * 0.54, 0); wS.rotation.y = sx * Math.PI * 0.5; if (winMats) collectWinMats(wS, winMats); g.add(wS); }
     }
   }
 
   if (cfg.chimney) {
-    const chim = asObj(safeCall(pick(chimMod, ['buildArchChimney', 'buildChimney']), THREE, opts));
-    if (chim) { chim.position.set(cfg.w * 0.28, pH + cfg.h + 0.3, -cfg.d * 0.2); g.add(chim); }
+    const chim = asObj(safeCall(pick(chimMod, ['buildChimney', 'buildArchChimney']), THREE, 2.1, seed + 40));
+    if (chim) { chim.position.set(cfg.w * 0.28, pH + cfg.h + 0.15, -cfg.d * 0.2); g.add(chim); }
   }
 
   // Register clearance so residents never clip inside cottages
@@ -140,7 +142,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   const banks = buildRiverBanks(THREE, scene, 404);
   disposables.push(banks);
 
-  const stones = safeCall(pick(stoneMod, ['buildSteppingStones']), THREE, scene, waterY);
+  const stones = safeCall(pick(stoneMod, ['buildSteppingStones']), THREE, scene, 6.5, waterY, 505);
   if (stones) disposables.push(stones);
 
   const foam = buildRiverFoam(THREE, scene, waterY, 606);
@@ -175,17 +177,23 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   const bridge = new THREE.Group();
   bridge.name = 'valley_bridge';
   bridge.position.set(bx, waterY + 0.72, bz);
-  const deck = asObj(safeCall(pick(bDeckMod, ['buildBridgeDeck']), THREE, bw));
-  const rail = asObj(safeCall(pick(bRailMod, ['buildBridgeHandrail']), THREE, bw));
-  if (deck) bridge.add(deck);
-  if (rail) bridge.add(rail);
+  const deckRes = safeCall(pick(bDeckMod, ['buildBridgeDeck']), THREE, bw, 2.2, 0.36);
+  const deck = asObj(deckRes);
+  if (deck) { bridge.add(deck); disposables.push(deckRes); }
+  if (deckRes && typeof deckRes.getDeckY === 'function') {
+    const railRes = safeCall(pick(bRailMod, ['buildBridgeHandrail']), THREE, deckRes, 0.85);
+    const rail = asObj(railRes);
+    if (rail) { bridge.add(rail); disposables.push(railRes); }
+  }
   scene?.add?.(bridge);
 
   // Stone paths connecting plaza, bridge approaches, and cottages
-  const path = safeCall(pick(pathMod, ['buildStonePath']), THREE, scene, [
+  const path = safeCall(pick(pathMod, ['buildStonePath']), THREE, [
     { x: -7.2, z: -2.4 }, { x: -2.2, z: -3.2 }, { x: bx, z: bz - bw * 0.52 },
     { x: bx, z: bz + bw * 0.52 }, { x: -1.8, z: 6.4 }, { x: 4.8, z: 5.6 },
-  ]);
+  ], 1.15, 606);
+  const pathObj = asObj(path);
+  if (pathObj && !pathObj.parent && scene?.add) scene.add(pathObj);
   if (path) disposables.push(path);
 
   const pines = scatterPines(THREE, scene, 28, 707);
@@ -208,7 +216,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   const lanterns = [];
   if (lanternFn) {
     for (const lc of lanternCoords) {
-      const lp = safeCall(lanternFn, THREE, scene, lc.x, lc.z, lc.light);
+      const lp = safeCall(lanternFn, THREE, 2.7, lc.light);
       const lObj = asObj(lp);
       if (lObj && !lObj.parent && scene?.add) {
         lObj.position.set(lc.x, anchors.sampleGroundY(lc.x, lc.z), lc.z);

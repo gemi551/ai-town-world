@@ -50,10 +50,17 @@ export function createCharRig(THREE, residentId = 'c_ye', opts = {}) {
 
   const lFn = pick(legsMod, ['buildCharLegs', 'createCharLegs']);
   const lRes = lFn ? lFn(THREE, pants, boot) : null;
-  const lGrp = unwrap(lRes) || new THREE.Group();
+  const lGrp = new THREE.Group();
+  lGrp.name = 'char_legs';
+  lGrp.position.y = hipY;
+  const legL = lRes?.legL || null;
+  const legR = lRes?.legR || null;
+  if (legL && legR) lGrp.add(legL, legR);
+  else {
+    if (legL) lGrp.add(legL);
+    if (legR) lGrp.add(legR);
+  }
   root.add(lGrp);
-  const legL = lRes?.legL || lGrp.getObjectByName?.('leg_left') || lGrp.children?.[0] || null;
-  const legR = lRes?.legR || lGrp.getObjectByName?.('leg_right') || lGrp.children?.[1] || null;
 
   const tFn = pick(torsoMod, ['buildCharTorso', 'createCharTorso']);
   const tGrp = unwrap(tFn ? tFn(THREE, coat, accent) : null);
@@ -61,16 +68,26 @@ export function createCharRig(THREE, residentId = 'c_ye', opts = {}) {
 
   const armL = makeArm(THREE, -1, coat, skin);
   const armR = makeArm(THREE, 1, coat, skin);
+  const armGeos = new Set();
+  const armMats = new Set();
+  const collectArm = (o) => {
+    if (o.geometry) armGeos.add(o.geometry);
+    if (Array.isArray(o.material)) o.material.forEach((m) => { if (m) armMats.add(m); });
+    else if (o.material) armMats.add(o.material);
+  };
+  armL.traverse(collectArm);
+  armR.traverse(collectArm);
   body.add(armL, armR);
 
   const handPropSocket = new THREE.Group();
   handPropSocket.name = 'handPropSocket';
   handPropSocket.position.set(0.036, -0.41, 0.055);
   armR.add(handPropSocket);
-  handPropSocket.add(buildCharProp(THREE, residentId));
+  const prop = buildCharProp(THREE, residentId);
+  handPropSocket.add(prop);
 
   const head = buildCharHead(THREE, skin);
-  head.position.y = 0.82;
+  head.position.y = 0.78;
   body.add(head);
 
   const eFn = pick(eyesMod, ['buildCharEyes', 'createCharEyes']);
@@ -105,7 +122,8 @@ export function createCharRig(THREE, residentId = 'c_ye', opts = {}) {
     armL.rotation.x = -swing * 0.85 + Math.sin(t * 1.8 + phase) * 0.03;
     armR.rotation.x = swing * 0.45 - 0.12 * amp;
 
-    if (eyes?.update) eyes.update(t);
+    if (eyes?.blink) eyes.blink(t, phase);
+    else if (eyes?.update) eyes.update(t);
     else if (eGrp) eGrp.scale.y = ((t + phase) % 3.8) > 3.66 ? 0.14 : 1.0;
   };
 
@@ -116,5 +134,18 @@ export function createCharRig(THREE, residentId = 'c_ye', opts = {}) {
     root.position.set(sx, sampleGroundY(sx, sz), sz);
   };
 
-  return { root, body, head, armL, armR, legL, legR, handPropSocket, eyes, brows, setMood, update, placeAt, displayName };
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    const parts = [lRes, tGrp, prop, head, eyes, brows, hGrp];
+    for (let i = 0; i < parts.length; i++) parts[i]?.dispose?.();
+    for (const geo of armGeos) geo.dispose?.();
+    for (const mat of armMats) mat.dispose?.();
+  };
+
+  root.dispose = dispose;
+  root.userData = { ...(root.userData || {}), dispose };
+
+  return { root, body, head, armL, armR, legL, legR, handPropSocket, eyes, brows, setMood, update, placeAt, displayName, dispose };
 }

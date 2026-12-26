@@ -40,6 +40,8 @@ import { buildBirdGlide } from './bird_glide.js';
 import { buildCloudDrift } from './cloud_drift.js';
 import { buildWindowGlow } from './window_glow.js';
 import { buildWaterGlint } from './water_glint.js';
+import { buildStarField } from './star_field.js';
+import { buildPuddleRipples } from './puddle_ripples.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -265,6 +267,10 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   if (windowGlow) disposables.push(windowGlow);
   const waterGlint = safeCall(buildWaterGlint, THREE, scene);
   if (waterGlint) disposables.push(waterGlint);
+  const stars = safeCall(buildStarField, THREE, scene);
+  if (stars) disposables.push(stars);
+  const puddles = safeCall(buildPuddleRipples, THREE, scene);
+  if (puddles) disposables.push(puddles);
   const setDusk = (f) => {
     const flag = Boolean(f);
     fireflies?.setDusk?.(flag);
@@ -273,6 +279,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     clouds?.setDusk?.(flag);
     windowGlow?.setDusk?.(flag);
     waterGlint?.setDusk?.(flag);
+    stars?.setDusk?.(flag);
   };
   const onDusk = (e) => setDusk(e?.detail?.dusk);
   if (typeof globalThis !== 'undefined') {
@@ -282,6 +289,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     if (clouds) globalThis.AiTownClouds = clouds;
     if (windowGlow) globalThis.AiTownWinGlow = windowGlow;
     if (waterGlint) globalThis.AiTownGlint = waterGlint;
+    if (stars) globalThis.AiTownStars = stars;
+    if (puddles) globalThis.AiTownPuddles = puddles;
     if (globalThis.__aiTownDusk) setDusk(true);
     if (typeof globalThis.addEventListener === 'function') globalThis.addEventListener('aitown:dusk', onDusk);
   }
@@ -353,6 +362,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     birds?.update?.(t);
     clouds?.update?.(t);
     waterGlint?.update?.(t);
+    stars?.update?.(t);
+    puddles?.update?.(t);
   };
 
   let infraOk = true;
@@ -372,6 +383,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     clouds?.setMode?.(mode);
     windowGlow?.setMode?.(mode);
     waterGlint?.setMode?.(mode);
+    stars?.setMode?.(mode);
+    puddles?.setMode?.(mode);
   };
 
   const setRiverLevel = (level = 0) => {
@@ -413,6 +426,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
       if (clouds && globalThis.AiTownClouds === clouds) globalThis.AiTownClouds = undefined;
       if (windowGlow && globalThis.AiTownWinGlow === windowGlow) globalThis.AiTownWinGlow = undefined;
       if (waterGlint && globalThis.AiTownGlint === waterGlint) globalThis.AiTownGlint = undefined;
+      if (stars && globalThis.AiTownStars === stars) globalThis.AiTownStars = undefined;
+      if (puddles && globalThis.AiTownPuddles === puddles) globalThis.AiTownPuddles = undefined;
     }
     disposables.forEach((d) => tryDispose(d, scene));
     tryDispose(housesGroup, scene);
@@ -430,5 +445,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, waterGlint, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, waterGlint, stars, puddles, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

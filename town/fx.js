@@ -110,7 +110,8 @@ function applyWeatherPreset(name, ctx){
     target.sunLight.intensity = p.sunInt;
     target.hemiLight.color.setHex(p.hemiS);
     target.hemiLight.groundColor.setHex(p.hemiG);
-    target.winMat.emissiveIntensity = p.winEm;
+    if (target.winMat && "emissiveIntensity" in target.winMat) target.winMat.emissiveIntensity = p.winEm;
+    if (target.rich && typeof target.rich.setWindowEmissive === "function") target.rich.setWindowEmissive(p.winEm);
     if (target.rainGroup) target.rainGroup.visible = !!p.rain;
     if (target.fireflyGroup) target.fireflyGroup.visible = !!p.fireflies;
   }
@@ -124,11 +125,11 @@ function updateAmbientFX(ctx, t, riverLvl, lampState, reducedMotion){
     ctx.selRing.scale.set(srp, srp, 1);
     ctx.selRing.material.opacity = 0.62 + Math.sin(t * 2.8) * 0.2;
   }
-  if (ctx.riverMesh) {
+  if (ctx.riverMesh && !ctx.rich) {
     var effFlood = riverLvl >= 1 || wp.forceFloodShimmer;
     var ripple = (effFlood && !reducedMotion) ? Math.sin(t * 4.2) * 0.055 : 0;
     ctx.riverMesh.position.y += ((riverLvl >= 1 ? 0.08 : -0.32) + ripple - ctx.riverMesh.position.y) * 0.08;
-    ctx.riverMesh.material.color.setHex(wp.forceFloodShimmer ? 0x265d73 : (riverLvl >= 1 ? 0x2c6b78 : 0x2379b5));
+    if (ctx.riverMesh.material && ctx.riverMesh.material.color) ctx.riverMesh.material.color.setHex(wp.forceFloodShimmer ? 0x265d73 : (riverLvl >= 1 ? 0x2c6b78 : 0x2379b5));
     if (effFlood && !reducedMotion) ctx.riverMesh.scale.set(1 + Math.sin(t * 2.5) * 0.012, 1, 1 + Math.cos(t * 2.1) * 0.012);
     else ctx.riverMesh.scale.set(1, 1, 1);
   }

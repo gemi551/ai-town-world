@@ -101,5 +101,20 @@ export function buildCharHeadgear(THREE,residentId){
   g.name=`char_headgear_${residentId||'default'}`;
   if(B[residentId])B[residentId](THREE,g,HEAD_ANCHORS.crownY);
   else A(THREE,g,cap(THREE,.22,.6),M(THREE,'#3d2e24',.86),[0,.01,-.008],0,[1.04,.94,1]);
+  const geos=new Set(),mats=new Set();
+  g.traverse(o=>{
+    if(o.geometry)geos.add(o.geometry);
+    if(Array.isArray(o.material))o.material.forEach(m=>{if(m)mats.add(m);});
+    else if(o.material)mats.add(o.material);
+  });
+  let disposed=false;
+  const dispose=()=>{
+    if(disposed)return;
+    disposed=true;
+    for(const geo of geos)geo.dispose?.();
+    for(const mat of mats)mat.dispose?.();
+  };
+  g.dispose=dispose;
+  g.userData={...(g.userData||{}),dispose};
   return g;
 }

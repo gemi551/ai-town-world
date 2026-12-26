@@ -34,6 +34,18 @@ function applyInfraEdge(ok) {
   t3d.rich.setInfraOk(ok);
 }
 
+function deriveMood(c, wd, vioData) {
+  if (c && typeof c.mood === "string" && c.mood.trim()) return c.mood.trim().toLowerCase();
+  var cid = c && c.char_id;
+  var hasVio = !!(vioData && vioData.byChar && vioData.byChar[cid] > 0);
+  var hasOverdue = !!(wd && Array.isArray(wd.ious) && wd.ious.some(function (u) {
+    return u && (u.debtor_id === cid || u.creditor_id === cid) && (u.overdue || u.status === "overdue");
+  }));
+  if ((c && c.friction_with) || hasVio || hasOverdue) return "angry";
+  if ((wd && Number(wd.river_level || 0) > 0) || resolveInfraState(wd).state === "down") return "anxious";
+  return "neutral";
+}
+
 function makeNodeLabel(overlay, id) {
   var l = document.createElement("div");
   l.className = "nlabel" + (id === selectedNodeId ? " sel" : "");
@@ -241,6 +253,7 @@ function initThree() {
             if (t3d._fpGeo) { t3d._fpGeo.dispose(); t3d._fpGeo = null; }
             if (t3d._fpMat) { t3d._fpMat.dispose(); t3d._fpMat = null; }
             t3d._lastInfraOk = null;
+            if (t3d.controls && typeof t3d.controls.dispose === "function") { t3d.controls.dispose(); t3d.controls = null; }
             if (t3d.rich && typeof t3d.rich.dispose === "function") {
               t3d.rich.dispose();
               t3d.rich = null;
@@ -260,98 +273,9 @@ function initThree() {
       applyWeatherPreset(typeof curWeatherPreset !== "undefined" ? curWeatherPreset : "晴晨", t3d);
     }
 
-    function endPointer(e) {
-      delete activePointers[e.pointerId];
-      try {
-        if (wrap.hasPointerCapture && wrap.hasPointerCapture(e.pointerId)) wrap.releasePointerCapture(e.pointerId);
-      } catch (err) {}
-      var ids = Object.keys(activePointers);
-      if (ids.length < 2) pinchStartDist = 0;
-      if (ids.length === 0) t3d.dragging = false;
-    }
-
-    wrap.addEventListener("pointerdown", function (e) {
-      activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-      try {
-        wrap.setPointerCapture(e.pointerId);
-      } catch (err) {}
-      var ids = Object.keys(activePointers);
-      if (ids.length === 2) {
-        var a = activePointers[ids[0]],
-          b = activePointers[ids[1]];
-        pinchStartDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-        pinchStartCamDist = t3d.tDist;
-        t3d.dragging = false;
-        t3d.moved = true;
-        return;
-      }
-      t3d.dragging = true;
-      t3d.moved = false;
-      t3d.px = e.clientX;
-      t3d.py = e.clientY;
-      t3d.dx = e.clientX;
-      t3d.dy = e.clientY;
-    });
-
-    wrap.addEventListener("pointermove", function (e) {
-      if (activePointers[e.pointerId]) activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-      var ids = Object.keys(activePointers);
-      if (ids.length === 2 && pinchStartDist > 0) {
-        var a = activePointers[ids[0]],
-          b = activePointers[ids[1]];
-        t3d.tDist = Math.max(9.5, Math.min(44, pinchStartCamDist * (pinchStartDist / (Math.hypot(a.x - b.x, a.y - b.y) || 1))));
-        return;
-      }
-      if (!t3d.dragging) {
-        t3d.raycaster.setFromCamera(pointerToNDC(renderer, e.clientX, e.clientY), camera);
-        wrap.style.cursor =
-          t3d.raycaster.intersectObjects(t3d.hitChars, false).length ||
-          t3d.raycaster.intersectObjects(t3d.hitNodes, false).length
-            ? "pointer"
-            : "grab";
-        return;
-      }
-      var mx = e.clientX - t3d.px,
-        my = e.clientY - t3d.py;
-      t3d.px = e.clientX;
-      t3d.py = e.clientY;
-      if (Math.hypot(e.clientX - t3d.dx, e.clientY - t3d.dy) > 5) t3d.moved = true;
-      t3d.tYaw -= mx * 0.007;
-      t3d.tPitch = Math.max(0.22, Math.min(1.24, t3d.tPitch + my * 0.006));
-    });
-
-    wrap.addEventListener("pointerup", function (e) {
-      var wasTap = t3d.dragging && !t3d.moved && Object.keys(activePointers).length <= 1;
-      endPointer(e);
-      if (!wasTap) return;
-      t3d.raycaster.setFromCamera(pointerToNDC(renderer, e.clientX, e.clientY), camera);
-      var chHits = t3d.raycaster.intersectObjects(t3d.hitChars, false);
-      if (chHits.length && chHits[0].object.userData.charId) {
-        setFollow(chHits[0].object.userData.charId);
-        return;
-      }
-      var nHits = t3d.raycaster.intersectObjects(t3d.hitNodes, false);
-      if (nHits.length && nHits[0].object.userData.nodeId) {
-        selectNode(nHits[0].object.userData.nodeId);
-        return;
-      }
-      setFollow(null);
-    });
-
-    wrap.addEventListener("pointercancel", endPointer);
-    wrap.addEventListener(
-      "wheel",
-      function (e) {
-        e.preventDefault();
-        t3d.tDist = Math.max(9.5, Math.min(44, t3d.tDist + e.deltaY * 0.012));
-      },
-      { passive: false }
-    );
-    window.addEventListener("resize", function () {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+    t3d.controls = globalThis.AiTownSceneControls
+      ? globalThis.AiTownSceneControls.bind({ wrap: wrap, renderer: renderer, camera: camera, t3d: t3d, pointerToNDC: pointerToNDC, setFollow: setFollow, selectNode: selectNode })
+      : null;
 
     var proj = new THREE.Vector3();
 
@@ -368,25 +292,21 @@ function initThree() {
       t3d.pitch += (t3d.tPitch - t3d.pitch) * 0.08;
       t3d.dist += (t3d.tDist - t3d.dist) * 0.08;
 
-      var tLX = 0,
-        tLY = 1.0,
-        tLZ = 0.6;
       if (followCharId && t3d.charGroups[followCharId]) {
         var fg = t3d.charGroups[followCharId];
-        tLX = fg.position.x;
-        tLY = fg.position.y + 1.05;
-        tLZ = fg.position.z;
+        t3d.lookX += (fg.position.x - t3d.lookX) * 0.07;
+        t3d.lookY += (fg.position.y + 1.05 - t3d.lookY) * 0.07;
+        t3d.lookZ += (fg.position.z - t3d.lookZ) * 0.07;
       }
-      t3d.lookX += (tLX - t3d.lookX) * 0.07;
-      t3d.lookY += (tLY - t3d.lookY) * 0.07;
-      t3d.lookZ += (tLZ - t3d.lookZ) * 0.07;
-
-      var ed = followCharId ? Math.min(t3d.dist, 13.5) : t3d.dist;
-      camera.position.set(
-        t3d.lookX + Math.cos(t3d.pitch) * Math.sin(t3d.yaw) * ed,
-        t3d.lookY + Math.sin(t3d.pitch) * ed,
-        t3d.lookZ + Math.cos(t3d.pitch) * Math.cos(t3d.yaw) * ed
-      );
+      var targetDist = followCharId ? Math.min(t3d.dist, 13.5) : t3d.dist;
+      if (!isFinite(t3d.eDist)) t3d.eDist = targetDist;
+      t3d.eDist += (targetDist - t3d.eDist) * 0.08;
+      var ed = t3d.eDist;
+      var camX = t3d.lookX + Math.cos(t3d.pitch) * Math.sin(t3d.yaw) * ed;
+      var camY = t3d.lookY + Math.sin(t3d.pitch) * ed;
+      var camZ = t3d.lookZ + Math.cos(t3d.pitch) * Math.cos(t3d.yaw) * ed;
+      var groundY = (t3d.rich && typeof t3d.rich.sampleGroundY === "function") ? t3d.rich.sampleGroundY(camX, camZ) : 0;
+      camera.position.set(camX, Math.max(camY, (isFinite(groundY) ? groundY : 0) + 1.2), camZ);
       camera.lookAt(t3d.lookX, t3d.lookY, t3d.lookZ);
 
       var riverLvl = worldData ? Number(worldData.river_level || 0) : 0;
@@ -419,8 +339,17 @@ function initThree() {
         var dx = (cg.userData.tx ?? cg.position.x) - cg.position.x;
         var dz = (cg.userData.tz ?? cg.position.z) - cg.position.z;
         var distStep = Math.hypot(dx, dz);
-        cg.position.x += dx * lr;
-        cg.position.z += dz * lr;
+        var nx = cg.position.x + dx * lr;
+        var nz = cg.position.z + dz * lr;
+        if (t3d.rich && typeof t3d.rich.resolveSafeStandPos === "function") {
+          var safe = t3d.rich.resolveSafeStandPos(nx, nz, 0.42);
+          if (safe) {
+            nx = Array.isArray(safe) ? safe[0] : (safe.x ?? nx);
+            nz = Array.isArray(safe) ? safe[1] : (safe.z ?? nz);
+          }
+        }
+        cg.position.x = nx;
+        cg.position.z = nz;
         if (t3d.rich && typeof t3d.rich.sampleGroundY === "function") {
           cg.position.y = t3d.rich.sampleGroundY(cg.position.x, cg.position.z);
         }
@@ -589,6 +518,8 @@ function syncTown3D() {
     if (cg) {
       cg.userData.tx = tx;
       cg.userData.tz = tz;
+      var rig = cg.userData && cg.userData.rig;
+      if (rig && typeof rig.setMood === "function") rig.setMood(deriveMood(c, worldData, vioData));
     }
     if (!t3d.charLabels[cid] && overlay) {
       t3d.charLabels[cid] = makeCharLabel(overlay, c, cvio);

@@ -15,6 +15,7 @@ var SEAT_META = {
   qa_reviewer: { name: "验收官", glyph: "验" }
 };
 var rtAct = function() { return typeof AiTownRoundtableActions !== "undefined" ? AiTownRoundtableActions : null; };
+var _l=globalThis.labelTownTokensText||function(s){return s;};
 
 function _utcMs(iso) {
   if (typeof parseUtcMs === "function") return parseUtcMs(iso);
@@ -80,7 +81,7 @@ function setReplyQuote(msg) {
   var txt = String(msg.content || "");
   replyQuote = { reply_to_seq: msg.seq, author: msg.author || msg.role, card_id: msg.card_id, preview: txt.replace(/\s+/g, " ").slice(0, 42) };
   var bar = $id("reply-quote-bar"), tx = $id("reply-quote-text"), sel = $id("active-topic"), ta = $id("reply-content");
-  if (tx) tx.textContent = "回复 #" + replyQuote.reply_to_seq + " " + replyQuote.author + "：" + replyQuote.preview + (txt.length > 42 ? "…" : "");
+  if (tx) tx.textContent = "回复 #" + replyQuote.reply_to_seq + " " + replyQuote.author + "：" + _l(replyQuote.preview) + (txt.length > 42 ? "…" : "");
   if (bar) bar.hidden = false;
   if (sel && msg.card_id) sel.value = msg.card_id;
   if (ta) ta.focus();
@@ -127,7 +128,7 @@ function renderChatStream(data, msgsBy, disBy) {
       return !q || [d.author, d.content, d.anchor].join(" ").toLowerCase().indexOf(q) >= 0;
     });
     if (!flt.length && !dList.length && (seatFilter !== "all" || q)) return;
-    chunks.push('<div class="topic-divider"><span>' + esc(c.title || c.id) + "</span></div>");
+    chunks.push('<div class="topic-divider"><span>' + esc(_l(c.title || c.id)) + "</span></div>");
     flt.forEach(function(m) {
       total++;
       var role = seatRoleFor(m), meta = SEAT_META[role] || SEAT_META.observer;
@@ -137,7 +138,7 @@ function renderChatStream(data, msgsBy, disBy) {
       var rSeq = m.reply_to_seq ?? m.reply_to ?? null, refHtml = "";
       if (rSeq !== null && rSeq !== "") {
         var om = msgBySeq[Number(rSeq)], ot = om ? String(om.content || "").replace(/\s+/g, " ") : "";
-        var rLbl = om ? ("↩ #" + esc(rSeq) + " " + esc(om.author || om.role || "席位") + ": " + esc(ot.slice(0, 36)) + (ot.length > 36 ? "…" : "")) : ("↩ 引用 #" + esc(rSeq));
+        var rLbl = om ? ("↩ #" + esc(rSeq) + " " + esc(om.author || om.role || "席位") + ": " + esc(_l(ot).slice(0, 36)) + (ot.length > 36 ? "…" : "")) : ("↩ 引用 #" + esc(rSeq));
         refHtml = '<button type="button" class="rt-reply-preview" data-jump-seq="' + esc(rSeq) + '">' + rLbl + "</button>";
       } else {
         var cue = extractRefCue(m);
@@ -176,7 +177,7 @@ function renderEngCards(cards) {
   if (!cards.length) { box.innerHTML = '<div class="side-note">暂无议题记录。</div>'; return; }
   box.innerHTML = cards.map(function(c) {
     return '<div class="eng-card"><div class="eng-card-title">' + esc(c.id) + " · " + esc(c.confidence_label || "真绿") + " (" + (c.reply_count || 0) + "/" + (c.max_replies || 30) + ')</div><div class="v1-fields">' +
-      '<div class="vf"><div class="vf-label">verdict</div><div class="vf-val">' + esc(c.verdict || "待定") + '</div></div>' +
+      '<div class="vf"><div class="vf-label">verdict</div><div class="vf-val">' + esc(_l(c.verdict || "待定")) + '</div></div>' +
       '<div class="vf"><div class="vf-label">base_sha</div><div class="vf-val">' + esc(c.base_sha || "未绑定") + '</div></div>' +
       '<div class="vf"><div class="vf-label">test_mutated</div><div class="vf-val">' + (c.test_mutated ? "1 (已改)" : "0 (只读)") + '</div></div>' +
       '<div class="vf"><div class="vf-label">raw_code</div><div class="vf-val">' + esc(c.raw_code || "无") + '</div></div>' +

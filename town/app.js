@@ -136,8 +136,8 @@ function openQuickBar(mode, targetId, trig){
     ["预检/规划", function(){ var r = dryRunRoute(fromN, toN, worldData); setQaDryrun(r.text, !r.reachable || r.blockedFord); if (typeof showIntentPreview === "function") showIntentPreview(targetId, toN, 600); if (typeof openPlanner === "function") openPlanner(targetId, toN, document.getElementById("qa-3")); }],
     ["自由输入", function(){ document.getElementById("drawer").classList.add("open"); var t = document.querySelector('[data-pane="pane-say"]'); if (t) t.click(); closeQuickBar(false); }]
   ] : [
-    ["投纸条", function(){ if (!worldData.rumors) worldData.rumors = []; var s = "本地纸条@" + nodeZh(targetId).slice(0, 5); worldData.rumors.push({ id: "loc-" + Date.now(), author_id: "c_zhou", source_id: "c_zhou", distortion: 0.08, seq: ++lastLogSeq, ttl_min: 30, kind: "whisper", summary: s.slice(0, 15) }); syncTown3D(); setQaDryrun(authConfigured === false ? "本地沙盒已投递纸条（未写后端）" : "已投递纸条", false); }],
-    ["辟谣", function(){ var rm = (worldData.rumors || [])[0]; if (rm) { rm.kind = "refute"; rm.distortion = 0; rm.summary = "已核实辟谣".slice(0, 15); syncTown3D(); } setQaDryrun("已标记辟谣（本地预览）", false); }],
+    ["投纸条",function(){var r=globalThis.AiTownQuickOverlay?.dropNote({node_id:targetId,author:followCharId||"observer",text:"本地纸条@"+targetId,worldData:worldData});if(r?.ok){syncTown3D();setQaDryrun("已投递纸条（本地预览）",false);}}],
+    ["辟谣",function(){var r=globalThis.AiTownQuickOverlay?.dispelRumor({targetId:targetId,worldData:worldData});if(r?.ok){syncTown3D();setQaDryrun("已标记辟谣（本地预览）",false);}else setQaDryrun("当前无匹配风声",false);}],
     ["议事/规划", function(){ setQaDryrun("已开启动作链 @ " + nodeZh(targetId) + "（" + (dr.rules.join("/") || "无冲突") + "）", false); if (typeof openPlanner === "function") openPlanner(followCharId || "c_chen", targetId, document.getElementById("qa-3")); }],
     ["自由输入", function(){ document.getElementById("drawer").classList.add("open"); var t = document.querySelector('[data-pane="pane-say"]'); if (t) t.click(); closeQuickBar(false); }]
   ];

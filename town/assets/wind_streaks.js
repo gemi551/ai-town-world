@@ -46,17 +46,65 @@ export function buildWindStreaks(THREE, scene, opts = {}) {
   if (THREE.DoubleSide !== undefined) matOpts.side = THREE.DoubleSide;
   const mat = new THREE.MeshBasicMaterial(matOpts);
 
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
   const streaks = [];
-  for (let i = 0; i < STREAK_LANES.length; i++) {
-    const lane = STREAK_LANES[i];
-    const m = new THREE.Mesh(geo, mat);
-    m.name = `wind_streak_${i}`;
-    m.rotation.z = -0.14;
-    m.castShadow = false;
-    m.receiveShadow = false;
-    m.position.set(0, lane.y, lane.z);
-    group.add(m);
-    streaks.push({ mesh: m, lane });
+
+  let im = null;
+  let tmpMat = null;
+  let tmpPos = null;
+  let tmpQuat = null;
+  let tmpEuler = null;
+  let tmpScale = null;
+
+  const writeMatrix = (i, x, y, z) => {
+    if (tmpPos && tmpQuat && tmpScale && typeof tmpMat.compose === 'function') {
+      tmpPos.set(x, y, z);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+    } else if (typeof tmpMat.makeRotationFromEuler === 'function' && tmpEuler) {
+      tmpMat.makeRotationFromEuler(tmpEuler);
+      tmpMat.setPosition?.(x, y, z);
+    } else if (typeof tmpMat.makeTranslation === 'function') {
+      tmpMat.makeTranslation(x, y, z);
+    } else {
+      tmpMat.setPosition?.(x, y, z);
+    }
+    im.setMatrixAt(i, tmpMat);
+  };
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, STREAK_LANES.length);
+    im.name = 'wind_streaks_instanced';
+    im.castShadow = false;
+    im.receiveShadow = false;
+
+    tmpMat = new THREE.Matrix4();
+    if (typeof THREE.Euler === 'function') tmpEuler = new THREE.Euler(0, 0, -0.14);
+    if (typeof THREE.Vector3 === 'function' && typeof THREE.Quaternion === 'function' && tmpEuler) {
+      tmpPos = new THREE.Vector3();
+      tmpQuat = new THREE.Quaternion().setFromEuler(tmpEuler);
+      tmpScale = new THREE.Vector3(1, 1, 1);
+    }
+
+    for (let i = 0; i < STREAK_LANES.length; i++) {
+      const lane = STREAK_LANES[i];
+      writeMatrix(i, 0, lane.y, lane.z);
+      streaks.push({ lane });
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < STREAK_LANES.length; i++) {
+      const lane = STREAK_LANES[i];
+      const m = new THREE.Mesh(geo, mat);
+      m.name = `wind_streak_${i}`;
+      m.rotation.z = -0.14;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      m.position.set(0, lane.y, lane.z);
+      group.add(m);
+      streaks.push({ mesh: m, lane });
+    }
   }
 
   const applyVis = () => {
@@ -73,6 +121,18 @@ export function buildWindStreaks(THREE, scene, opts = {}) {
   const update = (t = 0) => {
     if (disposed || !group.visible) return;
     const sec = Number.isFinite(Number(t)) ? Number(t) : 0;
+    if (im) {
+      for (let i = 0; i < streaks.length; i++) {
+        const { lane } = streaks[i];
+        const u = ((sec * (lane.speed / SPAN) + lane.phase) % 1 + 1) % 1;
+        const x = -SPAN * 0.5 + u * SPAN;
+        const y = lane.y + (0.5 - u) * 0.55;
+        writeMatrix(i, x, y, lane.z);
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
+
     for (let i = 0; i < streaks.length; i++) {
       const { mesh, lane } = streaks[i];
       const u = ((sec * (lane.speed / SPAN) + lane.phase) % 1 + 1) % 1;
@@ -92,8 +152,10 @@ export function buildWindStreaks(THREE, scene, opts = {}) {
     if (disposed) return;
     disposed = true;
     scene.remove?.(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
+    im = null;
   };
 
   group.dispose = dispose;

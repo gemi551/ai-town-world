@@ -142,8 +142,69 @@ function rtResetFilters() {
   if (lastBoardData) renderBoard(lastBoardData);
 }
 
-var RT_TOWN_NODES = { n_plaza: 1, n_pump: 1, n_gen: 1, n_granary: 1, n_bridge: 1, n_ford: 1, n_house_a: 1, n_house_b: 1, n_house_c: 1, n_mill: 1 };
-var RT_TOWN_CHARS = { c_chen: 1, c_lin: 1, c_su: 1, c_zhou: 1, c_ye: 1 };
+var RT_TOWN_NODES = {
+  n_plaza: "公告广场",
+  n_pump: "河畔水泵站",
+  n_gen: "山脊发电棚",
+  n_granary: "南岸粮仓",
+  n_bridge: "窄木桥",
+  n_ford: "易淹浅滩",
+  n_house_a: "柳影小屋",
+  n_house_b: "石台民居",
+  n_house_c: "灯巷人家",
+  n_mill: "旧山谷磨坊"
+};
+var RT_TOWN_CHARS = {
+  c_chen: "陈工",
+  c_lin: "林伯",
+  c_su: "苏姨",
+  c_zhou: "周账房",
+  c_ye: "阿野"
+};
+var RT_TOWN_TOKEN_RE = null;
+
+function rtEscapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function rtMergeTokenMap(target, src) {
+  if (!src || typeof src !== "object") return;
+  var keys = Object.keys(src);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (!k) continue;
+    var v = src[k];
+    target[k] = (typeof v === "string" && v.trim()) ? v.trim() : k;
+  }
+}
+function rtRebuildTownTokenRe() {
+  var g = typeof globalThis !== "undefined" ? globalThis : (typeof window !== "undefined" ? window : null);
+  if (g) {
+    if (g.RT_EXTRA_NODES) rtMergeTokenMap(RT_TOWN_NODES, g.RT_EXTRA_NODES);
+    if (g.RT_EXTRA_CHARS) rtMergeTokenMap(RT_TOWN_CHARS, g.RT_EXTRA_CHARS);
+  }
+  var keys = Object.keys(RT_TOWN_NODES).concat(Object.keys(RT_TOWN_CHARS));
+  var uniq = {};
+  var list = [];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (!uniq[k]) { uniq[k] = 1; list.push(k); }
+  }
+  list.sort(function(a, b) { return b.length - a.length; });
+  var parts = list.map(rtEscapeRe);
+  parts.push("(?:n|c)_[a-zA-Z0-9_]+");
+  RT_TOWN_TOKEN_RE = new RegExp("\\b(" + parts.join("|") + ")\\b", "g");
+}
+function registerTownTokens(nodes, chars) {
+  rtMergeTokenMap(RT_TOWN_NODES, nodes);
+  rtMergeTokenMap(RT_TOWN_CHARS, chars);
+  rtRebuildTownTokenRe();
+  return { nodes: RT_TOWN_NODES, chars: RT_TOWN_CHARS };
+}
+if (typeof globalThis !== "undefined") {
+  globalThis.registerTownTokens = registerTownTokens;
+}
+rtRebuildTownTokenRe();
+
 function rtTownBaseUrl() {
   var h = (typeof location !== "undefined" && location && location.hostname) ? String(location.hostname).toLowerCase() : "";
   return (h === "valege.cc.cd" || h.endsWith(".valege.cc.cd")) ? "https://town.valege.cc.cd/" : "../town/";
@@ -151,9 +212,22 @@ function rtTownBaseUrl() {
 function linkifyTownTokens(raw) {
   var safe = esc(raw == null ? "" : raw);
   var base = rtTownBaseUrl();
-  return safe.replace(/\b(n_(?:plaza|pump|gen|granary|bridge|ford|house_[abc]|mill)|c_(?:chen|lin|su|zhou|ye))\b/g, function(tok) {
-    if (RT_TOWN_NODES[tok]) return '<a class="rt-deeplink" href="' + base + '?node=' + encodeURIComponent(tok) + '">' + tok + '</a>';
-    if (RT_TOWN_CHARS[tok]) return '<a class="rt-deeplink rt-deeplink-char" href="' + base + '?char=' + encodeURIComponent(tok) + '">' + tok + '</a>';
+  if (!RT_TOWN_TOKEN_RE) rtRebuildTownTokenRe();
+  return safe.replace(RT_TOWN_TOKEN_RE, function(tok) {
+    var nodeLabel = RT_TOWN_NODES[tok];
+    if (nodeLabel) {
+      return '<a class="rt-deeplink" href="' + base + '?node=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(nodeLabel) + '</a>';
+    }
+    var charLabel = RT_TOWN_CHARS[tok];
+    if (charLabel) {
+      return '<a class="rt-deeplink rt-deeplink-char" href="' + base + '?char=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(charLabel) + '</a>';
+    }
+    if (tok.indexOf("n_") === 0) {
+      return '<a class="rt-deeplink" href="' + base + '?node=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(tok) + '</a>';
+    }
+    if (tok.indexOf("c_") === 0) {
+      return '<a class="rt-deeplink rt-deeplink-char" href="' + base + '?char=' + encodeURIComponent(tok) + '" title="' + esc(tok) + '">' + esc(tok) + '</a>';
+    }
     return tok;
   });
 }

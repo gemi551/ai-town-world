@@ -71,17 +71,70 @@ export function buildShoreGrass(THREE, scene, opts = {}) {
     opacity: 0.92,
   });
 
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
+  const count = TUFT_SPECS.length;
   const tufts = [];
-  for (let i = 0; i < TUFT_SPECS.length; i++) {
-    const s = TUFT_SPECS[i];
-    const z = getCenterZ(s.x) + s.side * (getHalfW(s.x) + 0.35);
-    const m = new THREE.Mesh(geo, mat);
-    m.name = `shore_grass_${i}`;
-    m.position.set(s.x, 0.03, z);
-    m.castShadow = false;
-    m.receiveShadow = false;
-    tufts.push({ mesh: m, phase: i * 1.07, rate: 0.9 + (i % 3) * 0.12 });
-    group.add(m);
+
+  let im = null;
+  let tmpMat = null;
+  let tmpPos = null;
+  let tmpQuat = null;
+  let tmpEuler = null;
+  let tmpScale = null;
+
+  const writeMatrix = (i, x, y, z, rx, rz) => {
+    if (tmpPos && tmpQuat && tmpEuler && tmpScale && typeof tmpMat.compose === 'function') {
+      tmpPos.set(x, y, z);
+      tmpEuler.set(rx, 0, rz);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+    } else if (typeof tmpMat.makeRotationFromEuler === 'function' && tmpEuler) {
+      tmpEuler.set(rx, 0, rz);
+      tmpMat.makeRotationFromEuler(tmpEuler);
+      tmpMat.setPosition?.(x, y, z);
+    } else if (typeof tmpMat.makeTranslation === 'function') {
+      tmpMat.makeTranslation(x, y, z);
+    } else {
+      tmpMat.setPosition?.(x, y, z);
+    }
+    im.setMatrixAt(i, tmpMat);
+  };
+
+  if (useInstanced) {
+    im = new THREE.InstancedMesh(geo, mat, count);
+    im.name = 'shore_grass_instanced';
+    im.castShadow = false;
+    im.receiveShadow = false;
+
+    tmpMat = new THREE.Matrix4();
+    if (typeof THREE.Euler === 'function') tmpEuler = new THREE.Euler();
+    if (typeof THREE.Vector3 === 'function' && typeof THREE.Quaternion === 'function' && tmpEuler) {
+      tmpPos = new THREE.Vector3();
+      tmpQuat = new THREE.Quaternion();
+      tmpScale = new THREE.Vector3(1, 1, 1);
+    }
+
+    for (let i = 0; i < count; i++) {
+      const s = TUFT_SPECS[i];
+      const z = getCenterZ(s.x) + s.side * (getHalfW(s.x) + 0.35);
+      writeMatrix(i, s.x, 0.03, z, 0, 0);
+      tufts.push({ x: s.x, y: 0.03, z, phase: i * 1.07, rate: 0.9 + (i % 3) * 0.12 });
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < count; i++) {
+      const s = TUFT_SPECS[i];
+      const z = getCenterZ(s.x) + s.side * (getHalfW(s.x) + 0.35);
+      const m = new THREE.Mesh(geo, mat);
+      m.name = `shore_grass_${i}`;
+      m.position.set(s.x, 0.03, z);
+      m.castShadow = false;
+      m.receiveShadow = false;
+      tufts.push({ mesh: m, phase: i * 1.07, rate: 0.9 + (i % 3) * 0.12 });
+      group.add(m);
+    }
   }
 
   const applyMode = () => {
@@ -93,6 +146,16 @@ export function buildShoreGrass(THREE, scene, opts = {}) {
     if (disposed) return;
     const sec = Number.isFinite(Number(t)) ? Number(t) : 0;
     const { amp, speed } = MODE_CFG[mode];
+    if (im) {
+      for (let i = 0; i < tufts.length; i++) {
+        const g = tufts[i];
+        const w = sec * speed * g.rate + g.phase;
+        writeMatrix(i, g.x, g.y, g.z, Math.sin(w * 0.85) * amp * 0.65, Math.cos(w) * amp);
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
+
     for (let i = 0; i < tufts.length; i++) {
       const g = tufts[i];
       const w = sec * speed * g.rate + g.phase;
@@ -111,8 +174,10 @@ export function buildShoreGrass(THREE, scene, opts = {}) {
     if (disposed) return;
     disposed = true;
     scene.remove?.(group);
+    im?.dispose?.();
     geo.dispose?.();
     mat.dispose?.();
+    im = null;
   };
 
   group.dispose = dispose;

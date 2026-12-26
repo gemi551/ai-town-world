@@ -260,6 +260,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
 
   const setInfraOk = (ok = true) => {
     generator?.setStatus?.(ok);
+    for (let i = 0; i < lanterns.length; i++) lanterns[i]?.setLit?.(Boolean(ok));
   };
 
   const setWindowEmissive = (intensity = 0.48) => {

@@ -295,7 +295,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   reg(path);
 
   const pines = reg(scatterPines(THREE, scene, 28, 707));
-  const treeSway = reg(safeCall(createTreeSway, pines?.group?.children || []));
+  const treeSway = reg(safeCall(createTreeSway, pines?.swayTargets || pines?.group?.children || []));
   const rain = reg(safeCall(buildFloodRain, THREE, scene));
   const leaves = reg(safeCall(buildRiverLeaves, THREE, scene));
   reg(safeCall(pick(bushMod, ['scatterBushes']), THREE, scene, 26, 505));
@@ -368,7 +368,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     smoke?.update?.(t); ripples?.update?.(t); plazaBoard?.update?.(t);
     const rList = Object.values(residents);
     for (let i = 0; i < rList.length; i++) rList[i].update(t, rList[i].root.userData.speed || 0);
-    idleSway?.update?.(t); treeSway?.update?.(t); rain?.update?.(t); leaves?.update?.(t);
+    idleSway?.update?.(t); treeSway?.update?.(t); pines?.syncSway?.(); rain?.update?.(t); leaves?.update?.(t);
     lanternSway?.update?.(t); walkBob?.update?.(t);
     atmoPack?.update?.(t);
   };

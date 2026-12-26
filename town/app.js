@@ -230,12 +230,22 @@ var demoPrevBtn = document.getElementById("demo-prev");
 if (demoPrevBtn) demoPrevBtn.addEventListener("click", function(){ stopDemoPlay(); renderDemoFrame(demoIdx - 1); });
 var demoNextBtn = document.getElementById("demo-next");
 if (demoNextBtn) demoNextBtn.addEventListener("click", function(){ stopDemoPlay(); renderDemoFrame(demoIdx + 1); });
+var demoSpeed = 1;
+function demoIntervalMs(){ var base = (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) ? 4500 : 3000; return Math.round(base / (demoSpeed || 1)); }
+function startDemoTimer(){ if (demoTimer) { clearInterval(demoTimer); demoTimer = null; } demoTimer = setInterval(function(){ renderDemoFrame((demoIdx + 1) % 5); }, demoIntervalMs()); }
 var demoPlayBtn = document.getElementById("demo-play");
 if (demoPlayBtn) demoPlayBtn.addEventListener("click", function(){
   if (demoPlaying) { stopDemoPlay(); return; }
   demoPlaying = true; demoPlayBtn.textContent = "暂停";
-  demoTimer = setInterval(function(){ renderDemoFrame((demoIdx + 1) % 5); }, 3000);
+  startDemoTimer();
 });
+var demoSpeedSel = document.getElementById("demo-speed");
+if (demoSpeedSel) demoSpeedSel.addEventListener("change", function(){
+  var v = Number(demoSpeedSel.value); demoSpeed = (v === 0.5 || v === 1 || v === 2) ? v : 1;
+  if (demoPlaying) startDemoTimer();
+});
+var demoBranchBtn = document.getElementById("demo-branch-btn");
+if (demoBranchBtn) demoBranchBtn.addEventListener("click", function(){ if (typeof exportBranchSnapshot === "function") exportBranchSnapshot(); });
 var demoScrubber = document.getElementById("demo-scrubber");
 if (demoScrubber) demoScrubber.addEventListener("input", function(){ stopDemoPlay(); renderDemoFrame(Number(demoScrubber.value || 0)); });
 if (/[?&]demo=1\b/.test(location.search)) setDemoMode(true);

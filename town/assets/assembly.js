@@ -2,6 +2,7 @@ import * as anchors from './anchors.js';
 import { PALETTE, RESIDENT_META, getResidentName } from './palette.js';
 import * as skyMod from './sky_dome.js';
 import * as lightMod from './lighting.js';
+import { applyDuskSun } from './lighting.js';
 import { buildValleyTerrain } from './terrain.js';
 import * as mtnMod from './mountains.js';
 import * as waterMod from './river_water.js';
@@ -163,7 +164,31 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   nodes.n_gen = { id: 'n_gen', label: '山脊发电机', group: generator.group, position: generator.group.position };
 
   const fx = 3.6, fz = anchors.getRiverCenterZ(fx);
-  nodes.n_ford = { id: 'n_ford', label: '易淹浅滩渡口', position: { x: fx, y: waterY, z: fz } };
+  const fordGroup = new THREE.Group();
+  fordGroup.name = 'ford_pick_group';
+  fordGroup.position.set(fx, waterY, fz);
+  if (typeof THREE.Mesh === 'function' && typeof THREE.MeshStandardMaterial === 'function') {
+    if (typeof THREE.PlaneGeometry === 'function') {
+      const fPlaneG = new THREE.PlaneGeometry(2.6, 2.2);
+      const fPlaneM = new THREE.MeshStandardMaterial({ color: '#8aa2a8', transparent: true, opacity: 0.01, depthWrite: false, roughness: 1, metalness: 0 });
+      const fPlane = new THREE.Mesh(fPlaneG, fPlaneM);
+      fPlane.rotation.x = -Math.PI * 0.5;
+      fPlane.position.y = 0.04;
+      fordGroup.add(fPlane);
+      disposables.push(fPlaneG, fPlaneM);
+    }
+    if (typeof THREE.BoxGeometry === 'function') {
+      const fPostG = new THREE.BoxGeometry(0.12, 0.72, 0.12);
+      const fPostM = new THREE.MeshStandardMaterial({ color: '#7d5a3b', roughness: 0.85, metalness: 0 });
+      const fPost = new THREE.Mesh(fPostG, fPostM);
+      fPost.position.set(0.95, 0.36, 0.85);
+      fordGroup.add(fPost);
+      disposables.push(fPostG, fPostM);
+    }
+  }
+  scene?.add?.(fordGroup);
+  disposables.push(fordGroup);
+  nodes.n_ford = { id: 'n_ford', label: '易淹浅滩渡口', group: fordGroup, position: fordGroup.position };
 
   // Plaza notice board anchored explicitly on south bank matching NODE_POS.n_plaza (0, 3.4)
   const plazaBoard = reg(safeCall(buildPlazaBoard, THREE, scene, { id: 'n_plaza', x: 0, z: 3.4 }));
@@ -171,6 +196,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     nodes.n_plaza = { id: 'n_plaza', label: '公告广场', group: plazaBoard.group, position: plazaBoard.group.position };
   }
   const setNoticeTexture = (texOrCanvas) => plazaBoard?.setNoticeTexture?.(texOrCanvas);
+  const setNoticeData = (data) => plazaBoard?.setNoticeData?.(data);
 
   // 3. Bridge spanning curved river at x = -2.2
   const bx = -2.2, bz = anchors.getRiverCenterZ(bx);
@@ -187,6 +213,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     if (rail) { bridge.add(rail); disposables.push(railRes); }
   }
   scene?.add?.(bridge);
+  nodes.n_bridge = { id: 'n_bridge', label: '窄木桥', group: bridge, position: bridge.position };
 
   const rippleSpots = [
     { x: bx, z: bz - bw * 0.28 },
@@ -232,6 +259,9 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
 
   const setDusk = (f) => {
     atmoState.dusk = Boolean(f);
+    const dRes = safeCall(applyDuskSun, lights, atmoState.dusk);
+    if (dRes && Number.isFinite(dRes.targetWinEmissive)) setWindowEmissive(dRes.targetWinEmissive);
+    plazaBoard?.setDusk?.(atmoState.dusk);
     atmoPack?.setState?.(atmoState);
   };
 
@@ -288,6 +318,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   const setInfraOk = (ok = true) => {
     atmoState.blackout = !ok;
     generator?.setStatus?.(Boolean(ok));
+    plazaBoard?.setInfraOk?.(Boolean(ok));
     for (let i = 0; i < lanterns.length; i++) lanterns[i]?.setLit?.(!atmoState.blackout);
     syncMode();
   };
@@ -330,7 +361,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   void PALETTE; void RESIDENT_META; void getResidentName;
   return {
     residents, idleSway, walkBob, treeSway, rain, leaves, lanternSway,
-    atmoPack, plazaBoard, setNoticeTexture, setDusk, getAtmoState,
+    atmoPack, plazaBoard, setNoticeTexture, setNoticeData, setDusk, getAtmoState,
     nodes, bridge, water, foam, generator, grass, lights, smoke, ripples,
     nodeClearance, sampleGroundY: anchors.sampleGroundY,
     setWindowEmissive, update, setRiverLevel, setInfraOk, dispose,

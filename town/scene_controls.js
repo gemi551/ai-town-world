@@ -31,8 +31,8 @@
       var cy = Math.cos(yaw);
       var sy = Math.sin(yaw);
       var s = Math.max(0.015, (t3d.tDist || 22) * 0.0016);
-      t3d.tLookX = clamp((t3d.tLookX || 0) + (-mx * cy - my * sy) * s, -32, 32);
-      t3d.tLookZ = clamp((t3d.tLookZ || 0) + (mx * sy - my * cy) * s, -32, 32);
+      t3d.tLookX = clamp((t3d.tLookX || 0) + (-mx * cy - my * sy) * s, -40, 40);
+      t3d.tLookZ = clamp((t3d.tLookZ || 0) + (mx * sy - my * cy) * s, -40, 40);
     }
 
     function endPointer(e) {
@@ -156,8 +156,8 @@
       var r = k === "d" || k === "D" || k === "ArrowRight" ? 1 : (k === "a" || k === "A" || k === "ArrowLeft" ? -1 : 0);
       if (!f && !r) return;
       var s = 1.6, yaw = t3d.tYaw || 0, cy = Math.cos(yaw), sy = Math.sin(yaw);
-      t3d.tLookX = clamp((t3d.tLookX || 0) + (-sy * f + cy * r) * s, -32, 32);
-      t3d.tLookZ = clamp((t3d.tLookZ || 0) + (-cy * f - sy * r) * s, -32, 32);
+      t3d.tLookX = clamp((t3d.tLookX || 0) + (-sy * f + cy * r) * s, -40, 40);
+      t3d.tLookZ = clamp((t3d.tLookZ || 0) + (-cy * f - sy * r) * s, -40, 40);
     }
 
     function onResize() {

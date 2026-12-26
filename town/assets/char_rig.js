@@ -104,17 +104,35 @@ export function createCharRig(THREE, residentId = 'c_ye', opts = {}) {
 
   const phase = opts.phase ?? [...String(residentId)].reduce((a, c) => a + c.charCodeAt(0), 0) * 0.37;
 
-  const setMood = (m) => {
-    brows.setMood?.(m);
-    eyes?.setMood?.(m);
-    root.userData.mood = m;
+  root.userData.mood = typeof opts.mood === 'string' && opts.mood.trim() ? opts.mood.trim().toLowerCase() : 'neutral';
+
+  const setMood = (m = 'neutral') => {
+    const next = typeof m === 'string' && m.trim() ? m.trim().toLowerCase() : 'neutral';
+    if (root.userData.mood === next) return next;
+    brows?.setMood?.(next);
+    eyes?.setMood?.(next);
+    root.userData.mood = next;
+    return next;
   };
 
   const update = (t = 0, speed = 0) => {
     const amp = Math.min(1, Math.max(0, speed / 1.4));
-    body.position.y = hipY + Math.sin(t * 2.1 + phase) * 0.012 + Math.abs(Math.sin(t * 6.4 + phase)) * 0.026 * amp;
-    head.rotation.y = Math.sin(t * 0.9 + phase) * 0.045;
-    head.rotation.x = Math.sin(t * 1.4 + phase) * 0.02;
+    const mood = root.userData.mood || 'neutral';
+    let breathFreq = 2.1, bodyLeanX = 0, bodySwayZ = 0, headPitchBias = 0, headYawExtra = 0;
+    if (mood === 'happy') {
+      breathFreq = 2.3; bodySwayZ = Math.sin(t * 2.4 + phase) * 0.032; headPitchBias = -0.055;
+    } else if (mood === 'anxious') {
+      breathFreq = 3.2; bodyLeanX = 0.05; headPitchBias = 0.03; headYawExtra = Math.sin(t * 1.9 + phase) * 0.03;
+    } else if (mood === 'alert') {
+      breathFreq = 2.4; bodyLeanX = -0.035; headPitchBias = -0.045; headYawExtra = Math.sin(t * 0.75 + phase) * 0.09;
+    } else if (mood === 'angry') {
+      breathFreq = 2.8; bodyLeanX = 0.065; headPitchBias = 0.05;
+    }
+    body.position.y = hipY + Math.sin(t * breathFreq + phase) * 0.012 + Math.abs(Math.sin(t * 6.4 + phase)) * 0.026 * amp;
+    body.rotation.x = bodyLeanX;
+    body.rotation.z = bodySwayZ;
+    head.rotation.y = Math.sin(t * 0.9 + phase) * 0.045 + headYawExtra;
+    head.rotation.x = Math.sin(t * 1.4 + phase) * 0.02 + headPitchBias;
 
     const swing = Math.sin(t * 6.4 + phase) * 0.42 * amp;
     if (legL) legL.rotation.x = swing;

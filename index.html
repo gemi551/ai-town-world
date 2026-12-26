@@ -176,26 +176,40 @@
       el.textContent = text;
       el.className = "status-pill" + (cls ? " " + cls : "");
     }
+    async function fetchWithTimeout(url, opts, timeoutMs) {
+      var ms = timeoutMs || 8000;
+      var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var tid = ctrl ? setTimeout(function() { ctrl.abort(); }, ms) : null;
+      try {
+        var o = Object.assign({}, opts || {});
+        if (ctrl && !o.signal) o.signal = ctrl.signal;
+        return await fetch(url, o);
+      } finally {
+        if (tid) clearTimeout(tid);
+      }
+    }
     async function loadPortalStatus() {
       try {
-        var r = await fetch("https://roundtable.valege.cc.cd/api/health", { cache: "no-store", mode: "cors" });
+        var r = await fetchWithTimeout("https://roundtable.valege.cc.cd/api/health", { cache: "no-store", mode: "cors" }, 8000);
         if (!r.ok) throw new Error("HTTP " + r.status);
         var h = await r.json();
         setPill("rt-status-pill", "在线", "ok");
         setPill("rt-auth-pill", h.auth_configured ? "auth: 已配置" : "auth: 待设密钥", h.auth_configured ? "ok" : "warn");
       } catch (e) {
-        setPill("rt-status-pill", "状态不可达", "warn");
+        var isTimeout = e && (e.name === "AbortError" || /abort/i.test(String(e.message || "")));
+        setPill("rt-status-pill", isTimeout ? "连接超时 (8s)" : "状态不可达", "warn");
         setPill("rt-auth-pill", "auth: 未知", "");
       }
       try {
-        var w = await fetch("https://town.valege.cc.cd/api/world", { cache: "no-store", mode: "cors" });
+        var w = await fetchWithTimeout("https://town.valege.cc.cd/api/world", { cache: "no-store", mode: "cors" }, 8000);
         if (!w.ok) throw new Error("HTTP " + w.status);
         var d = await w.json();
         var rl = Number(d.river_level || 0);
         setPill("town-status-pill", "在线", "ok");
         setPill("town-river-pill", "river_level: " + rl + (rl >= 1 ? " (涨水)" : ""), rl >= 1 ? "err" : "ok");
       } catch (e) {
-        setPill("town-status-pill", "状态不可达", "warn");
+        var isTimeoutW = e && (e.name === "AbortError" || /abort/i.test(String(e.message || "")));
+        setPill("town-status-pill", isTimeoutW ? "连接超时 (8s)" : "状态不可达", "warn");
         setPill("town-river-pill", "river_level: --", "");
       }
     }

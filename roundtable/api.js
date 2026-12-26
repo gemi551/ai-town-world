@@ -216,6 +216,7 @@ function mergeUniqueMessages(baseMsgs, apiMsgs, localMsgs) {
   return out;
 }
 
+function _rtFallbackUtcMs(v){if(v==null||v==="")return NaN;if(typeof v==="number")return isFinite(v)?v:NaN;var s=String(v).trim();if(!s)return NaN;if(!/(Z|[+-]\d{2}:?\d{2})$/i.test(s))s=s.replace(" ","T")+"Z";var t=Date.parse(s);return isFinite(t)?t:NaN;}
 function mergeDebatesBoard(base, ov) {
   var b = base ? JSON.parse(JSON.stringify(base)) : defaultSkeletonBoard();
   var o = ov || emptyLocalOverlay();
@@ -234,7 +235,8 @@ function mergeDebatesBoard(base, ov) {
   var leases = o.leases || {};
   var residents = (Array.isArray(b.residents) ? b.residents : defaultSkeletonBoard().residents).map(function(r) {
     var l = leases[r.role];
-    var alive = l && l.lease_until && new Date(l.lease_until).getTime() > nowMs;
+    var lMs = l && l.lease_until ? (typeof parseUtcMs === "function" ? parseUtcMs(l.lease_until) : _rtFallbackUtcMs(l.lease_until)) : NaN;
+    var alive = isFinite(lMs) && lMs > nowMs;
     return Object.assign({}, r, alive ? { lease_card_id: l.card_id, lease_until: l.lease_until, status: "thinking" } : { lease_card_id: null, lease_until: null });
   });
   return {

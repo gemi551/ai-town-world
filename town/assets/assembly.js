@@ -48,7 +48,7 @@ function safeCall(fn, ...args) {
 
 const HOUSE_SPECS = [
   { id: 'n_house_a', label: '树影小屋', x: -7.8, z: -4.8, w: 4.2, d: 3.4, h: 2.35, rotY: 0.42, roof: '#8f4f3c', chimney: true },
-  { id: 'n_house_b', label: '溪边民居', x: -1.4, z: -7.2, w: 4.4, d: 3.6, h: 2.45, rotY: 0.08, roof: '#7c5340', chimney: true },
+  { id: 'n_house_b', label: '溪边民居', x: 2.0, z: -7.2, w: 4.4, d: 3.6, h: 2.45, rotY: 0.08, roof: '#7c5340', chimney: true },
   { id: 'n_house_c', label: '南坡小筑', x: 7.4, z: -4.2, w: 4.0, d: 3.3, h: 2.3, rotY: -0.45, roof: '#985c42', chimney: false },
   { id: 'n_granary', label: '北岭粮仓', x: -8.6, z: 7.4, w: 4.8, d: 3.8, h: 2.7, rotY: 2.85, roof: '#6f5c43', chimney: false },
   { id: 'n_mill', label: '水车作坊', x: 5.8, z: 7.8, w: 4.6, d: 3.5, h: 2.6, rotY: -2.65, roof: '#5e564a', chimney: true },

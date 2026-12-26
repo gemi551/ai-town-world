@@ -294,6 +294,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     const dRes = safeCall(applyDuskSun, lights, atmoState.dusk);
     if (dRes && Number.isFinite(dRes.targetWinEmissive)) setWindowEmissive(dRes.targetWinEmissive);
     plazaBoard?.setDusk?.(atmoState.dusk);
+    sky?.setDusk?.(atmoState.dusk);
     atmoPack?.setState?.(atmoState);
   };
 

@@ -50,7 +50,7 @@
   <div class="hud-g">
     <button type="button" class="pill" id="pal-morning">晨</button>
     <button type="button" class="pill active" id="pal-dusk">暮</button>
-    <button type="button" class="pill" id="pal-night">夜</button>
+    <button type="button" class="pill" id="pal-night">夜</button><span class="weather-group" role="group" aria-label="天气光影预设"><button type="button" class="pill weather-pill active" data-weather="晴晨" aria-pressed="true">晴晨</button><button type="button" class="pill weather-pill" data-weather="暴雨" aria-pressed="false">暴雨</button><button type="button" class="pill weather-pill" data-weather="停电夜" aria-pressed="false">停电夜</button></span>
     <button type="button" class="pill" id="demo-toggle-btn" aria-pressed="false" title="在实时世界与离线 60s 剧本回放之间切换">实时 / 剧本回放</button>
     <button type="button" class="pill" id="rules-toggle" aria-expanded="false" aria-controls="rules-panel" title="查看小镇规则与当前状态">规则 R1-R3</button>
     <button type="button" class="pill" id="t-reset-cam" title="复位镜头视角（快捷键 R）" aria-label="复位镜头视角">复位视角 (R)</button>
@@ -136,6 +136,7 @@
     <div class="toast" id="signpost-toast" role="status" aria-live="polite"></div>
     <ul class="sub-list" id="signpost-list"><li class="sub-empty">暂无自定义路牌（仅本地沙盒生效）</li></ul>
   </div>
+  <div class="snap-box" id="snap-box" role="region" aria-label="剧本快照导出与导入"><div class="sp-head"><span>剧本快照（离线 JSON）</span><span>v1</span></div><div class="row2"><button type="button" class="sec" id="snap-export-btn">导出剧本快照</button><button type="button" class="sec" id="snap-import-btn">导入剧本快照</button></div><div class="toast" id="snap-toast" role="status" aria-live="polite"></div><div class="snap-modal" id="snap-modal" role="dialog" aria-label="导入剧本快照" hidden><div class="sp-head"><span>粘贴或选择快照 JSON</span><button type="button" class="pill qa-close" id="snap-close-btn" aria-label="关闭导入框">×</button></div><input type="file" id="snap-file-input" accept=".json,application/json" aria-label="选择快照 JSON 文件" /><textarea id="snap-json-input" rows="4" placeholder='{"version":1,"seed":"storm_flood","frame_idx":0,"weather_preset":"暴雨","signposts":{},"plan_steps":[]}'></textarea><button type="button" class="act" id="snap-apply-btn">校验并导入</button></div></div>
   <input id="t-key" type="password" autocomplete="off" placeholder="粘贴 MCP_API_KEY 后即可操作" />
   <div class="row2" style="margin-top:4px;"><button type="button" class="sec" id="t-save-key">保存密钥</button><button type="button" class="sec" id="t-clear-key">清除</button></div>
   <div class="toast" id="t-key-toast" role="status" aria-live="polite"></div>
@@ -185,6 +186,7 @@
 <script src="./api.js"></script>
 <script src="./planner.js"></script>
 <script src="./fx.js"></script>
+<script src="./panels.js"></script>
 <script src="./scene.js"></script>
 <script src="./app.js"></script>
 </body>

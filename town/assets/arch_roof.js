@@ -1,6 +1,7 @@
 // ARC-03: Pitched tiled roof with overhanging thick slabs and pale timber soffit
 import { makeRoofTex, makeWoodTex } from './textures.js';
 import { PALETTE } from './palette.js';
+import { mergeStaticGeos } from './merge_geo.js';
 
 function cloneTexWithRepeat(tex, rx, ry) {
   if (!tex || typeof tex.clone !== 'function') return tex || undefined;
@@ -72,61 +73,99 @@ export function buildPitchedRoof(
   const soffitGeo = new THREE.BoxGeometry(totalW - 0.04, 0.045, overhang + 0.08);
   const fasciaGeo = new THREE.BoxGeometry(totalW + 0.02, slabT + 0.02, 0.045);
   const bargeGeo = new THREE.BoxGeometry(0.05, slabT + 0.05, slopeLen);
+  const ridgeGeo = new THREE.BoxGeometry(totalW + 0.06, 0.12, 0.22);
 
-  // Two thick tilted roof slabs with pale timber soffit & fascia trim
+  const slabItems = [];
+  const soffitItems = [];
   for (const s of [-1, 1]) {
-    const slab = new THREE.Mesh(slabGeo, slabMat);
-    slab.name = s > 0 ? 'roof_slab_front' : 'roof_slab_back';
-    slab.position.set(0, roofH * 0.5 + ny * slabT * 0.5 - slabT * 0.25, s * (halfSpan * 0.5 + nz * slabT * 0.5));
-    slab.rotation.x = s * angle;
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    group.add(slab);
-
-    const soffit = new THREE.Mesh(soffitGeo, soffitMat);
-    soffit.name = s > 0 ? 'roof_soffit_front' : 'roof_soffit_back';
-    soffit.position.set(0, 0.03, s * (d * 0.5 + overhang * 0.5 - 0.02));
-    soffit.castShadow = true;
-    soffit.receiveShadow = true;
-    group.add(soffit);
-
-    const fascia = new THREE.Mesh(fasciaGeo, soffitMat);
-    fascia.name = s > 0 ? 'roof_fascia_front' : 'roof_fascia_back';
-    fascia.position.set(0, slabT * 0.32, s * (halfSpan + 0.01));
-    fascia.castShadow = true;
-    fascia.receiveShadow = true;
-    group.add(fascia);
-
-    // Gable end bargeboard trim on both ±X overhangs
+    slabItems.push({
+      name: s > 0 ? 'roof_slab_front' : 'roof_slab_back',
+      geo: slabGeo,
+      x: 0,
+      y: roofH * 0.5 + ny * slabT * 0.5 - slabT * 0.25,
+      z: s * (halfSpan * 0.5 + nz * slabT * 0.5),
+      rx: s * angle,
+      dispose: false,
+    });
+    soffitItems.push({
+      name: s > 0 ? 'roof_soffit_front' : 'roof_soffit_back',
+      geo: soffitGeo,
+      x: 0,
+      y: 0.03,
+      z: s * (d * 0.5 + overhang * 0.5 - 0.02),
+      rx: 0,
+      dispose: false,
+    });
+    soffitItems.push({
+      name: s > 0 ? 'roof_fascia_front' : 'roof_fascia_back',
+      geo: fasciaGeo,
+      x: 0,
+      y: slabT * 0.32,
+      z: s * (halfSpan + 0.01),
+      rx: 0,
+      dispose: false,
+    });
     for (const ex of [-1, 1]) {
-      const barge = new THREE.Mesh(bargeGeo, soffitMat);
-      barge.name = `roof_barge_${ex > 0 ? 'e' : 'w'}_${s > 0 ? 'f' : 'b'}`;
-      barge.position.set(
-        ex * (totalW * 0.5 + 0.01),
-        roofH * 0.5 + ny * slabT * 0.45 - slabT * 0.25,
-        s * (halfSpan * 0.5 + nz * slabT * 0.45)
-      );
-      barge.rotation.x = s * angle;
-      barge.castShadow = true;
-      barge.receiveShadow = true;
-      group.add(barge);
+      soffitItems.push({
+        name: `roof_barge_${ex > 0 ? 'e' : 'w'}_${s > 0 ? 'f' : 'b'}`,
+        geo: bargeGeo,
+        x: ex * (totalW * 0.5 + 0.01),
+        y: roofH * 0.5 + ny * slabT * 0.45 - slabT * 0.25,
+        z: s * (halfSpan * 0.5 + nz * slabT * 0.45),
+        rx: s * angle,
+        dispose: false,
+      });
+    }
+  }
+  const ridgeItems = [{
+    name: 'roof_ridge_cap',
+    geo: ridgeGeo,
+    x: 0,
+    y: roofH + slabT * 0.18,
+    z: 0,
+    rx: 0,
+    dispose: false,
+  }];
+
+  const geos = [slabGeo, soffitGeo, fasciaGeo, bargeGeo, ridgeGeo];
+  const mergedGeos = [];
+  const buckets = [
+    ['roof_slab_merged', slabItems, slabMat],
+    ['roof_soffit_merged', soffitItems, soffitMat],
+    ['roof_ridge_merged', ridgeItems, ridgeMat],
+  ];
+
+  const merged = buckets.map(([, items]) => mergeStaticGeos(THREE, items));
+  if (merged.every(Boolean)) {
+    for (let i = 0; i < buckets.length; i++) {
+      const m = new THREE.Mesh(merged[i], buckets[i][2]);
+      m.name = buckets[i][0];
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+      mergedGeos.push(merged[i]);
+    }
+  } else {
+    for (let i = 0; i < merged.length; i++) merged[i]?.dispose?.();
+    for (let i = 0; i < buckets.length; i++) {
+      const [, items, mat] = buckets[i];
+      for (const it of items) {
+        const m = new THREE.Mesh(it.geo, mat);
+        m.name = it.name;
+        m.position.set(it.x, it.y, it.z);
+        if (it.rx) m.rotation.x = it.rx;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        group.add(m);
+      }
     }
   }
 
-  // Ridge cap beam sealing seam at peak y = roofH
-  const ridgeGeo = new THREE.BoxGeometry(totalW + 0.06, 0.12, 0.22);
-  const ridge = new THREE.Mesh(ridgeGeo, ridgeMat);
-  ridge.name = 'roof_ridge_cap';
-  ridge.position.set(0, roofH + slabT * 0.18, 0);
-  ridge.castShadow = true;
-  ridge.receiveShadow = true;
-  group.add(ridge);
-
-  const geos = [slabGeo, soffitGeo, fasciaGeo, bargeGeo, ridgeGeo];
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (let i = 0; i < mergedGeos.length; i++) mergedGeos[i].dispose?.();
     for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
     slabMat.dispose?.();
     ridgeMat.dispose?.();

@@ -1,18 +1,19 @@
-// Roundtable — API constants, read-only guard, rtPost(), backoff polling, health checks & 3D loader
+// Roundtable — Static debates.json + localStorage direct posting (zero MCP required)
 const RT_API = "https://roundtable.valege.cc.cd";
-const POLL_BASE_MS = 3000;
-const POLL_MAX_MS = 30000;
+const RT_LOCAL_KEY = "ai_town_rt_local_v1";
+const POLL_BASE_MS = 15000;
+const POLL_MAX_MS = 60000;
 const FETCH_TIMEOUT_MS = 8000;
 var pollDelayMs = POLL_BASE_MS;
 var rtInFlight = false;
 var lastSyncAt = 0;
 var rtOffline = (typeof navigator !== "undefined" && navigator.onLine === false);
+var expandedCardIds = new Set();
+var lastExpandedCardId = null;
+var rtStaticBase = null;
+
 function classifyErr(status, err, fallback){
   if (err && (err.name === "AbortError" || /abort/i.test(String(err.message || "")))) return "请求超时 8s";
-  if (status === 401) return "密钥缺失或无效";
-  if (status === 409) return "租约或状态冲突";
-  if (status === 429) return "冷却中或触发限流";
-  if (status === 503) return "后端暂不可用";
   if (status) return "HTTP " + status + (fallback ? " · " + fallback : "");
   return fallback || (err && err.message) || "网络错误";
 }
@@ -21,64 +22,199 @@ function updateRtSyncBadge(){
   if (!ss) return;
   if (rtOffline) {
     ss.classList.add("stale");
-    ss.textContent = lastSyncAt ? ("网络已离线 · 上次同步 " + fmtTime(new Date(lastSyncAt).toISOString())) : "网络已离线";
+    ss.textContent = "离线 · 本地存储读写就绪";
     return;
   }
   if (!lastSyncAt) return;
-  var stale = (Date.now() - lastSyncAt) > 15000;
-  ss.classList.toggle("stale", stale);
-  ss.textContent = "上次同步 " + fmtTime(new Date(lastSyncAt).toISOString()) + " · seq #" + lastSeq;
+  ss.classList.remove("stale");
+  ss.textContent = "本地直写就绪 · 更新 " + fmtTime(new Date(lastSyncAt).toISOString()) + " · seq #" + lastSeq;
 }
-var rtAuthConfigured = null;
-var expandedCardIds = new Set();
-var lastExpandedCardId = null;
-function applyRtAuthGuard(isConfigured){
-  rtAuthConfigured = Boolean(isConfigured);
-  var box = document.getElementById("rt-readonly-box");
-  if (box) box.classList.toggle("show", rtAuthConfigured === false);
+function applyRtAuthGuard(){
   var btns = document.querySelectorAll(".rt-write-btn");
   for (var i = 0; i < btns.length; i++) {
-    if (rtAuthConfigured === false) {
-      btns[i].disabled = true;
-      btns[i].title = "服务端未配置 MCP_API_KEY，当前为只读模式";
-    } else if (btns[i].getAttribute("aria-busy") !== "true") {
+    if (btns[i].getAttribute("aria-busy") !== "true") {
       btns[i].disabled = false;
       btns[i].title = "";
     }
   }
 }
 async function withBtnLock(btn, fn){
-  if (rtAuthConfigured === false && btn && btn.classList && btn.classList.contains("rt-write-btn")) return null;
   if (btn && btn.disabled) return null;
   if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
   try {
     return await fn();
   } finally {
     if (btn) {
-      btn.disabled = (rtAuthConfigured === false && btn.classList && btn.classList.contains("rt-write-btn"));
+      btn.disabled = false;
       btn.removeAttribute("aria-busy");
     }
   }
 }
-async function rtPost(path, payload){
-  if (rtAuthConfigured === false) {
-    return { ok: false, status: 503, data: {}, errorMsg: "只读模式：服务端尚未在 Cloudflare Worker Secrets 配置 MCP_API_KEY" };
-  }
+function emptyLocalOverlay(){
+  return { cards: [], messages: [], dissents: [], leases: {}, stage_overrides: {} };
+}
+function loadLocalOverlay(){
   try {
-    var r = await fetchWithTimeout(RT_API + path, {
-      method: "POST",
-      mode: "cors",
-      headers: authHeaders(),
-      body: JSON.stringify(payload || {})
-    });
-    var o = await r.json().catch(function(){ return {}; });
-    if (!r.ok) {
-      return { ok: false, status: r.status, data: o, errorMsg: classifyErr(r.status, null, o.message || o.error || "拒绝") };
-    }
-    return { ok: true, status: r.status, data: o, errorMsg: "" };
-  } catch (err) {
-    return { ok: false, status: 0, data: {}, errorMsg: classifyErr(0, err, "") };
+    var raw = localStorage.getItem(RT_LOCAL_KEY);
+    if (!raw) return emptyLocalOverlay();
+    var p = JSON.parse(raw);
+    if (!p || typeof p !== "object") return emptyLocalOverlay();
+    return {
+      cards: Array.isArray(p.cards) ? p.cards : [],
+      messages: Array.isArray(p.messages) ? p.messages : [],
+      dissents: Array.isArray(p.dissents) ? p.dissents : [],
+      leases: (p.leases && typeof p.leases === "object") ? p.leases : {},
+      stage_overrides: (p.stage_overrides && typeof p.stage_overrides === "object") ? p.stage_overrides : {}
+    };
+  } catch (e) {
+    return emptyLocalOverlay();
   }
+}
+function saveLocalOverlay(ov){
+  try { localStorage.setItem(RT_LOCAL_KEY, JSON.stringify(ov)); } catch (e) {}
+}
+function clearLocalOverlay(){
+  try { localStorage.removeItem(RT_LOCAL_KEY); } catch (e) {}
+}
+function defaultSkeletonBoard(){
+  return {
+    ok: true,
+    latest_seq: 0,
+    morning_report: {
+      fixed: "静态 debates.json 未加载，已启用本地空白画布",
+      stopped: "无密钥模式：可直接发言、异议、抢租约与流转",
+      "budget_and_confidence": "localStorage 本地即时持久化"
+    },
+    residents: [
+      { role: "laozhou", display_name: "老周", status: "waiting" },
+      { role: "aye", display_name: "阿野", status: "waiting" },
+      { role: "xiaoqing", display_name: "小晴", status: "waiting" },
+      { role: "observer", display_name: "主持人", status: "waiting" },
+      { role: "qa_reviewer", display_name: "验收官", status: "waiting" }
+    ],
+    cards: [],
+    messages: [],
+    dissents: []
+  };
+}
+function mergeDebatesBoard(base, ov){
+  var b = base ? JSON.parse(JSON.stringify(base)) : defaultSkeletonBoard();
+  var o = ov || emptyLocalOverlay();
+  var cards = (Array.isArray(b.cards) ? b.cards : []).concat(o.cards || []);
+  var messages = (Array.isArray(b.messages) ? b.messages : []).concat(o.messages || []);
+  var dissents = (Array.isArray(b.dissents) ? b.dissents : []).concat(o.dissents || []);
+  var stageOv = o.stage_overrides || {};
+  cards.forEach(function(c){
+    if (c && stageOv[c.id]) Object.assign(c, stageOv[c.id]);
+    c.reply_count = messages.filter(function(m){ return m && m.card_id === c.id; }).length;
+    if (!c.max_replies) c.max_replies = 30;
+  });
+  var maxSeq = Number(b.latest_seq || 0);
+  messages.forEach(function(m){ if (m && Number(m.seq || 0) > maxSeq) maxSeq = Number(m.seq || 0); });
+  var nowMs = Date.now();
+  var leases = o.leases || {};
+  var residents = (Array.isArray(b.residents) ? b.residents : defaultSkeletonBoard().residents).map(function(r){
+    var l = leases[r.role];
+    var alive = l && l.lease_until && new Date(l.lease_until).getTime() > nowMs;
+    return Object.assign({}, r, alive ? { lease_card_id: l.card_id, lease_until: l.lease_until, status: "thinking" } : { lease_card_id: null, lease_until: null });
+  });
+  return {
+    ok: true,
+    latest_seq: maxSeq,
+    morning_report: b.morning_report || defaultSkeletonBoard().morning_report,
+    residents: residents,
+    cards: cards,
+    messages: messages,
+    dissents: dissents
+  };
+}
+async function rtPost(path, payload){
+  var p = payload || {};
+  var ov = loadLocalOverlay();
+  var base = rtStaticBase || defaultSkeletonBoard();
+  var merged = mergeDebatesBoard(base, ov);
+  if (path === "/api/board/reply") {
+    var idem = p.idempotency_key;
+    if (idem && ov.messages.some(function(m){ return m.idempotency_key === idem; })) {
+      return { ok: true, status: 200, data: { duplicate: true }, errorMsg: "" };
+    }
+    var msg = {
+      seq: Number(merged.latest_seq || 0) + 1,
+      card_id: p.card_id || (merged.cards[0] && merged.cards[0].id) || "rt-loc-1",
+      role: p.role || "observer",
+      author: p.author || p.role || "主持人",
+      kind: p.kind || "debate",
+      content: String(p.content || "").trim(),
+      raw_code: p.raw_code || "",
+      idempotency_key: idem || "",
+      created_at: new Date().toISOString()
+    };
+    ov.messages.push(msg);
+    saveLocalOverlay(ov);
+    return { ok: true, status: 200, data: { message: msg }, errorMsg: "" };
+  }
+  if (path === "/api/dissent") {
+    var dis = {
+      id: "d-loc-" + Date.now().toString(36),
+      card_id: p.card_id || (merged.cards[0] && merged.cards[0].id) || "rt-loc-1",
+      author: p.author || "主持人",
+      base_sha: String(p.base_sha || "local").slice(0, 20),
+      anchor: String(p.anchor || "ui").slice(0, 40),
+      content: String(p.content || "").trim(),
+      status: "active",
+      weight: 1
+    };
+    ov.dissents.push(dis);
+    saveLocalOverlay(ov);
+    return { ok: true, status: 200, data: { dissent: dis }, errorMsg: "" };
+  }
+  if (path === "/api/lease/claim") {
+    var ttl = Number(p.ttl_seconds || 90);
+    var until = new Date(Date.now() + ttl * 1000).toISOString();
+    var role = p.resident || "observer";
+    ov.leases[role] = { card_id: p.card_id || "", lease_until: until, pending_patch_id: p.pending_patch_id || "" };
+    if (p.card_id && p.pending_patch_id) {
+      ov.stage_overrides[p.card_id] = Object.assign({}, ov.stage_overrides[p.card_id] || {}, { pending_patch_id: p.pending_patch_id });
+    }
+    saveLocalOverlay(ov);
+    return { ok: true, status: 200, data: { lease_until: until }, errorMsg: "" };
+  }
+  if (path === "/api/lease/release") {
+    var relRole = p.resident || "observer";
+    delete ov.leases[relRole];
+    saveLocalOverlay(ov);
+    return { ok: true, status: 200, data: { released: true }, errorMsg: "" };
+  }
+  if (path.indexOf("/api/cards/") === 0 && path.slice(-6) === "/stage") {
+    var cid = decodeURIComponent(path.slice("/api/cards/".length, -6));
+    var patch = { stage: p.stage, confidence_label: p.confidence_label, test_mutated: Number(p.test_mutated || 0) };
+    if (p.verdict) patch.verdict = String(p.verdict).slice(0, 18);
+    if (p.base_sha) patch.base_sha = String(p.base_sha).slice(0, 20);
+    if (p.raw_code) patch.raw_code = String(p.raw_code).slice(0, 40);
+    ov.stage_overrides[cid] = Object.assign({}, ov.stage_overrides[cid] || {}, patch);
+    saveLocalOverlay(ov);
+    return { ok: true, status: 200, data: { card_id: cid, updated: true }, errorMsg: "" };
+  }
+  if (path === "/api/board/card") {
+    var newCard = {
+      id: "rt-loc-" + Date.now().toString(36).slice(-5),
+      title: String(p.title || "未命名议题").trim(),
+      stage: p.stage || "claim",
+      confidence_label: "真绿",
+      verdict: "待定",
+      base_sha: "local",
+      test_mutated: 0,
+      raw_code: "LOCAL:NEW_CARD",
+      unresolved_dissent: String(p.unresolved_dissent || "").trim(),
+      confidence_note: "本地新建议题（localStorage）",
+      reply_count: 0,
+      max_replies: Number(p.max_replies || 30)
+    };
+    ov.cards.push(newCard);
+    saveLocalOverlay(ov);
+    return { ok: true, status: 200, data: { card: newCard }, errorMsg: "" };
+  }
+  return { ok: false, status: 400, data: {}, errorMsg: "未知本地动作：" + path };
 }
 var rtReducedMotionMQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 var rtReducedMotion = !!(rtReducedMotionMQ && rtReducedMotionMQ.matches);
@@ -97,7 +233,6 @@ async function fetchWithTimeout(url, opts, timeoutMs){
     if (tid) clearTimeout(tid);
   }
 }
-var STORAGE_KEY = "ai_town_mcp_api_key";
 var SEAT_KEY = "ai_town_roundtable_seat";
 var STEP_DEFS = [{key:"claim",label:"抢话"},{key:"debate",label:"互怼"},{key:"patch",label:"改码"},{key:"verify",label:"验货"},{key:"done",label:"结案/熔断"}];
 var KIND_LABEL = {debate:"辩论",dissent:"异议",rumor:"传言冷却",patch_proposal:"补丁提案",verify_result:"验货结果"};
@@ -110,9 +245,6 @@ var seatFilter = "all";
 var lastBoardData = null;
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
-function getSavedKey(){try{return sessionStorage.getItem(STORAGE_KEY)||"";}catch(e){return "";}}
-function authHeaders(){var h={"Content-Type":"application/json"};var k=getSavedKey();if(k)h["Authorization"]="Bearer "+k;return h;}
-
 function scheduleNextPoll(){
   stopPoll();
   if (!pollEnabled || document.hidden || rtOffline) return;
@@ -122,95 +254,45 @@ function scheduleNextPoll(){
     scheduleNextPoll();
   }, pollDelayMs);
 }
-async function fetchBoard(){
-  if (document.hidden || rtOffline) return;
+async function loadStaticDebates(){
   try {
-    var r = await fetchWithTimeout(RT_API + "/api/board", { cache: "no-store", mode: "cors" });
-    if (!r.ok) {
-      if (r.status >= 500) {
-        pollDelayMs = Math.min(POLL_MAX_MS, pollDelayMs * 2);
-      }
-      throw new Error("HTTP " + r.status);
-    }
-    pollDelayMs = POLL_BASE_MS;
-    if (typeof showRtCorsBanner === "function") showRtCorsBanner(false);
-    renderBoard(await r.json());
-  } catch(e){
-    pollDelayMs = Math.min(POLL_MAX_MS, pollDelayMs * 2);
-    if (typeof showRtCorsBanner === "function") showRtCorsBanner(true);
-    var ss = document.getElementById("sync-status");
-    if (ss) { ss.classList.add("stale"); ss.textContent = "同步失败：" + classifyErr(0, e, "") + "（" + Math.round(pollDelayMs / 1000) + "s 后重试）"; }
+    var r = await fetchWithTimeout("./debates.json", { cache: "no-store" }, 5000);
+    if (r.ok) rtStaticBase = await r.json();
+  } catch (e) {
+    if (!rtStaticBase) rtStaticBase = defaultSkeletonBoard();
+  }
+  return rtStaticBase || defaultSkeletonBoard();
+}
+async function fetchBoard(){
+  if (document.hidden || rtInFlight) return;
+  rtInFlight = true;
+  try {
+    var base = await loadStaticDebates();
+    var merged = mergeDebatesBoard(base, loadLocalOverlay());
+    showRtCorsBanner(false);
+    renderBoard(merged);
+  } finally {
+    rtInFlight = false;
   }
 }
 function startPoll(){ pollDelayMs = POLL_BASE_MS; scheduleNextPoll(); }
 function stopPoll(){ if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
 
 async function fetchWorld() {
-  if (document.hidden) return;
+  if (document.hidden || rtOffline) return;
   try {
-    var r = await fetchWithTimeout(RT_API + "/api/world", { cache: "no-store", mode: "cors" });
+    var r = await fetchWithTimeout(RT_API + "/api/world", { cache: "no-store", mode: "cors" }, 5000);
     if (!r.ok) return;
     renderWorld(await r.json());
   } catch (e) {}
 }
-
-var _origRenderBoard = typeof renderBoard === "function" ? renderBoard : null;
-if (_origRenderBoard) {
-  renderBoard = function(data) {
-    _origRenderBoard(data);
-    try {
-      var allMsgs = [];
-      var cards = (data && data.cards) || [];
-      for (var i = 0; i < cards.length; i++) {
-        var ms = cards[i].messages || [];
-        for (var j = 0; j < ms.length; j++) allMsgs.push(ms[j]);
-      }
-      if (data && Array.isArray(data.messages)) {
-        for (var k = 0; k < data.messages.length; k++) allMsgs.push(data.messages[k]);
-      }
-      if (allMsgs.length > 0) {
-        allMsgs.sort(function(a, b) { return Number(b.seq || 0) - Number(a.seq || 0); });
-        rtWorldState.latestMsg = allMsgs[0];
-      }
-    } catch (e) {}
-    rtUpdateSeatHighlights();
-  };
-}
-
-var _origSaveSeat = typeof saveSeat === "function" ? saveSeat : null;
-if (_origSaveSeat) {
-  saveSeat = function() {
-    _origSaveSeat();
-    rtUpdateSeatHighlights();
-  };
-}
-
 function showRtCorsBanner(show) {
   var b = document.getElementById("rt-cors-banner");
   if (b) b.classList.toggle("show", !!show);
 }
-
 async function checkRtHealth() {
-  if (document.hidden) return;
-  try {
-    var r = await fetchWithTimeout(RT_API + "/api/health", { cache: "no-store", mode: "cors" });
-    showRtCorsBanner(!r.ok);
-  } catch (e) {
-    showRtCorsBanner(true);
-  }
-}
-
-var _origFetchBoard = typeof fetchBoard === "function" ? fetchBoard : null;
-if (_origFetchBoard) {
-  fetchBoard = async function() {
-    if (document.hidden || rtOffline || rtInFlight) return;
-    rtInFlight = true;
-    try {
-      await Promise.all([_origFetchBoard(), fetchWorld(), checkRtHealth()]);
-    } finally {
-      rtInFlight = false;
-    }
-  };
+  // Optional non-blocking probe; never blocks UI or shows warning banners in static mode.
+  return;
 }
 document.getElementById("cards-container").addEventListener("click", function(ev){
   var btn = ev.target.closest("[data-toggle-card]");
@@ -242,7 +324,6 @@ function rtSelectSeat(role, name) {
   saveSeat();
   rtUpdateSeatHighlights();
 }
-
 function rtMatchSeatRole(msg) {
   if (!msg) return null;
   var r = String(msg.role || "").toLowerCase();
@@ -255,12 +336,10 @@ function rtMatchSeatRole(msg) {
   }
   return "observer";
 }
-
 function rtTrunc(s, n) {
   s = String(s || "").replace(/\s+/g, " ").trim();
   return s.length > n ? s.slice(0, n) + "…" : s;
 }
-
 function rtUpdateSeatHighlights() {
   var cs = currentSeat();
   var speakingRole = rtMatchSeatRole(rtWorldState.latestMsg);
@@ -304,7 +383,6 @@ function rtUpdateSeatHighlights() {
     }
   }
 }
-
 function rtSyncOrbVisual() {
   var isFlood = Number(rtWorldState.riverLevel || 0) >= 1;
   var hasSpot = !!rtWorldState.spotlight;
@@ -337,14 +415,12 @@ function rtSyncOrbVisual() {
     if (rt3d.orbRing && rt3d.orbRing.material) rt3d.orbRing.material.color.setHex(col);
   }
 }
-
 var RT_THREE_CDNS = [
   "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js",
   "https://unpkg.com/three@0.160.0/build/three.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"
 ];
 var rtThreeLoading = false;
-
 function rtShowFbReason(msg) {
   var box = document.getElementById("rt3d-fb-msg");
   var tx = document.getElementById("rt3d-fb-reason");
@@ -380,16 +456,12 @@ function rtLoadThreeScript(idx, cb) {
   document.head.appendChild(s);
 }
 function rtEnsureThreeAndInit() {
-  if (rt3d.ready) return;
-  if (rtThreeLoading) return;
+  if (rt3d.ready || rtThreeLoading) return;
   rtThreeLoading = true;
   rtShowFbReason("正在加载 3D 圆桌引擎...");
   rtLoadThreeScript(0, function(ok, errMsg) {
     rtThreeLoading = false;
-    if (!ok) {
-      rtInitFallback2D(errMsg);
-      return;
-    }
+    if (!ok) { rtInitFallback2D(errMsg); return; }
     rtShowFbReason("");
     var fb = document.getElementById("rt3d-fallback");
     if (fb) fb.classList.remove("show");
@@ -397,85 +469,14 @@ function rtEnsureThreeAndInit() {
     rtInitThree();
   });
 }
-
 function renderSteps(stage){
-var isT=stage==="tripped",order=["claim","debate","patch","verify","done"],norm=(stage==="discussing"?"debate":stage),idx=isT?4:Math.max(0,order.indexOf(norm));
-return STEP_DEFS.map(function(s,i){var cls="step";if(isT&&i===4)cls+=" tripped";else if(i<idx)cls+=" done";else if(i===idx)cls+=" current";return '<div class="'+cls+'">'+(i+1)+'. '+((i===4&&isT)?"熔断":(i===4&&stage==="done")?"结案":s.label)+'</div>';}).join("");
+  var isT=stage==="tripped",order=["claim","debate","patch","verify","done"],norm=(stage==="discussing"?"debate":stage),idx=isT?4:Math.max(0,order.indexOf(norm));
+  return STEP_DEFS.map(function(s,i){var cls="step";if(isT&&i===4)cls+=" tripped";else if(i<idx)cls+=" done";else if(i===idx)cls+=" current";return '<div class="'+cls+'">'+(i+1)+'. '+((i===4&&isT)?"熔断":(i===4&&stage==="done")?"结案":s.label)+'</div>';}).join("");
 }
-
 function renderWorld(data) {
-if (!data || !data.ok) return;
-rtWorldState.riverLevel = Number(data.river_level || 0);
-var activeEv = (data.events_runtime || [])[0] || null;
-rtWorldState.spotlight = activeEv ? (activeEv.spotlight_text || activeEv.event_id) : "";
-rtSyncOrbVisual();
-var riverPill = document.getElementById("world-river-pill");
-if (riverPill) {
-riverPill.textContent = rtWorldState.riverLevel >= 1 ? "河水位 1 · 涨水" : "河水位 0 · 平稳";
-riverPill.classList.toggle("flood", rtWorldState.riverLevel >= 1);
-}
-var fordStatus = document.getElementById("world-ford-status");
-if (fordStatus) fordStatus.textContent = rtWorldState.riverLevel >= 1 ? "渡口 n_ford：临时淹没（仅经 n_bridge）" : "渡口 n_ford：畅通";
-var spotEl = document.getElementById("world-spotlight");
-if (spotEl) {
-if (activeEv) {
-spotEl.classList.add("show");
-spotEl.textContent = "焦点事件 · " + (activeEv.spotlight_text || activeEv.event_id);
-} else {
-spotEl.classList.remove("show");
-}
-}
-var rulesEl = document.getElementById("world-rules");
-if (rulesEl) {
-rulesEl.innerHTML = (data.rules || []).map(function(r) {
-return '<li class="rule-item"><span class="rule-id">' + esc(r.rule_id) + '</span><span>' + esc(r.text) + '</span></li>';
-}).join("");
-}
-var resLabel = { water: "公水 water", power: "公电 power", food: "口粮 food" };
-var resColor = { ok: "#3fb950", low: "#d29922", down: "#f85149" };
-var resEl = document.getElementById("world-resources");
-if (resEl) {
-resEl.innerHTML = (data.resources || []).map(function(r) {
-var lamp = r.infra_lamp || "ok";
-var maxRef = Math.max(50, Number(r.low_threshold || 12) * 4, Number(r.stock || 0));
-var pct = Math.max(0, Math.min(100, Math.round((Number(r.stock || 0) / maxRef) * 100)));
-return '<div class="res-item">' +
-'<div class="res-top"><span>' + esc(resLabel[r.key] || r.key) + '</span><span class="lamp ' + esc(lamp) + '">' + esc(lamp) + '</span></div>' +
-'<div class="bar-bg"><div class="bar-fill" style="width:' + pct + '%;background:' + (resColor[lamp] || "#58a6ff") + ';"></div></div>' +
-'<div class="res-meta">库存 ' + esc(r.stock) + ' · 低线 ' + esc(r.low_threshold) + ' · 产 ' + esc(r.prod_per_day) + '/日 · 耗 ' + esc(r.drain_per_res_day) + '/人日</div>' +
-'</div>';
-}).join("");
-}
-var metaSum = document.getElementById("world-meta-summary");
-if (metaSum) {
-metaSum.textContent = "活跃事件 " + (data.events_runtime || []).length + " · 待处违规 " + (data.violations || []).length + " · 未结欠条 " + (data.ious || []).length;
-}
-var countsEl = document.getElementById("world-counts");
-if (countsEl) countsEl.textContent = "足迹 " + (data.footprints || []).length;
-var fpCount = {};
-(data.footprints || []).forEach(function(fp) { fpCount[fp.node_id] = (fpCount[fp.node_id] || 0) + 1; });
-var nodesEl = document.getElementById("world-nodes");
-if (nodesEl) {
-nodesEl.innerHTML = (data.map_nodes || []).map(function(n) {
-var flooded = rtWorldState.riverLevel >= 1 && Number(n.floodable) === 1;
-var vis = String(n.visibility || "open");
-return '<div class="node-card' + (flooded ? " flooded" : "") + '">' +
-'<div class="node-top"><strong>' + esc(n.label) + '</strong><span class="vis-tag ' + esc(vis) + '">' + esc(vis) + '</span></div>' +
-'<div style="color:var(--muted);"><code>' + esc(n.node_id) + '</code> · ' + esc(n.bank) + ' · ' + esc(n.zone) + '</div>' +
-'<div style="color:var(--muted);margin-top:2px;">容量 ' + esc(n.capacity) + (flooded ? ' · <span style="color:var(--danger);font-weight:700;">已淹没</span>' : (fpCount[n.node_id] ? ' · 足迹 ' + fpCount[n.node_id] : '')) + '</div>' +
-'</div>';
-}).join("");
-}
-var charsEl = document.getElementById("world-chars");
-if (charsEl) {
-charsEl.innerHTML = (data.characters || []).map(function(c) {
-var col = c.badge_color || "#58a6ff";
-return '<div class="char-card" style="border-top-color:' + esc(col) + ';">' +
-'<div class="char-head"><span class="char-name"><span class="rt3d-dot" style="background:' + esc(col) + ';margin-right:4px;"></span>' + esc(c.char_id) + ' · ' + esc(c.role) + '</span><span class="char-state">' + esc(c.state) + '</span></div>' +
-'<div style="color:var(--muted);margin-bottom:2px;">住址：<code>' + esc(c.home_node) + '</code></div>' +
-'<div>标志物：' + esc(c.prop) + '</div>' +
-'<div>执念：' + esc(c.obsession) + '</div>' +
-'</div>';
-}).join("");
-}
+  if (!data || !data.ok) return;
+  rtWorldState.riverLevel = Number(data.river_level || 0);
+  var activeEv = (data.events_runtime || [])[0] || null;
+  rtWorldState.spotlight = activeEv ? (activeEv.spotlight_text || activeEv.event_id) : "";
+  rtSyncOrbVisual();
 }

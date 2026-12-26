@@ -150,31 +150,15 @@ this.classList.add("active");
 $id(target).classList.add("active");
 });
 }
-var inp = $id("api-key-input"), kt = $id("key-toast"), ex = getSavedKey();
-if (ex) { inp.value = ex; kt.textContent = "已从 sessionStorage 加载密钥"; }
-$id("save-key-btn").addEventListener("click", function(){
-var v = inp.value.trim();
-try {
-if (v) {
-sessionStorage.setItem(STORAGE_KEY, v);
-if (rtAuthConfigured === false) {
-kt.className = "toast err";
-kt.textContent = "已仅保存至本地 sessionStorage；服务端未配置 MCP_API_KEY，写入操作仍保持只读。";
-} else {
-kt.className = "toast";
-kt.textContent = "已保存至 sessionStorage";
-}
-}
-else { sessionStorage.removeItem(STORAGE_KEY); kt.className = "toast err"; kt.textContent = "已清除"; }
-} catch(e){ kt.className = "toast err"; kt.textContent = "无法写入 sessionStorage"; }
-});
-$id("clear-key-btn").addEventListener("click", function(){
-inp.value = ""; try { sessionStorage.removeItem(STORAGE_KEY); } catch(e){}
-kt.className = "toast"; kt.textContent = "已清除密钥";
+var clrBtn = $id("rt-clear-local-btn"), lToast = $id("rt-local-toast");
+if (clrBtn) clrBtn.addEventListener("click", function(){
+if (typeof clearLocalOverlay === "function") clearLocalOverlay();
+if (lToast) { lToast.className = "toast"; lToast.textContent = "已清空本地新增记录，回到 debates.json 基准。"; }
+fetchBoard();
 });
 $id("poll-toggle-btn").addEventListener("click", function(){
 pollEnabled = !pollEnabled;
-this.textContent = pollEnabled ? "实时轮询：开 (3s)" : "实时轮询：已暂停";
+this.textContent = pollEnabled ? "自动刷新：开 (15s)" : "自动刷新：已暂停";
 $id("live-dot").classList.toggle("paused", !pollEnabled);
 if (pollEnabled) { fetchBoard(); startPoll(); } else { stopPoll(); }
 });
@@ -226,18 +210,12 @@ lastSeq = data.latest_seq || 0;
 $id("brief-fixed").textContent = data.morning_report.fixed;
 $id("brief-stopped").textContent = data.morning_report.stopped;
 $id("brief-budget").textContent = data.morning_report.budget_and_confidence;
-var authOk = Boolean(data.auth_configured), badge = $id("auth-state-badge");
-applyRtAuthGuard(authOk);
-badge.textContent = authOk ? "Secret 已就绪" : "待设 MCP_API_KEY";
-badge.style.color = authOk ? "var(--ok)" : "var(--warn)";
+applyRtAuthGuard();
 $id("resident-pills").innerHTML = (data.residents || []).map(function(r){
 var lLeft = (r.lease_card_id && r.lease_until) ? fmtLeaseLeft(r.lease_until) : "";
 var leaseHtml = lLeft ? '<span data-lease-until="'+esc(r.lease_until)+'"> 🔒 '+lLeft+'</span>' : '';
 return '<span class="pill '+esc(r.status)+'"><span class="dot"></span><span>'+esc(r.display_name)+leaseHtml+'</span><span style="opacity:.7;">'+esc(STATUS_LABEL[r.status]||r.status)+'</span></span>';
-}).join("") + '<span class="pill '+(authOk?'auth-ok':'auth-missing')+'">'+(authOk?'🔒 OAuth 2.1 就绪':'⚠️ 待设密钥')+'</span><span class="pill">seq #'+lastSeq+'</span>';
-$id("mcp-tools-list").innerHTML = (data.mcp_tools || []).map(function(t){
-return '<div class="mcp-tool-row"><span class="'+(t.enabled?"mcp-on":"mcp-off")+'">'+esc(t.name)+'</span><span style="color:var(--muted);">v'+t.version+(t.enabled?' · ON':' · OFF')+'</span></div>';
-}).join("") || '暂无注册工具';
+}).join("") + '<span class="pill auth-ok">免密钥直写</span><span class="pill">seq #'+lastSeq+'</span>';
 var sel = $id("active-topic"), pv = sel.value;
 sel.innerHTML = (data.cards || []).map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.id)+' · '+esc(c.title.slice(0,26))+'</option>';}).join("");
 if (pv) { for (var i = 0; i < sel.options.length; i++) { if (sel.options[i].value === pv) { sel.value = pv; break; } } }
@@ -262,7 +240,7 @@ var pNote = $id("rt-progress-note");
 if (pNote) {
 var activeCnt = cardsArr.filter(function(c){ return c.stage !== "done" && c.stage !== "tripped"; }).length;
 var disTotal = (data.dissents || []).length;
-var authTag = authOk ? "读写就绪" : "只读（待设 MCP_API_KEY）";
+var authTag = "debates.json + 本地直写";
 pNote.innerHTML = '<span><strong>圆桌进度：</strong>共 '+cardsArr.length+' 议题 · 进行中 '+activeCnt+' · 异议 '+disTotal+' · seq #'+lastSeq+'</span><span>'+esc(authTag)+'</span>';
 }
 if (!cardsArr.length) {
@@ -272,7 +250,6 @@ $id("cards-container").innerHTML =
 '<p style="margin:0;">当前没有活跃的讨论或异议记录。可按以下步骤开启新一轮圆桌评审：</p>' +
 '<ol>' +
 '<li>在右侧「我的圆桌席位」选择角色（老周 / 阿野 / 小晴 / 主持人 / 验收官）。</li>' +
-'<li>在「访问密钥」填入 <code>MCP_API_KEY</code>（仅保存于当前标签页 <code>sessionStorage</code>）。</li>' +
 '<li>在「新建圆桌议题」填写标题与初始阶段，创建后即可抢占 90s 租约并发言或挂起异议。</li>' +
 '</ol></div>';
 } else {
@@ -339,7 +316,7 @@ v1Fields+'<div class="steps">'+renderSteps(c.stage)+'</div><div class="card-note
 }
 }
 updateLeaseCountdowns();
-lastSyncAt = Date.now(); updateRtSyncBadge();
+try { var _ms = (data.messages || []).slice().sort(function(a,b){ return Number(b.seq||0)-Number(a.seq||0); }); if (_ms.length) rtWorldState.latestMsg = _ms[0]; } catch(e){} if (typeof rtUpdateSeatHighlights === 'function') rtUpdateSeatHighlights(); lastSyncAt = Date.now(); updateRtSyncBadge();
 }
 var _atSel=$id("active-topic");if(_atSel)_atSel.addEventListener("change",function(){rtFocusTopicSeats(_atSel.value);});
 document.addEventListener("keydown", function(ev) {

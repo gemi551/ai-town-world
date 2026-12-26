@@ -24,11 +24,15 @@ var ce=(typeof getCustomEvent==="function")?getCustomEvent():null;var ob=(typeof
 if(opts&&opts.branch)out.branch_from_frame=fi;
 return out;
 }
+function getSnapshotEngine(){return (typeof globalThis!=="undefined"&&globalThis.AiTownSnapshot)?globalThis.AiTownSnapshot:null;}
+function fmtEngErr(ev){var c=ev&&ev.code,m=(ev&&ev.errors&&ev.errors.length)?ev.errors.slice(0,2).join("；"):"校验失败";return c==="UNSUPPORTED_SNAPSHOT_VERSION"?("版本不支持（UNSUPPORTED_SNAPSHOT_VERSION）："+m):("快照校验拦截（"+(c||"INVALID")+"）："+m);}
 function validateSnapshotObj(r){
 if(!r||typeof r!=="object"||Array.isArray(r))return {ok:false,error:"快照须为 JSON 对象"};
 if(hasForbiddenSecretKey(r))return {ok:false,error:"拒绝导入：含敏感字段 char_secrets"};
-if(r.version!==1)return {ok:false,error:"版本不支持（需 version:1）"};
-if(r.schema_version!=null&&r.schema_version!==SCHEMA_VERSION)return {ok:false,error:"schema_version 不支持（需 1）"};
+var eng=getSnapshotEngine();
+if(eng&&typeof eng.validateSnapshot==="function"){var ev=eng.validateSnapshot(r);if(!ev.ok)return {ok:false,code:ev.code||"INVALID_SNAPSHOT",error:fmtEngErr(ev)};}
+if(r.version!==1)return {ok:false,code:"UNSUPPORTED_SNAPSHOT_VERSION",error:"版本不支持（需 version:1）"};
+if(r.schema_version!=null&&r.schema_version!==SCHEMA_VERSION)return {ok:false,code:"UNSUPPORTED_SNAPSHOT_VERSION",error:"schema_version 不支持（需 1）"};
 if(r.branch_from_frame!=null&&(typeof r.branch_from_frame!=="number"||!isFinite(r.branch_from_frame)||Math.floor(r.branch_from_frame)!==r.branch_from_frame||r.branch_from_frame<0||r.branch_from_frame>4))return {ok:false,error:"branch_from_frame 须为 0–4 整数"};
 if(ALLOWED_SEEDS.indexOf(r.seed)<0)return {ok:false,error:"无效种子："+String(r.seed||"").slice(0,20)};
 if(typeof r.frame_idx!=="number"||!isFinite(r.frame_idx)||Math.floor(r.frame_idx)!==r.frame_idx||r.frame_idx<0||r.frame_idx>4)return {ok:false,error:"frame_idx 须为 0–4 整数"};
@@ -131,8 +135,11 @@ setSnapToast(msg,false);var cp=$g("demo-caption");if(isBr&&cp)cp.textContent=msg
 function exportBranchSnapshot(){exportSnapshot({branch:true});}
 function applySnapshotText(t){
 var o;try{o=JSON.parse(String(t||""));}catch(e){setSnapToast("JSON 格式错误",true);return false;}
+var eng=getSnapshotEngine();
+if(eng&&typeof eng.dryRunApply==="function"){var dr=eng.dryRunApply(o,function(){});if(!dr.ok){setSnapToast(fmtEngErr(dr),true);return false;}}
 var res=validateSnapshotObj(o);if(!res.ok){setSnapToast(res.error,true);return false;}
 var d=res.data;
+if(eng&&typeof eng.commitAtomic==="function"){var cm=eng.commitAtomic(res.data,function(){});if(!cm.ok){setSnapToast(fmtEngErr(cm),true);return false;}d=cm.snapshot;}
 if(typeof setDemoSeed==="function")setDemoSeed(d.seed);
 if(!demoMode&&typeof setDemoMode==="function")setDemoMode(true);
 if(typeof renderDemoFrame==="function")renderDemoFrame(d.frame_idx);

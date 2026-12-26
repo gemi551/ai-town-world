@@ -79,6 +79,11 @@ var r=doc.createElement("div");
 r.className="daily-brief-row";
 panel.appendChild(r);
 }
+var hint=doc.createElement("div");
+hint.className="daily-brief-hint";
+hint.textContent="Esc 收起 · R 回全景";
+if(hint.style)hint.style.cssText="font-size:10px;opacity:.62;margin-top:2px";
+panel.appendChild(hint);
 box.appendChild(btn);
 box.appendChild(panel);
 doc.body.appendChild(box);

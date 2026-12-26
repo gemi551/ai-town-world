@@ -63,7 +63,14 @@ const RESIDENT_SPAWNS = [
   { id: 'c_zhou', x: 5.1, z: -2.4, rotY: -1.1 },
 ];
 
-function buildVillageHouse(THREE, cfg, regClearance) {
+function collectWinMats(obj, out) {
+  obj?.traverse?.((c) => {
+    const m = c?.material;
+    if (m && 'emissiveIntensity' in m && !out.includes(m)) out.push(m);
+  });
+}
+
+function buildVillageHouse(THREE, cfg, regClearance, winMats, nodeClearance) {
   const g = new THREE.Group();
   g.name = `house_${cfg.id}`;
   const gy = anchors.sampleGroundY(cfg.x, cfg.z);
@@ -90,9 +97,9 @@ function buildVillageHouse(THREE, cfg, regClearance) {
   if (winFn) {
     for (const sx of [-1, 1]) {
       const wF = asObj(safeCall(winFn, THREE, opts));
-      if (wF) { wF.position.set(sx * cfg.w * 0.29, pH + cfg.h * 0.54, cfg.d * 0.5 + 0.04); g.add(wF); }
+      if (wF) { wF.position.set(sx * cfg.w * 0.29, pH + cfg.h * 0.54, cfg.d * 0.5 + 0.04); if (winMats) collectWinMats(wF, winMats); g.add(wF); }
       const wS = asObj(safeCall(winFn, THREE, opts));
-      if (wS) { wS.position.set(sx * (cfg.w * 0.5 + 0.04), pH + cfg.h * 0.54, 0); wS.rotation.y = sx * Math.PI * 0.5; g.add(wS); }
+      if (wS) { wS.position.set(sx * (cfg.w * 0.5 + 0.04), pH + cfg.h * 0.54, 0); wS.rotation.y = sx * Math.PI * 0.5; if (winMats) collectWinMats(wS, winMats); g.add(wS); }
     }
   }
 
@@ -102,8 +109,9 @@ function buildVillageHouse(THREE, cfg, regClearance) {
   }
 
   // Register clearance so residents never clip inside cottages
+  const r = Math.max(cfg.w, cfg.d) * 0.56 + 0.55;
+  if (nodeClearance) nodeClearance[cfg.id] = r;
   if (typeof regClearance === 'function') {
-    const r = Math.max(cfg.w, cfg.d) * 0.56 + 0.55;
     safeCall(regClearance, cfg.id, cfg.x, cfg.z, r);
   }
   return g;
@@ -140,12 +148,14 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
 
   // 2. Architecture & village nodes
   const nodes = {};
+  const winMats = [];
+  const nodeClearance = {};
   const housesGroup = new THREE.Group();
   housesGroup.name = 'village_houses';
   const regClearance = anchors.registerBuildingClearance;
 
   for (const cfg of HOUSE_SPECS) {
-    const h = buildVillageHouse(THREE, cfg, regClearance);
+    const h = buildVillageHouse(THREE, cfg, regClearance, winMats, nodeClearance);
     housesGroup.add(h);
     nodes[cfg.id] = { id: cfg.id, label: cfg.label, group: h, position: h.position };
   }
@@ -153,7 +163,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
 
   const gx = 13.5, gz = -11.5;
   const generator = buildRidgeGenerator(THREE, scene, { x: gx, y: anchors.sampleGroundY(gx, gz), z: gz });
-  if (typeof regClearance === 'function') safeCall(regClearance, 'n_gen', gx, gz, 2.5);
+  nodeClearance.n_gen = 2.5;
+  if (typeof regClearance === 'function') safeCall(regClearance, 'n_gen', gx, gz, nodeClearance.n_gen);
   nodes.n_gen = { id: 'n_gen', label: '山脊发电机', group: generator.group, position: generator.group.position };
   disposables.push(generator);
 
@@ -237,15 +248,27 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     generator?.setStatus?.(ok);
   };
 
+  const setWindowEmissive = (intensity = 0.48) => {
+    const n = Number(intensity);
+    const v = Math.max(0, Math.min(1.5, Number.isFinite(n) ? n : 0));
+    for (let i = 0; i < winMats.length; i++) {
+      const m = winMats[i];
+      if (!m || m.disposed || m.userData?.disposed) continue;
+      if ('emissiveIntensity' in m) m.emissiveIntensity = v;
+    }
+  };
+
   const dispose = () => {
     disposables.forEach((d) => tryDispose(d, scene));
     tryDispose(housesGroup, scene);
     tryDispose(bridge, scene);
     Object.values(residents).forEach((r) => tryDispose(r.root, scene));
+    for (const m of winMats) if (m) m.disposed = true;
+    winMats.length = 0;
   };
 
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, nodes, bridge, water, foam, generator, grass, lights, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, nodes, bridge, water, foam, generator, grass, lights, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

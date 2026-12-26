@@ -54,6 +54,8 @@ import { buildDewSparkle } from './dew_sparkle.js';
 import { buildWindStreaks } from './wind_streaks.js';
 import { buildPondDragonfly } from './pond_dragonfly.js';
 import { buildDustMotes } from './dust_motes.js';
+import { buildButterflies } from './butterflies.js';
+import { buildRainSplashes } from './rain_splashes.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -307,6 +309,10 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   if (dragonflies) disposables.push(dragonflies);
   const dustMotes = safeCall(buildDustMotes, THREE, scene);
   if (dustMotes) disposables.push(dustMotes);
+  const butterflies = safeCall(buildButterflies, THREE, scene);
+  if (butterflies) disposables.push(butterflies);
+  const rainSplashes = safeCall(buildRainSplashes, THREE, scene);
+  if (rainSplashes) disposables.push(rainSplashes);
   const setDusk = (f) => {
     const flag = Boolean(f);
     fireflies?.setDusk?.(flag);
@@ -323,6 +329,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     dew?.setDusk?.(flag);
     dragonflies?.setDusk?.(flag);
     dustMotes?.setDusk?.(flag);
+    butterflies?.setDusk?.(flag);
   };
   const onDusk = (e) => setDusk(e?.detail?.dusk);
   if (typeof globalThis !== 'undefined') {
@@ -346,6 +353,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     if (windStreaks) globalThis.AiTownWindStreaks = windStreaks;
     if (dragonflies) globalThis.AiTownDragonflies = dragonflies;
     if (dustMotes) globalThis.AiTownDustMotes = dustMotes;
+    if (butterflies) globalThis.AiTownButterflies = butterflies;
+    if (rainSplashes) globalThis.AiTownRainSplashes = rainSplashes;
     if (globalThis.__aiTownDusk) setDusk(true);
     if (typeof globalThis.addEventListener === 'function') globalThis.addEventListener('aitown:dusk', onDusk);
   }
@@ -429,6 +438,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     windStreaks?.update?.(t);
     dragonflies?.update?.(t);
     dustMotes?.update?.(t);
+    butterflies?.update?.(t);
+    rainSplashes?.update?.(t);
   };
 
   let infraOk = true;
@@ -462,6 +473,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     windStreaks?.setMode?.(mode);
     dragonflies?.setMode?.(mode);
     dustMotes?.setMode?.(mode);
+    butterflies?.setMode?.(mode);
+    rainSplashes?.setMode?.(mode);
   };
 
   const setRiverLevel = (level = 0) => {
@@ -519,6 +532,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
       if (windStreaks && globalThis.AiTownWindStreaks === windStreaks) globalThis.AiTownWindStreaks = undefined;
       if (dragonflies && globalThis.AiTownDragonflies === dragonflies) globalThis.AiTownDragonflies = undefined;
       if (dustMotes && globalThis.AiTownDustMotes === dustMotes) globalThis.AiTownDustMotes = undefined;
+      if (butterflies && globalThis.AiTownButterflies === butterflies) globalThis.AiTownButterflies = undefined;
+      if (rainSplashes && globalThis.AiTownRainSplashes === rainSplashes) globalThis.AiTownRainSplashes = undefined;
     }
     disposables.forEach((d) => tryDispose(d, scene));
     tryDispose(housesGroup, scene);
@@ -536,5 +551,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, waterGlint, stars, puddles, moon, reeds, bridgeMist, flowers, bridgeFoam, embers, pebbles, moths, dew, windStreaks, dragonflies, dustMotes, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, waterGlint, stars, puddles, moon, reeds, bridgeMist, flowers, bridgeFoam, embers, pebbles, moths, dew, windStreaks, dragonflies, dustMotes, butterflies, rainSplashes, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

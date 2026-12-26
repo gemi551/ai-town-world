@@ -23,7 +23,12 @@ export function buildBushCluster(THREE, seed = 1, scale = 1.0) {
   const group = new THREE.Group();
   group.name = `prp04_bush_${seed}`;
 
-  const leafMats = LEAF.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, flatShading: true }));
+  const geos = new Set(), mats = new Set();
+  const leafMats = LEAF.map((c) => {
+    const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, flatShading: true });
+    mats.add(mat);
+    return mat;
+  });
   const n = 3 + Math.floor(rng() * 3);
   const puffs = [];
 
@@ -34,7 +39,9 @@ export function buildBushCluster(THREE, seed = 1, scale = 1.0) {
     const d = i === 0 ? 0 : 0.22 + rng() * 0.22;
     const px = Math.cos(ang) * d, pz = Math.sin(ang) * d, py = r * sy * 0.72;
 
-    const m = new THREE.Mesh(perturb(new THREE.IcosahedronGeometry(r, 1), seed * 19 + i * 7), leafMats[rng() < 0.5 ? 0 : 1]);
+    const geo = perturb(new THREE.IcosahedronGeometry(r, 1), seed * 19 + i * 7);
+    geos.add(geo);
+    const m = new THREE.Mesh(geo, leafMats[rng() < 0.5 ? 0 : 1]);
     m.position.set(px, py, pz);
     m.scale.set(1 + (rng() - 0.5) * 0.22, sy, 1 + (rng() - 0.5) * 0.22);
     m.rotation.y = rng() * Math.PI * 2;
@@ -47,7 +54,12 @@ export function buildBushCluster(THREE, seed = 1, scale = 1.0) {
   if (rng() < 0.7) {
     const bc = 2 + (rng() < 0.45 ? 1 : 0);
     const bGeo = new THREE.IcosahedronGeometry(0.055, 0);
-    const bMats = BUD.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0 }));
+    geos.add(bGeo);
+    const bMats = BUD.map((c) => {
+      const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0 });
+      mats.add(mat);
+      return mat;
+    });
     for (let b = 0; b < bc; b++) {
       const p = puffs[Math.floor(rng() * puffs.length)], th = rng() * Math.PI * 2;
       const bud = new THREE.Mesh(bGeo, bMats[b % 2]);
@@ -57,6 +69,16 @@ export function buildBushCluster(THREE, seed = 1, scale = 1.0) {
     }
   }
 
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    geos.forEach((g) => g.dispose?.());
+    mats.forEach((m) => m.dispose?.());
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   if (PALETTE && scale !== 1) group.scale.set(scale, scale, scale);
   return group;
 }
@@ -66,6 +88,7 @@ export function scatterBushes(THREE, scene, count = 24, seed = 808) {
   const group = new THREE.Group();
   group.name = 'prp04_bush_scatter';
   const placed = [];
+  const clusters = [];
 
   for (let a = 0; a < count * 10 && placed.length < count; a++) {
     const zone = a % 3;
@@ -84,20 +107,22 @@ export function scatterBushes(THREE, scene, count = 24, seed = 808) {
     c.position.set(x, y, z);
     c.rotation.y = rng() * Math.PI * 2;
     group.add(c);
+    clusters.push(c);
     placed.push({ x, z });
   }
 
   if (scene && typeof scene.add === 'function') scene.add(group);
 
-  function dispose() {
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     if (group.parent?.remove) group.parent.remove(group);
     else if (scene?.remove) scene.remove(group);
-    const seen = new Set();
-    group.traverse((o) => {
-      if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
-      if (o.material && !seen.has(o.material)) { seen.add(o.material); o.material.dispose(); }
-    });
-  }
+    for (let i = 0; i < clusters.length; i++) clusters[i].dispose?.();
+  };
 
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   return { group, dispose };
 }

@@ -33,6 +33,7 @@ t3d.selRing.visible = true;
 var to = document.getElementById("mv-to"); if (to) to.value = nid;
 renderNodeInspector();
 updateFocusHud();
+if (typeof renderSignpostPanel === "function") renderSignpostPanel();
 if(typeof openQuickBar==="function")openQuickBar("node",nid,t3d.nodeLabels&&t3d.nodeLabels[nid]);
 }
 function renderTicker(){
@@ -400,3 +401,33 @@ var qcBtn=document.getElementById("quick-close");if(qcBtn)qcBtn.addEventListener
 var rmcBtn=document.getElementById("rumor-close");if(rmcBtn)rmcBtn.addEventListener("click",function(){closeRumorProvenance(true);});
 var fcWrap=document.getElementById("follow-card");
 if(fcWrap)fcWrap.addEventListener("click",function(ev){if(followCharId&&!ev.target.closest("button"))openQuickBar("char",followCharId,fcWrap);});
+
+(function wireSignposts(){
+  var pb = document.getElementById("signpost-place-btn");
+  var inp = document.getElementById("signpost-text");
+  var toast = document.getElementById("signpost-toast");
+  var list = document.getElementById("signpost-list");
+  if (pb && inp) {
+    pb.addEventListener("click", function(){
+      if (typeof placeSignpost !== "function") return;
+      var res = placeSignpost(selectedNodeId, inp.value);
+      if (toast) {
+        toast.className = res.ok ? "toast" : "toast err";
+        toast.textContent = res.ok ? ("已插路牌：" + nodeZh(res.nodeId) + "「" + res.text + "」") : res.error;
+      }
+      if (res.ok) inp.value = "";
+    });
+  }
+  if (list) {
+    list.addEventListener("click", function(ev){
+      var btn = ev.target.closest("[data-rm-sign]");
+      if (!btn || typeof removeSignpost !== "function") return;
+      var nid = btn.getAttribute("data-rm-sign");
+      if (removeSignpost(nid) && toast) {
+        toast.className = "toast";
+        toast.textContent = "已移除路牌：" + nodeZh(nid);
+      }
+    });
+  }
+  if (typeof renderSignpostPanel === "function") renderSignpostPanel();
+})();

@@ -99,6 +99,7 @@ var fpGroup = new THREE.Group(); scene.add(fpGroup); t3d.fpGroup = fpGroup;
 var relGroup = new THREE.Group(); scene.add(relGroup); t3d.relGroup = relGroup;
 var intentGroup = new THREE.Group(); scene.add(intentGroup); t3d.intentGroup = intentGroup;
 var planGroup = new THREE.Group(); scene.add(planGroup); t3d.planGroup = planGroup;
+var signGroup = new THREE.Group(); scene.add(signGroup); t3d.signGroup = signGroup;
 var selRing = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.72, 32), new THREE.MeshBasicMaterial({ color:0xffd27d, transparent:true, opacity:0.82, side:THREE.DoubleSide }));
 selRing.rotation.x = -Math.PI/2;
 var initNp = NODE_POS[selectedNodeId] || NODE_POS.n_plaza;
@@ -174,28 +175,13 @@ t3d.lookX += (tLX - t3d.lookX) * 0.07; t3d.lookY += (tLY - t3d.lookY) * 0.07; t3
 var ed = followCharId ? Math.min(t3d.dist, 12.5) : t3d.dist;
 camera.position.set(t3d.lookX + Math.cos(t3d.pitch)*Math.sin(t3d.yaw)*ed, t3d.lookY + Math.sin(t3d.pitch)*ed, t3d.lookZ + Math.cos(t3d.pitch)*Math.cos(t3d.yaw)*ed);
 camera.lookAt(t3d.lookX, t3d.lookY, t3d.lookZ);
-if (t3d.selRing && !townReducedMotion) {
-var srp = 1 + Math.sin(t * 2.8) * 0.045; t3d.selRing.scale.set(srp, srp, 1); t3d.selRing.material.opacity = 0.62 + Math.sin(t * 2.8) * 0.2;
-}
 var riverLvl = worldData ? Number(worldData.river_level || 0) : 0;
-var ripple = (riverLvl >= 1 && !townReducedMotion) ? Math.sin(t * 4.2) * 0.055 : 0;
-riverMesh.position.y += ((riverLvl >= 1 ? 0.08 : -0.32) + ripple - riverMesh.position.y) * 0.08;
-riverMesh.material.color.setHex(riverLvl >= 1 ? 0x2c6b78 : 0x2379b5);
-if (riverLvl >= 1 && !townReducedMotion) riverMesh.scale.set(1 + Math.sin(t*2.5)*0.012, 1, 1 + Math.cos(t*2.1)*0.012);
-else riverMesh.scale.set(1, 1, 1);
+var lampState = worldData ? String(worldData.infra_lamp || "ok") : "ok";
+if (typeof updateAmbientFX === "function") updateAmbientFX(t3d, t, riverLvl, lampState, townReducedMotion);
 if (t3d.intentGroup && t3d.intentGroup.children.length) {
 if (Date.now() > intentPreviewUntil) { while (t3d.intentGroup.children.length) t3d.intentGroup.remove(t3d.intentGroup.children[0]); }
 else if (!townReducedMotion && t3d.intentGroup.children[1]) { var ip = 1 + Math.sin(t*8)*0.12; t3d.intentGroup.children[1].scale.set(ip, ip, 1); }
 }
-if (t3d.millSlitMat) t3d.millSlitMat.emissiveIntensity = townReducedMotion ? 0.85 : (0.55 + Math.sin(t*1.6)*0.3);
-if (t3d.fordShimmer) {
-if (riverLvl >= 1) {
-t3d.fordShimmer.material.opacity = townReducedMotion ? 0.55 : (0.35 + Math.sin(t*4.5)*0.28);
-var fs = townReducedMotion ? 1 : (1 + Math.sin(t*3.2)*0.08); t3d.fordShimmer.scale.set(fs, fs, 1);
-} else t3d.fordShimmer.material.opacity = 0;
-}
-var lampState = worldData ? String(worldData.infra_lamp || "ok") : "ok";
-if (t3d.genLampMat) t3d.genLampMat.emissiveIntensity = (lampState !== "ok" && !townReducedMotion) ? (Math.sin(t*14) > 0.15 ? 1.85 : 0.35) : 1.0;
 var w = window.innerWidth, h = window.innerHeight;
 for (var id in t3d.nodeGroups) {
 var np = NODE_POS[id];
@@ -206,6 +192,7 @@ el.style.left = (proj.x*0.5+0.5)*w + "px"; el.style.top = (-proj.y*0.5+0.5)*h + 
 el.style.opacity = proj.z < 1 ? "1" : "0"; el.classList.toggle("flooded", riverLvl >= 1 && id === "n_ford");
 }
 }
+if (typeof updateSignpostLabels === "function") updateSignpostLabels(t3d, camera, w, h);
 for (var cid in t3d.charGroups) {
 var cg = t3d.charGroups[cid];
 var dx = cg.userData.tx - cg.position.x, dz = cg.userData.tz - cg.position.z, lr = townReducedMotion ? 1 : 0.08;
@@ -237,6 +224,7 @@ t3d.contextLost = false;
 var fb = document.getElementById("t-fallback"); if (fb) fb.classList.remove("show");
 showFbReason(""); if (!t3d.rafId) t3d.rafId = requestAnimationFrame(animate);
 }, false);
+if (typeof syncSignpost3D === "function") syncSignpost3D(t3d);
 t3d.rafId = requestAnimationFrame(animate);
 syncTown3D();
 } catch(err) {

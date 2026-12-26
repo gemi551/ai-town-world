@@ -103,7 +103,7 @@ function buildRtDigestMd() {
   var d = (typeof lastRtBoardData !== "undefined" && lastRtBoardData) ? lastRtBoardData : { cards: [], dissents: [] };
   var cs = d.cards || [], ds = d.dissents || [];
   function clean(s){ return String(s == null ? "" : s).replace(/[\r\n]+/g, " ").replace(/[<>]/g, "").replace(/char_secrets?/gi, "").trim(); }
-  function clipSafe(s, n){ var t = clean(s); if (t.length <= n) return t; var end = n; if (end > 0 && /[a-zA-Z0-9_]/.test(t.charAt(end - 1))) { while (end < t.length && /[a-zA-Z0-9_]/.test(t.charAt(end))) end++; } return t.slice(0, end); }
+  function clipSafe(s, n){ var t = clean(s); if (t.length <= n) return t; var end = n; if (end > 0 && /[a-zA-Z0-9_]/.test(t.charAt(end - 1))) { while (end < t.length && /[a-zA-Z0-9_]/.test(t.charAt(end))) end++; } var o = t.slice(0, end); return (o.match(/`/g) || []).length % 2 === 1 ? o + "`" : o; }
   var out = ["# Roundtable 交锋摘要", "", "> 生成时间：" + new Date().toISOString() + " · 议题 " + cs.length + " · 异议 " + ds.length + " · 最新 seq #" + (typeof lastSeq !== "undefined" ? lastSeq : 0), ""];
   if (!cs.length) { out.push("暂无议题数据（请先刷新同步圆桌）。"); return out.join("\n"); }
   cs.forEach(function(c){

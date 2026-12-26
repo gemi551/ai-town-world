@@ -105,6 +105,7 @@ function loadThreeScript(idx, cb){
   var timer = setTimeout(function(){
     if (done) return;
     done = true; s.onload = s.onerror = null;
+    if (s.parentNode) s.parentNode.removeChild(s);
     loadThreeScript(idx + 1, cb);
   }, 6000);
   s.onload = function(){
@@ -116,6 +117,7 @@ function loadThreeScript(idx, cb){
   s.onerror = function(){
     if (done) return;
     done = true; clearTimeout(timer);
+    if (s.parentNode) s.parentNode.removeChild(s);
     loadThreeScript(idx + 1, cb);
   };
   document.head.appendChild(s);
@@ -153,6 +155,28 @@ async function withBtnLock(btn, fn){
   finally { if (btn) { btn.disabled = (authConfigured === false && btn.classList.contains("write-btn")); btn.removeAttribute("aria-busy"); } }
 }
 var pendingIdemKey = new Map();
+var IDEM_CACHE_MAX = 50;
+var IDEM_CACHE_TTL_MS = 10 * 60 * 1000;
+function pruneIdemCache(now){
+  var ts = now || Date.now();
+  pendingIdemKey.forEach(function(v, k){ if (!v || (ts - v.ts) > IDEM_CACHE_TTL_MS) pendingIdemKey.delete(k); });
+  while (pendingIdemKey.size >= IDEM_CACHE_MAX) {
+    var fk = pendingIdemKey.keys().next().value;
+    if (fk === undefined) break;
+    pendingIdemKey.delete(fk);
+  }
+}
+function setIdemKey(sig, key){
+  if (pendingIdemKey.has(sig)) pendingIdemKey.delete(sig);
+  pruneIdemCache();
+  pendingIdemKey.set(sig, { key: key, ts: Date.now() });
+}
+function getIdemKey(sig){
+  var v = pendingIdemKey.get(sig);
+  if (!v) return "";
+  if ((Date.now() - v.ts) > IDEM_CACHE_TTL_MS) { pendingIdemKey.delete(sig); return ""; }
+  return v.key || "";
+}
 var IDEM_BACKOFF_MS = [400, 900];
 var TERMINAL_4XX = { 400:1, 401:1, 403:1, 404:1, 409:1, 422:1 };
 function makeIdemSig(path, payload){
@@ -173,13 +197,14 @@ async function apiPost(path, body, toastId, okLabel, btn){
   var payload = Object.assign({}, body || {});
   var sig = isIdem ? makeIdemSig(path, payload) : "";
   if (isIdem) {
+    var cachedIdem = getIdemKey(sig);
     if (payload.idempotency_key) {
-      pendingIdemKey.set(sig, payload.idempotency_key);
-    } else if (pendingIdemKey.has(sig)) {
-      payload.idempotency_key = pendingIdemKey.get(sig);
+      setIdemKey(sig, payload.idempotency_key);
+    } else if (cachedIdem) {
+      payload.idempotency_key = cachedIdem;
     } else {
-      var k = makeIdempotencyKey(/\/act\b/.test(String(path)) ? "act" : "tx");
-      pendingIdemKey.set(sig, k);
+      var k = makeIdempotencyKey(/\/gossip\b/.test(String(path)) ? "gossip" : (/\/act\b/.test(String(path)) ? "act" : "tx"));
+      setIdemKey(sig, k);
       payload.idempotency_key = k;
     }
   }

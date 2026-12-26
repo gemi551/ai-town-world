@@ -1,6 +1,7 @@
 // TER-02: Layered organic ridge mountains framing North, East, West
 import { createRng, fbm2 } from './noise.js';
 import { PALETTE } from './palette.js';
+import { mergeStaticGeos } from './merge_geo.js';
 
 const FAR = '#7c92a0';
 const ROCK = '#6d736e';
@@ -87,6 +88,7 @@ export function buildRidgeMountains(THREE, scene, seed = 2026) {
     { count: 7, r0: 64, r1: 74, h0: 17.5, h1: 28, w0: 15.5, w1: 22, outer: true, off: -0.02 },
   ];
 
+  const items = [];
   let idx = 0;
   for (const L of layers) {
     for (let i = 0; i < L.count; i++) {
@@ -95,26 +97,52 @@ export function buildRidgeMountains(THREE, scene, seed = 2026) {
       const r = L.r0 + rng() * (L.r1 - L.r0);
       const w = L.w0 + rng() * (L.w1 - L.w0);
       const h = (L.h0 + rng() * (L.h1 - L.h0)) * (0.78 + 0.28 * Math.sin(t * Math.PI));
+      const px = Math.cos(a) * r;
+      const pz = Math.sin(a) * r;
+      const ry = -a - Math.PI * 0.5 + (rng() - 0.5) * 0.28;
+      const sz = w * (0.58 + rng() * 0.24);
 
       const geom = buildPeakGeometry(THREE, (seed >>> 0) + idx * 197 + 31, L.outer);
-      geometries.push(geom);
+      items.push({
+        geo: geom,
+        name: `ridge_peak_${L.outer ? 'outer' : 'inner'}_${i}`,
+        x: px, y: -1.1, z: pz, rx: 0, ry, rz: 0, sx: w, sy: h, sz,
+        dispose: true,
+      });
+      idx++;
+    }
+  }
 
-      const mesh = new THREE.Mesh(geom, material);
-      mesh.name = `ridge_peak_${L.outer ? 'outer' : 'inner'}_${i}`;
-      mesh.position.set(Math.cos(a) * r, -1.1, Math.sin(a) * r);
-      mesh.rotation.y = -a - Math.PI * 0.5 + (rng() - 0.5) * 0.28;
-      mesh.scale.set(w, h, w * (0.58 + rng() * 0.24));
+  const merged = THREE.BufferAttribute ? mergeStaticGeos(THREE, items.map((it) => ({ ...it, dispose: false }))) : null;
+  if (merged) {
+    merged.computeVertexNormals?.();
+    for (const it of items) it.geo.dispose?.();
+    geometries.push(merged);
+    const mesh = new THREE.Mesh(merged, material);
+    mesh.name = 'ridge_peaks_merged';
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  } else {
+    for (const it of items) {
+      geometries.push(it.geo);
+      const mesh = new THREE.Mesh(it.geo, material);
+      mesh.name = it.name;
+      mesh.position.set(it.x, it.y, it.z);
+      mesh.rotation.y = it.ry;
+      mesh.scale.set(it.sx, it.sy, it.sz);
       mesh.castShadow = false;
       mesh.receiveShadow = true;
-
       group.add(mesh);
-      idx++;
     }
   }
 
   if (scene && typeof scene.add === 'function') scene.add(group);
 
+  let disposed = false;
   function dispose() {
+    if (disposed) return;
+    disposed = true;
     if (group.parent && typeof group.parent.remove === 'function') group.parent.remove(group);
     else if (scene && typeof scene.remove === 'function') scene.remove(group);
     for (const g of geometries) g.dispose();

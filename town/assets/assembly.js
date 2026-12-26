@@ -37,6 +37,8 @@ import { buildRiverLeaves } from './river_leaves.js';
 import { createLanternSway } from './lantern_sway.js';
 import { createWalkBob } from './walk_bob.js';
 import { buildAtmospherePack } from './atmosphere_pack.js';
+import { createEnvIbl } from './env_ibl.js';
+import { EXTRA_HOUSES, EXTRA_PATH_EDGES } from './expansion_specs.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -66,6 +68,7 @@ const HOUSE_SPECS = [
   { id: 'n_granary', label: '北岭粮仓', x: -8.6, z: 7.4, w: 4.8, d: 3.8, h: 2.7, rotY: 2.85, roof: '#6f5c43', chimney: false },
   { id: 'n_mill', label: '水车作坊', x: 5.8, z: 7.8, w: 4.6, d: 3.5, h: 2.6, rotY: -2.65, roof: '#5e564a', chimney: true },
   { id: 'n_pump', label: '抽水泵房', x: -1.8, z: 8.6, w: 3.4, d: 2.8, h: 2.1, rotY: 3.1, roof: '#4e6369', chimney: false },
+  ...EXTRA_HOUSES,
 ];
 const RESIDENT_SPAWNS = [
   { id: 'c_chen', x: 11.4, z: -13.0, rotY: -0.9 },
@@ -87,6 +90,7 @@ export const PATH_EDGES = [
   { from: 'n_plaza', to: 'ford_south', bank: 'plus_z', points: [[0, 3.4], [2.0, -1.4], [3.6, _fdZ + _fdHW]] },
   { from: 'bridge_north', to: 'n_gen', bank: 'minus_z', points: [[-2.2, _brZ - _brHW], [5.4, _brZ - _brHW - 0.8], [13.5, -11.5]] },
   { from: 'ford_north', to: 'n_gen', bank: 'minus_z', points: [[3.6, _fdZ - _fdHW], [8.8, _fdZ - _fdHW - 0.6], [13.5, -11.5]] },
+  ...EXTRA_PATH_EDGES,
 ];
 
 
@@ -142,6 +146,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
 
   // 1. Environment
   const sky = reg(safeCall(pick(skyMod, ['buildMorningSkyDome']), THREE, scene));
+  const envIbl = reg(safeCall(createEnvIbl, THREE, renderer, scene, sky?.textures));
   const lights = reg(safeCall(pick(lightMod, ['applyMorningLighting']), THREE, scene, renderer));
   const terrain = reg(buildValleyTerrain(THREE, scene));
   reg(safeCall(pick(mtnMod, ['buildRidgeMountains']), THREE, scene));
@@ -295,6 +300,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     if (dRes && Number.isFinite(dRes.targetWinEmissive)) setWindowEmissive(dRes.targetWinEmissive);
     plazaBoard?.setDusk?.(atmoState.dusk);
     sky?.setDusk?.(atmoState.dusk);
+    envIbl?.setDusk?.(atmoState.dusk);
     atmoPack?.setState?.(atmoState);
   };
 

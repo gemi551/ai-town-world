@@ -84,4 +84,9 @@ export const EXTRA_ZONE_PROPS = [
   { id: 'orch_bench_e',   type: 'deck',  x: -15.3, z: -21.2, w: 0.52, d: 1.60, h: 0.42, yOff: 0,    rotY: 0 },
   { id: 'beacon_fence_n', type: 'fence', x: 16.5,  z: -19.9, w: 2.80, d: 0.18, h: 0.75, yOff: 0,    rotY: 0 },
   { id: 'dock_crate_4',   type: 'crate', x: -12.6, z:  15.1, w: 0.50, d: 0.50, h: 0.36, yOff: 0.14, rotY: -0.18 },
+  { id: 'dock_barrel_1',     type: 'barrel', x: -13.4, z:  15.2, w: 0.52, d: 0.52, h: 0.66, yOff: 0.14, rotY: 0.1 },
+  { id: 'workshop_barrel_1', type: 'barrel', x: -11.2, z:   2.8, w: 0.54, d: 0.54, h: 0.68, yOff: 0,    rotY: 0.3 },
+  { id: 'orch_barrel_1',     type: 'barrel', x: -15.6, z: -18.0, w: 0.50, d: 0.50, h: 0.64, yOff: 0,    rotY: 0.2 },
+  { id: 'garden_barrel_1',   type: 'barrel', x:  15.2, z:  15.7, w: 0.48, d: 0.48, h: 0.62, yOff: 0,    rotY: 0.4 },
+  { id: 'inn_barrel_1',      type: 'barrel', x:   9.4, z: -17.6, w: 0.52, d: 0.52, h: 0.68, yOff: 0,    rotY: 0.0 },
 ];

@@ -23,22 +23,88 @@ export function buildRiverLeaves(THREE, scene, opts = {}) {
   let lastT = null, travel = 0, disposed = false;
   const baseY = () => 0.08 + level * 0.48;
 
-  for (let i = 0; i < count; i++) {
-    const [x0, z0, speed, s, rot0] = LANES[i % LANES.length];
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
+  let im = null;
+  let tmpMat = null;
+  let tmpPos = null;
+  let tmpQuat = null;
+  let tmpEuler = null;
+  let tmpScale = null;
+
+  const writeMatrix = (i, x, y, z, s, rz) => {
+    if (tmpPos && tmpQuat && tmpEuler && tmpScale && typeof tmpMat.compose === 'function') {
+      tmpPos.set(x, y, z);
+      tmpEuler.set(-Math.PI / 2, 0, rz);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpScale.set(s, s, 1);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+    } else if (typeof tmpMat.makeRotationFromEuler === 'function' && tmpEuler) {
+      tmpEuler.set(-Math.PI / 2, 0, rz);
+      tmpMat.makeRotationFromEuler(tmpEuler);
+      tmpMat.setPosition?.(x, y, z);
+    } else if (typeof tmpMat.makeTranslation === 'function') {
+      tmpMat.makeTranslation(x, y, z);
+    } else {
+      tmpMat.setPosition?.(x, y, z);
+    }
+    im.setMatrixAt(i, tmpMat);
+  };
+
+  if (useInstanced) {
+    const canColorAt =
+      typeof THREE.Color === 'function' &&
+      typeof THREE.InstancedMesh.prototype?.setColorAt === 'function';
     const mat = new THREE.MeshBasicMaterial({
-      color: LEAF_COLORS[i % LEAF_COLORS.length],
-      side, transparent: true, opacity: 0.85, depthWrite: false,
+      color: canColorAt ? 0xffffff : LEAF_COLORS[0],
+      side,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
     });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.rotation.z = rot0;
-    mesh.scale.set(s, s, 1);
-    mesh.position.set(x0, baseY(), z0);
-    group.add(mesh);
     mats.push(mat);
-    leaves.push({ mesh, x0, z0, speed, rot0, phase: i * 1.31 + 0.5 });
+    im = new THREE.InstancedMesh(geo, mat, count);
+    im.name = 'river_leaves_instanced';
+    im.castShadow = false;
+    im.receiveShadow = false;
+
+    tmpMat = new THREE.Matrix4();
+    if (typeof THREE.Euler === 'function') tmpEuler = new THREE.Euler();
+    if (typeof THREE.Vector3 === 'function' && typeof THREE.Quaternion === 'function' && tmpEuler) {
+      tmpPos = new THREE.Vector3();
+      tmpQuat = new THREE.Quaternion();
+      tmpScale = new THREE.Vector3(1, 1, 1);
+    }
+
+    const useColorAt = typeof im.setColorAt === 'function' && typeof THREE.Color === 'function';
+    const by = baseY();
+    for (let i = 0; i < count; i++) {
+      const [x0, z0, speed, s, rot0] = LANES[i % LANES.length];
+      writeMatrix(i, x0, by, z0, s, rot0);
+      if (useColorAt) im.setColorAt(i, new THREE.Color(LEAF_COLORS[i % LEAF_COLORS.length]));
+      leaves.push({ x0, z0, speed, s, rot0, phase: i * 1.31 + 0.5 });
+    }
+    if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+    if (useColorAt && im.instanceColor) im.instanceColor.needsUpdate = true;
+    group.add(im);
+  } else {
+    for (let i = 0; i < count; i++) {
+      const [x0, z0, speed, s, rot0] = LANES[i % LANES.length];
+      const mat = new THREE.MeshBasicMaterial({
+        color: LEAF_COLORS[i % LEAF_COLORS.length],
+        side, transparent: true, opacity: 0.85, depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.rotation.z = rot0;
+      mesh.scale.set(s, s, 1);
+      mesh.position.set(x0, baseY(), z0);
+      group.add(mesh);
+      mats.push(mat);
+      leaves.push({ mesh, x0, z0, speed, s, rot0, phase: i * 1.31 + 0.5 });
+    }
   }
 
   function syncMode() {
@@ -48,6 +114,23 @@ export function buildRiverLeaves(THREE, scene, opts = {}) {
 
   function syncY(t = 0) {
     const by = baseY();
+    if (im) {
+      for (let i = 0; i < leaves.length; i++) {
+        const l = leaves[i];
+        let x = (l.x0 + HALF + travel * l.speed) % SPAN;
+        if (x < 0) x += SPAN;
+        writeMatrix(
+          i,
+          x - HALF,
+          by + Math.sin(t * 1.15 + l.phase) * 0.012,
+          l.z0 + Math.sin(t * 0.65 + l.phase) * 0.09,
+          l.s,
+          l.rot0 + Math.sin(t * 0.78 + l.phase * 1.4) * 0.18
+        );
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
     for (let i = 0; i < leaves.length; i++) {
       const l = leaves[i];
       l.mesh.position.y = by + Math.sin(t * 1.15 + l.phase) * 0.012;
@@ -72,6 +155,23 @@ export function buildRiverLeaves(THREE, scene, opts = {}) {
     lastT = time;
     travel += dt * (mode === 'flood' ? 2.1 : mode === 'blackout' ? 0.85 : 1.0);
     const by = baseY();
+    if (im) {
+      for (let i = 0; i < leaves.length; i++) {
+        const l = leaves[i];
+        let x = (l.x0 + HALF + travel * l.speed) % SPAN;
+        if (x < 0) x += SPAN;
+        writeMatrix(
+          i,
+          x - HALF,
+          by + Math.sin(time * 1.15 + l.phase) * 0.012,
+          l.z0 + Math.sin(time * 0.65 + l.phase) * 0.09,
+          l.s,
+          l.rot0 + Math.sin(time * 0.78 + l.phase * 1.4) * 0.18
+        );
+      }
+      if (im.instanceMatrix) im.instanceMatrix.needsUpdate = true;
+      return;
+    }
     for (let i = 0; i < leaves.length; i++) {
       const l = leaves[i];
       let x = (l.x0 + HALF + travel * l.speed) % SPAN;
@@ -88,10 +188,12 @@ export function buildRiverLeaves(THREE, scene, opts = {}) {
     disposed = true;
     if (group.parent?.remove) group.parent.remove(group);
     else if (scene?.remove) scene.remove(group);
+    im?.dispose?.();
     geo.dispose?.();
     for (let i = 0; i < mats.length; i++) mats[i]?.dispose?.();
     leaves.length = 0;
     mats.length = 0;
+    im = null;
   }
 
   group.dispose = dispose;

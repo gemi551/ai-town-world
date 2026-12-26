@@ -31,9 +31,9 @@ const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null
 
 function tryDispose(res, scene) {
   if (!res) return;
-  if (typeof res.dispose === 'function') { res.dispose(); return; }
   const obj = asObj(res);
   if (obj && scene?.remove) scene.remove(obj);
+  if (typeof res.dispose === 'function') { res.dispose(); return; }
   obj?.traverse?.((o) => {
     o.geometry?.dispose?.();
     if (Array.isArray(o.material)) o.material.forEach((m) => m?.dispose?.());
@@ -266,11 +266,19 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     }
   };
 
+  let disposed = false;
   const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     disposables.forEach((d) => tryDispose(d, scene));
     tryDispose(housesGroup, scene);
-    tryDispose(bridge, scene);
-    Object.values(residents).forEach((r) => tryDispose(r.root, scene));
+    scene?.remove?.(bridge);
+    Object.values(residents).forEach((r) => {
+      if (r?.root && scene?.remove) scene.remove(r.root);
+      if (typeof r?.dispose === 'function') r.dispose();
+      else if (typeof r?.root?.dispose === 'function') r.root.dispose();
+      else if (r?.root) tryDispose(r.root, null);
+    });
     for (const m of winMats) if (m) m.disposed = true;
     winMats.length = 0;
   };

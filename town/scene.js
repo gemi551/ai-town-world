@@ -273,6 +273,20 @@ function initThree() {
       applyWeatherPreset(typeof curWeatherPreset !== "undefined" ? curWeatherPreset : "晴晨", t3d);
     }
 
+    if (typeof t3d.tLookX !== "number") t3d.tLookX = 0;
+    if (typeof t3d.tLookZ !== "number") t3d.tLookZ = 0;
+    function focusNode(nid) {
+      var np = typeof NODE_POS !== "undefined" && NODE_POS ? NODE_POS[nid] : null;
+      if (!np) return false;
+      if (typeof setFollow === "function") setFollow(null);
+      else followCharId = null;
+      t3d.tLookX = Math.max(-32, Math.min(32, Number(np.x) || 0));
+      t3d.tLookZ = Math.max(-32, Math.min(32, Number(np.z) || 0));
+      return true;
+    }
+    t3d.focusNode = focusNode;
+    if (typeof globalThis !== "undefined") globalThis.focusTownNode = focusNode;
+
     t3d.controls = globalThis.AiTownSceneControls
       ? globalThis.AiTownSceneControls.bind({ wrap: wrap, renderer: renderer, camera: camera, t3d: t3d, pointerToNDC: pointerToNDC, setFollow: setFollow, selectNode: selectNode })
       : null;
@@ -294,9 +308,16 @@ function initThree() {
 
       if (followCharId && t3d.charGroups[followCharId]) {
         var fg = t3d.charGroups[followCharId];
-        t3d.lookX += (fg.position.x - t3d.lookX) * 0.07;
+        t3d.tLookX = Math.max(-32, Math.min(32, fg.position.x));
+        t3d.tLookZ = Math.max(-32, Math.min(32, fg.position.z));
+        t3d.lookX += (t3d.tLookX - t3d.lookX) * 0.07;
         t3d.lookY += (fg.position.y + 1.05 - t3d.lookY) * 0.07;
-        t3d.lookZ += (fg.position.z - t3d.lookZ) * 0.07;
+        t3d.lookZ += (t3d.tLookZ - t3d.lookZ) * 0.07;
+      } else {
+        if (typeof t3d.tLookX !== "number") t3d.tLookX = t3d.lookX || 0;
+        if (typeof t3d.tLookZ !== "number") t3d.tLookZ = t3d.lookZ || 0;
+        t3d.lookX += (t3d.tLookX - t3d.lookX) * 0.1;
+        t3d.lookZ += (t3d.tLookZ - t3d.lookZ) * 0.1;
       }
       var targetDist = followCharId ? Math.min(t3d.dist, 13.5) : t3d.dist;
       if (!isFinite(t3d.eDist)) t3d.eDist = targetDist;

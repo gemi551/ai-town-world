@@ -6,6 +6,7 @@ const X_MIN = -80;
 const X_MAX = 80;
 const SEGMENTS = 96;
 const FLOOD_RISE = 0.42;
+const FLOOD_COLOR = 0x2c6b78;
 
 function createRippleTexture(THREE) {
   if (typeof document === "undefined" || !THREE.CanvasTexture) return null;
@@ -138,10 +139,17 @@ export function buildRiverWater(THREE, scene, waterY = -0.18) {
   if (scene && typeof scene.add === "function") scene.add(mesh);
 
   let targetY = baseY, currentY = baseY, lastT = null;
+  const baseHex = typeof PALETTE.riverDeep === "string" ? parseInt(PALETTE.riverDeep.slice(1), 16) : (Number(PALETTE.riverDeep) || 0x2f7fa3);
+  const lerpHex = (a, b, t) => {
+    const ch = (s) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t);
+    return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+  };
 
   function setLevel(level) {
     const lv = Math.max(0, Math.min(1, Number(level) || 0));
-    targetY = baseY + lv * FLOOD_RISE;
+    targetY = currentY = baseY + lv * FLOOD_RISE;
+    mesh.position.y = currentY;
+    material.color?.setHex?.(lerpHex(baseHex, FLOOD_COLOR, lv));
   }
 
   function update(t) {

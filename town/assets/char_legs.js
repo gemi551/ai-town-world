@@ -93,5 +93,28 @@ export function buildCharLegs(THREE, pantsColor = '#3f4b56', bootColor = PALETTE
   const legL = makeLeg(THREE, -1, 'char_leg_L', pantsMat, cuffMat, bootMat, soleMat);
   const legR = makeLeg(THREE, 1, 'char_leg_R', pantsMat, cuffMat, bootMat, soleMat);
 
-  return { legL, legR };
+  const geos = new Set();
+  const mats = new Set();
+  const collect = (o) => {
+    if (o.geometry) geos.add(o.geometry);
+    if (Array.isArray(o.material)) o.material.forEach((m) => { if (m) mats.add(m); });
+    else if (o.material) mats.add(o.material);
+  };
+  legL.traverse(collect);
+  legR.traverse(collect);
+
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (const geo of geos) geo.dispose?.();
+    for (const mat of mats) mat.dispose?.();
+  };
+
+  legL.dispose = dispose;
+  legL.userData = { ...(legL.userData || {}), dispose };
+  legR.dispose = dispose;
+  legR.userData = { ...(legR.userData || {}), dispose };
+
+  return { legL, legR, dispose };
 }

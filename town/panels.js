@@ -3,12 +3,14 @@ var $p = function (i) { return document.getElementById(i); };
 var customFrictions = [];
 var customRumors = [];
 var customRoutines = {};
+var customEvent = null;
 
 function getCustomFrictions() { return customFrictions.slice(); }
 function getCustomRumors() { return customRumors.slice(); }
 function getCustomRoutines() { return Object.assign({}, customRoutines); }
+function getCustomEvent() { return customEvent ? Object.assign({}, customEvent) : null; }
 
-function setCustomSandboxState(frictions, rumors, routines) {
+function setCustomSandboxState(frictions, rumors, routines, evCard) {
   customFrictions = (frictions || []).map(function (e) { return { from: e.from, to: e.to }; });
   customRumors = (rumors || []).map(function (r, i) {
     return { id: "cr-imp-" + Date.now() + "-" + i, author_id: r.author_id, kind: r.kind, summary: r.summary };
@@ -22,6 +24,9 @@ function setCustomSandboxState(frictions, rumors, routines) {
       }
     });
   }
+  customEvent = (evCard && typeof evCard === "object" && evCard.id === "r_custom")
+    ? { id: "r_custom", title: String(evCard.title || "").slice(0, 15), target_node_id: String(evCard.target_node_id || "n_plaza"), flood: !!evCard.flood, broadcast: String(evCard.broadcast || "").slice(0, 15) }
+    : null;
 }
 
 function applySandboxOverlays(data) {
@@ -47,6 +52,17 @@ function applySandboxOverlays(data) {
     customRumors.forEach(function (r) {
       if (!ex[r.id]) data.rumors.push({ id: r.id, author_id: r.author_id, source_id: r.author_id, kind: r.kind, distortion: 0, seq: lastLogSeq || 0, ttl_min: 30, summary: r.summary, text: r.summary });
     });
+  }
+  if (typeof data._baseRiverLevel !== "number") data._baseRiverLevel = Number(data.river_level || 0);
+  var baseEvs = Array.isArray(data.events_runtime) ? data.events_runtime.filter(function (e) { return e && (e.event_id !== "r_custom" && e.id !== "r_custom"); }) : [];
+  if (customEvent) {
+    var spot = customEvent.title + (customEvent.broadcast ? (" · " + customEvent.broadcast) : "");
+    baseEvs.unshift({ event_id: "r_custom", id: "r_custom", title: customEvent.title, target_node_id: customEvent.target_node_id, flood: !!customEvent.flood, broadcast: customEvent.broadcast, spotlight_text: spot });
+    data.events_runtime = baseEvs;
+    data.river_level = customEvent.flood ? 1 : data._baseRiverLevel;
+  } else {
+    data.events_runtime = baseEvs;
+    data.river_level = data._baseRiverLevel;
   }
 }
 
@@ -116,6 +132,32 @@ function clearCustomRoutine(cid) {
   return true;
 }
 
+function applyCustomEvent(titleRaw, targetNodeId, floodFlag, bcRaw) {
+  var clean = function (s) { return String(s == null ? "" : s).replace(/[\x00-\x1f\x7f<>\r\n\t]+/g, " ").replace(/char_secrets?/gi, "").trim(); };
+  var title = clean(titleRaw), bc = clean(bcRaw);
+  if (!title || Array.from(title).length > 15) return { ok: false, error: "事件标题须为 1–15 字纯文本" };
+  if (Array.from(bc).length > 15) return { ok: false, error: "播报短句须 <=15 字纯文本" };
+  var nid = String(targetNodeId || "n_plaza");
+  if (typeof isKnownNodeId === "function" && !isKnownNodeId(nid)) return { ok: false, error: "未知目标节点" };
+  customEvent = { id: "r_custom", title: title, target_node_id: nid, flood: !!floodFlag, broadcast: bc };
+  if (worldData) {
+    if (typeof renderTownData === "function") renderTownData(worldData);
+    else { applySandboxOverlays(worldData); if (typeof syncTown3D === "function") syncTown3D(); if (typeof renderTicker === "function") renderTicker(); }
+  }
+  renderSandboxEdPanel();
+  return { ok: true };
+}
+
+function clearCustomEvent() {
+  customEvent = null;
+  if (worldData) {
+    if (typeof renderTownData === "function") renderTownData(worldData);
+    else { applySandboxOverlays(worldData); if (typeof syncTown3D === "function") syncTown3D(); if (typeof renderTicker === "function") renderTicker(); }
+  }
+  renderSandboxEdPanel();
+  return true;
+}
+
 function renderSandboxEdPanel() {
   var fl = $p("ed-fric-list"), rl = $p("ed-rum-list"), rtl = $p("ed-rt-list");
   if (fl) fl.innerHTML = customFrictions.length
@@ -143,6 +185,12 @@ function renderSandboxEdPanel() {
       pills[i].setAttribute("aria-pressed", on ? "true" : "false");
     }
   }
+  var evSt = $p("ed-ev-status");
+  if (evSt) {
+    evSt.textContent = customEvent
+      ? ("生效中：" + customEvent.title + " @ " + nodeZh(customEvent.target_node_id) + (customEvent.flood ? " · 涨水" : "") + (customEvent.broadcast ? (" · " + customEvent.broadcast) : ""))
+      : "当前无自定义事件卡";
+  }
 }
 
 function wireSandboxEd() {
@@ -169,6 +217,15 @@ function wireSandboxEd() {
   if (rtList) rtList.addEventListener("click", function (ev) {
     var b = ev.target.closest("[data-rm-rt]");
     if (b) { clearCustomRoutine(b.getAttribute("data-rm-rt")); say("已清除自定义意图", false); }
+  });
+  var evAp = $p("ed-ev-apply"), evCl = $p("ed-ev-clear");
+  if (evAp) evAp.addEventListener("click", function () {
+    var r = applyCustomEvent($p("ed-ev-title").value, $p("ed-ev-node").value, !!($p("ed-ev-flood") && $p("ed-ev-flood").checked), $p("ed-ev-bc").value);
+    say(r.ok ? "已应用自定义事件卡 r_custom（零请求）" : r.error, !r.ok);
+  });
+  if (evCl) evCl.addEventListener("click", function () {
+    clearCustomEvent();
+    say("已清除自定义事件卡 r_custom", false);
   });
   renderSandboxEdPanel();
 }

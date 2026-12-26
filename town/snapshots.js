@@ -20,7 +20,7 @@ var rm=(typeof getCustomRumors==="function")?getCustomRumors().map(function(r){r
 var rt={},rr=(typeof getCustomRoutines==="function")?getCustomRoutines():{};
 Object.keys(rr).forEach(function(c){var it=rr[c];if(ALLOWED_CHARS.indexOf(c)>=0&&it&&ALLOWED_ROUTINES.indexOf(it.label)>=0){rt[c]={label:it.label};if(it.target_node_id&&isKnownNodeId(it.target_node_id))rt[c].target_node_id=it.target_node_id;}});
 var fi=Math.max(0,Math.min(4,Number(demoIdx)||0));
-var out={schema_version:SCHEMA_VERSION,version:1,seed:ALLOWED_SEEDS.indexOf(curDemoSeed)>=0?curDemoSeed:"storm_flood",frame_idx:fi,weather_preset:(typeof curWeatherPreset!=="undefined"&&ALLOWED_WEATHERS.indexOf(curWeatherPreset)>=0)?curWeatherPreset:"晴晨",signposts:sg,plan_steps:st,frictions:fr,rumors:rm,routines:rt};
+var ce=(typeof getCustomEvent==="function")?getCustomEvent():null;var out={schema_version:SCHEMA_VERSION,version:1,seed:ALLOWED_SEEDS.indexOf(curDemoSeed)>=0?curDemoSeed:"storm_flood",frame_idx:fi,weather_preset:(typeof curWeatherPreset!=="undefined"&&ALLOWED_WEATHERS.indexOf(curWeatherPreset)>=0)?curWeatherPreset:"晴晨",signposts:sg,plan_steps:st,frictions:fr,rumors:rm,routines:rt};if(ce)out.custom_event=ce;
 if(opts&&opts.branch)out.branch_from_frame=fi;
 return out;
 }
@@ -88,7 +88,20 @@ en.target_node_id=rv.target_node_id;
 rt[cid]=en;
 }
 }
+var ce=null;
+if(r.custom_event!=null){
+var ev=r.custom_event;
+if(typeof ev!=="object"||Array.isArray(ev))return {ok:false,error:"custom_event 须为对象"};
+if(ev.id!=="r_custom")return {ok:false,error:"custom_event.id 须为 r_custom"};
+if(!isSafeStr15(ev.title)||!ev.title.trim())return {ok:false,error:"事件标题须为 1–15 字纯文本"};
+if(typeof ev.target_node_id!=="string"||!isKnownNodeId(ev.target_node_id))return {ok:false,error:"custom_event 目标节点无效"};
+if(typeof ev.flood!=="boolean")return {ok:false,error:"custom_event.flood 须为布尔值"};
+var bc=ev.broadcast==null?"":ev.broadcast;
+if(!isSafeStr15(bc))return {ok:false,error:"事件播报须 <=15 字纯文本"};
+ce={id:"r_custom",title:ev.title.trim(),target_node_id:ev.target_node_id,flood:ev.flood,broadcast:bc.trim()};
+}
 var d={schema_version:SCHEMA_VERSION,version:1,seed:r.seed,frame_idx:r.frame_idx,weather_preset:r.weather_preset,signposts:sg,plan_steps:st,frictions:fr,rumors:rm,routines:rt};
+if(ce)d.custom_event=ce;
 if(r.branch_from_frame!=null)d.branch_from_frame=r.branch_from_frame;
 return {ok:true,data:d};
 }
@@ -115,8 +128,8 @@ if(!demoMode&&typeof setDemoMode==="function")setDemoMode(true);
 if(typeof renderDemoFrame==="function")renderDemoFrame(d.frame_idx);
 if(typeof applyWeatherPreset==="function")applyWeatherPreset(d.weather_preset);
 if(typeof setSignpostsBulk==="function")setSignpostsBulk(d.signposts);
-if(typeof setCustomSandboxState==="function")setCustomSandboxState(d.frictions||[],d.rumors||[],d.routines||{});
-if(worldData){if(typeof applySandboxOverlays==="function")applySandboxOverlays(worldData);if(typeof syncTown3D==="function")syncTown3D();if(typeof renderTicker==="function")renderTicker();}
+if(typeof setCustomSandboxState==="function")setCustomSandboxState(d.frictions||[],d.rumors||[],d.routines||{},d.custom_event||null);
+if(worldData){if(typeof renderTownData==="function")renderTownData(worldData);else{if(typeof applySandboxOverlays==="function")applySandboxOverlays(worldData);if(typeof syncTown3D==="function")syncTown3D();if(typeof renderTicker==="function")renderTicker();}}
 if(typeof renderSandboxEdPanel==="function")renderSandboxEdPanel();
 if(typeof createPlan==="function"&&d.plan_steps.length>=2){createPlan(followCharId||"c_chen",d.plan_steps);if(typeof renderPlannerUI==="function")renderPlannerUI();if(typeof syncPlan3D==="function")syncPlan3D();}
 setSnapToast("已导入："+d.seed+" · 帧"+(d.frame_idx+1)+" · "+d.weather_preset,false);return true;

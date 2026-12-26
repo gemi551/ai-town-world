@@ -1,5 +1,7 @@
 import { buildFallingPetals } from './falling_petals.js';
 import { buildShoreGrass } from './shore_grass.js';
+import { buildWaterLilies } from './water_lilies.js';
+import { buildBankMoss } from './bank_moss.js';
 
 function safeCall(fn, ...args) {
   try {
@@ -15,11 +17,15 @@ export function buildAtmospherePack(THREE, scene) {
 
   const petals = safeCall(buildFallingPetals, THREE, scene);
   const shoreGrass = safeCall(buildShoreGrass, THREE, scene);
-  const items = [petals, shoreGrass].filter(Boolean);
+  const waterLilies = safeCall(buildWaterLilies, THREE, scene);
+  const bankMoss = safeCall(buildBankMoss, THREE, scene);
+  const items = [petals, shoreGrass, waterLilies, bankMoss].filter(Boolean);
 
   if (globalThis) {
     globalThis.AiTownPetals = petals;
     globalThis.AiTownShoreGrass = shoreGrass;
+    globalThis.AiTownWaterLilies = waterLilies;
+    globalThis.AiTownBankMoss = bankMoss;
   }
 
   let disposed = false;
@@ -28,6 +34,8 @@ export function buildAtmospherePack(THREE, scene) {
     if (disposed) return;
     petals?.setMode?.(mode);
     shoreGrass?.setMode?.(mode);
+    waterLilies?.setMode?.(mode);
+    bankMoss?.setMode?.(mode);
   }
 
   function setDusk(flag) {
@@ -41,12 +49,14 @@ export function buildAtmospherePack(THREE, scene) {
     if (disposed) return;
     petals?.setLevel?.(lvl);
     shoreGrass?.setLevel?.(lvl);
+    waterLilies?.setLevel?.(lvl);
   }
 
   function update(t = 0) {
     if (disposed) return;
     petals?.update?.(t);
     shoreGrass?.update?.(t);
+    waterLilies?.update?.(t);
   }
 
   if (globalThis?.__aiTownDusk) setDusk(true);
@@ -60,6 +70,8 @@ export function buildAtmospherePack(THREE, scene) {
     if (globalThis) {
       if (globalThis.AiTownPetals === petals) delete globalThis.AiTownPetals;
       if (globalThis.AiTownShoreGrass === shoreGrass) delete globalThis.AiTownShoreGrass;
+      if (globalThis.AiTownWaterLilies === waterLilies) delete globalThis.AiTownWaterLilies;
+      if (globalThis.AiTownBankMoss === bankMoss) delete globalThis.AiTownBankMoss;
     }
     items.length = 0;
   }
@@ -68,7 +80,7 @@ export function buildAtmospherePack(THREE, scene) {
   group.userData = group.userData || {};
   group.userData.dispose = dispose;
 
-  return { group, petals, shoreGrass, update, setMode, setDusk, setLevel, dispose };
+  return { group, petals, shoreGrass, waterLilies, bankMoss, update, setMode, setDusk, setLevel, dispose };
 }
 
 export default buildAtmospherePack;

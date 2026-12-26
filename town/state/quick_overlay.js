@@ -44,6 +44,14 @@
     return -1;
   }
 
+  function findTarget(list, k1, k2) {
+    if (!Array.isArray(list)) return -1;
+    for (var i = 0; i < list.length; i += 1) {
+      if (matchesTarget(list[i], k1) || (k2 && k2 !== k1 && matchesTarget(list[i], k2))) return i;
+    }
+    return -1;
+  }
+
   function dropNote(opts) {
     var o = opts && typeof opts === 'object' ? opts : {};
     if (!nonEmpty(o.node_id)) return { ok: false, reason: 'invalid_node_id' };
@@ -125,6 +133,7 @@
       type: 'dispel_rumor',
       index: index,
       targetId: id,
+      overlay_id: target.overlay_id || null,
       prev: prev,
       overlayIndex: overlayIndex,
       prevOverlay: prevOverlay
@@ -155,31 +164,27 @@
     }
 
     if (snap.type === 'dispel_rumor') {
-      if (
-        worldData &&
-        Array.isArray(worldData.rumors) &&
-        snap.prev &&
-        snap.index >= 0 &&
-        snap.index < worldData.rumors.length &&
-        matchesTarget(worldData.rumors[snap.index], snap.targetId)
-      ) {
-        var cur = worldData.rumors[snap.index];
-        var ck = Object.keys(cur);
-        for (var c = 0; c < ck.length; c += 1) {
-          if (!Object.prototype.hasOwnProperty.call(snap.prev, ck[c])) delete cur[ck[c]];
+      var restored = false;
+      var key = snap.overlay_id || snap.targetId;
+      var rumors = worldData && Array.isArray(worldData.rumors) ? worldData.rumors : null;
+      if (rumors && snap.prev) {
+        var rIdx = (snap.index >= 0 && snap.index < rumors.length && matchesTarget(rumors[snap.index], snap.targetId))
+          ? snap.index : findTarget(rumors, key, snap.targetId);
+        if (rIdx !== -1) {
+          var cur = rumors[rIdx];
+          var ck = Object.keys(cur);
+          for (var c = 0; c < ck.length; c += 1) if (!Object.prototype.hasOwnProperty.call(snap.prev, ck[c])) delete cur[ck[c]];
+          var pk = Object.keys(snap.prev);
+          for (var p = 0; p < pk.length; p += 1) cur[pk[p]] = snap.prev[pk[p]];
+          restored = true;
         }
-        var pk = Object.keys(snap.prev);
-        for (var p = 0; p < pk.length; p += 1) cur[pk[p]] = snap.prev[pk[p]];
       }
-      if (
-        snap.overlayIndex !== -1 &&
-        snap.prevOverlay &&
-        snap.overlayIndex < overlayNotes.length &&
-        matchesTarget(overlayNotes[snap.overlayIndex], snap.targetId)
-      ) {
-        overlayNotes[snap.overlayIndex] = cloneShallow(snap.prevOverlay);
+      if (snap.prevOverlay) {
+        var oIdx = (snap.overlayIndex >= 0 && snap.overlayIndex < overlayNotes.length && matchesTarget(overlayNotes[snap.overlayIndex], snap.targetId))
+          ? snap.overlayIndex : findTarget(overlayNotes, key, snap.targetId);
+        if (oIdx !== -1) overlayNotes[oIdx] = cloneShallow(snap.prevOverlay);
       }
-      return { ok: true, undone: snap.type };
+      return restored ? { ok: true, undone: snap.type } : { ok: false, reason: 'stale_target' };
     }
 
     return { ok: true, undone: snap.type };

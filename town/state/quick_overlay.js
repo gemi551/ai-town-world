@@ -65,7 +65,9 @@
       source: SOURCE_LOCAL,
       node_id: o.node_id.trim(),
       author_id: nonEmpty(o.author) ? o.author.trim() : DEFAULT_AUTHOR,
+      kind: 'whisper',
       text: o.text.trim(),
+      summary: o.text.trim().slice(0, 18),
       status: 'active',
       created_at: new Date().toISOString()
     };
@@ -121,10 +123,15 @@
     var prev = cloneShallow(target);
     var prevOverlay = overlayIndex !== -1 ? cloneShallow(overlayNotes[overlayIndex]) : null;
 
+    var refuteSummary = '已辟谣：' + String(prev.summary || prev.text || '传言').slice(0, 14);
+    target.kind = 'refute';
+    target.summary = refuteSummary;
     target.status = 'dispelled';
     target.local_preview = true;
 
     if (overlayIndex !== -1 && overlayNotes[overlayIndex] !== target) {
+      overlayNotes[overlayIndex].kind = 'refute';
+      overlayNotes[overlayIndex].summary = refuteSummary;
       overlayNotes[overlayIndex].status = 'dispelled';
       overlayNotes[overlayIndex].local_preview = true;
     }

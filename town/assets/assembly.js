@@ -395,7 +395,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     residents, idleSway, walkBob, treeSway, rain, leaves, lanternSway,
     atmoPack, plazaBoard, setNoticeTexture, setNoticeData, setDusk, getAtmoState,
     nodes, bridge, water, foam, generator, grass, lights, smoke, ripples,
-    nodeClearance, PATH_EDGES, path, sampleGroundY: anchors.sampleGroundY,
+    nodeClearance, PATH_EDGES, path, sampleGroundY: anchors.sampleGroundY, resolveSafeStandPos,
     setWindowEmissive, update, setRiverLevel, setInfraOk, dispose,
   };
 }

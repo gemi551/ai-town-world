@@ -8,9 +8,18 @@ function getKey(){ try { return sessionStorage.getItem(KEY_STORE) || ""; } catch
 function authHdr(){ var h={"Content-Type":"application/json"}; var k=getKey(); if(k) h["Authorization"]="Bearer "+k; return h; }
 function setToast(id,m,err){ var el=document.getElementById(id); if(!el) return; el.className="toast"+(err?" err":""); el.textContent=m; }
 function fmtSyncTime(ts){ try { return new Date(ts).toLocaleTimeString("zh-CN",{hour12:false}); } catch(e) { return ""; } }
+function parseUtcMs(raw){
+  if (typeof raw === "number" && isFinite(raw)) return raw;
+  if (typeof raw !== "string") return NaN;
+  var s = raw.trim();
+  if (!s) return NaN;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s)) s = s.replace(" ", "T");
+  if (!/[Zz]$|[+-]\d{2}:?\d{2}$/.test(s)) s += "Z";
+  return Date.parse(s);
+}
 function fmtRelTime(iso){
   if (!iso) return "刚刚";
-  var ts = Date.parse(iso);
+  var ts = parseUtcMs(iso);
   if (!isFinite(ts)) return String(iso).slice(11, 19) || "";
   var diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
   if (diff < 10) return "刚刚";
@@ -222,6 +231,7 @@ async function apiPost(path, body, toastId, okLabel, btn){
         }
         if (isIdem && r.status >= 500 && attempt < maxRetries) {
           await new Promise(function(res){ setTimeout(res, IDEM_BACKOFF_MS[attempt]); });
+          if (townOffline || demoMode) return null;
           continue;
         }
         if (isIdem && (TERMINAL_4XX[r.status] || (r.status >= 400 && r.status < 500) || attempt >= maxRetries)) {
@@ -232,6 +242,7 @@ async function apiPost(path, body, toastId, okLabel, btn){
       } catch(e){
         if (isIdem && attempt < maxRetries) {
           await new Promise(function(res){ setTimeout(res, IDEM_BACKOFF_MS[attempt]); });
+          if (townOffline || demoMode) return null;
           continue;
         }
         if (isIdem) pendingIdemKey.delete(sig);
@@ -246,6 +257,7 @@ async function apiPost(path, body, toastId, okLabel, btn){
 
 function showCorsBanner(show){ var b = document.getElementById("cors-banner"); if (b) b.classList.toggle("show", !!show); }
 function stopTownPoll(){ if (townPollTimer) { clearTimeout(townPollTimer); townPollTimer = null; } }
+if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("pagehide", stopTownPoll);
 function scheduleNextTownPoll(){
   stopTownPoll();
   if (document.hidden || townOffline) return;
@@ -389,7 +401,7 @@ function renderEventCooldowns(){
   if (!tpls.length) { ul.innerHTML = '<li class="sub-empty">暂无事件模板</li>'; return; }
   var now = Date.now();
   ul.innerHTML = tpls.map(function(t){
-    var cu = t.cooldown_until ? Date.parse(t.cooldown_until) : 0;
+    var cu = t.cooldown_until ? parseUtcMs(t.cooldown_until) : 0;
     var cooling = cu && isFinite(cu) && cu > now;
     var statusTxt = cooling ? ('冷却至 ' + fmtSyncTime(cu)) : '可触发';
     return '<li class="sub-item' + (cooling ? ' cool' : '') + '"><b>' + esc(t.title || t.event_id) + '</b> <span class="raw-id">' + esc(t.event_id) + '</span> · ' + esc(statusTxt) + '</li>';

@@ -199,3 +199,12 @@ body.weather-blackout .nlabel.sel{border-color:#fde68a;background:rgba(56,42,10,
 .rt-pill-clr{flex:0 0 auto;border-color:rgba(248,81,73,.4);color:#ffaba5;}
 .cbubble.routine{border-color:rgba(88,166,255,.72);color:#cfe4ff;background:rgba(15,28,48,.92);}
 @media(max-width:768px){.rt-pill{min-height:44px;}}
+
+.fc-tabs{display:flex;gap:4px;margin:4px 0 6px}
+.fc-tab{flex:1;padding:3px 6px;border-radius:6px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--muted);font-size:10.5px;cursor:pointer}
+.fc-tab.active{background:rgba(88,166,255,.18);border-color:rgba(88,166,255,.55);color:#cfe4ff}
+.fc-rel{display:flex;flex-direction:column;gap:2px;font-size:10.5px}
+.fc-rel-row{padding:2px 5px;border-radius:5px;background:rgba(255,255,255,.03);border:1px solid rgba(141,168,155,.16);margin-top:2px}
+.fc-link{background:none;border:none;padding:0;color:#7dd3fc;font-size:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.fc-link:hover{color:#bae6fd}
+#t-spot-hud.r-custom-focus{border-color:rgba(251,191,36,.95);background:rgba(120,53,15,.48);color:#fef3c7;box-shadow:0 0 12px rgba(251,191,36,.4)}

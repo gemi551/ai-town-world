@@ -3,10 +3,21 @@ var rtStatusFilter = "all";
 var rtSearchQuery = "";
 var rtKbCardIdx = -1;
 
+function parseUtcMs(raw) {
+  if (typeof raw === "number" && isFinite(raw)) return raw;
+  if (typeof raw !== "string") return NaN;
+  var s = raw.trim();
+  if (!s) return NaN;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s)) s = s.replace(" ", "T");
+  if (!/[Zz]$|[+-]\d{2}:?\d{2}$/.test(s)) s += "Z";
+  return Date.parse(s);
+}
+if (typeof globalThis !== "undefined") globalThis.parseUtcMs = parseUtcMs;
+
 function rtCardStatusKey(c) {
   if (!c) return "discussing";
   var st = String(c.stage || "").toLowerCase();
-  var inCd = c.cooldown_until && new Date(c.cooldown_until).getTime() > Date.now();
+  var inCd = parseUtcMs(c.cooldown_until) > Date.now();
   if (st === "done" || st === "accepted") return "accepted";
   if (st === "tripped" || st === "blocked" || inCd || c.confidence_label === "可疑绿") return "blocked";
   return "discussing";

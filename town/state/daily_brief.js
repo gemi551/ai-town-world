@@ -1,10 +1,19 @@
 // AI Town — Collapsible daily village brief badge (no <style> injection)
 (function(root){
 "use strict";
-var open=false;
+var open=false,demoMode=null;
+var DEMO_SUMMARY={
+normal:{badge:"今日村事·演示晴",rows:["供电：正常（演示）","水位：平稳（演示）","本地演示预览 · 未连接后端"]},
+blackout:{badge:"今日村事·演示停电",rows:["供电：停电低亮（演示）","水位：平稳（演示）","本地演示预览 · 未连接后端"]},
+flood:{badge:"今日村事·演示涨水",rows:["供电：正常（演示）","水位：涨水警报（演示）","本地演示预览 · 未连接后端"]}
+};
 function computeSummary(){
 var wd=root&&root.worldData;
 if(!wd||typeof wd!=="object"){
+if(demoMode&&DEMO_SUMMARY[demoMode]){
+var d=DEMO_SUMMARY[demoMode];
+return {badge:d.badge,rows:d.rows.slice()};
+}
 return {badge:"今日村事 · 离线",rows:["供电：—","水位：—","未连接，仅只读预览"]};
 }
 var rv=Number(wd.river_level),hasRv=Number.isFinite(rv)?rv:0;
@@ -41,6 +50,11 @@ open=(typeof force==="boolean")?force:!open;
 refresh();
 return open;
 }
+function setDemoMode(mode){
+demoMode=(mode==="normal"||mode==="blackout"||mode==="flood")?mode:null;
+refresh();
+return demoMode;
+}
 function isOpen(){return open;}
 function getSummary(){return computeSummary();}
 function mount(){
@@ -72,7 +86,7 @@ refresh();
 return box;
 }catch(e){return null;}
 }
-var api={mount:mount,refresh:refresh,toggle:toggle,isOpen:isOpen,getSummary:getSummary};
+var api={mount:mount,refresh:refresh,toggle:toggle,setDemoMode:setDemoMode,isOpen:isOpen,getSummary:getSummary};
 if(root&&typeof root==="object"){
 root.AiTownDailyBrief=api;
 var d=root.document;

@@ -1,9 +1,12 @@
-// AI Town — Verified expansion building, plaza, lantern, path & metadata specs (plus_z bank, zero river/building overlap)
+// AI Town — Verified expansion building, plaza, lantern, path & metadata specs (plus_z & minus_z banks, zero river/building overlap)
 export const EXTRA_HOUSES = [
   { id: 'n_workshop', label: '西侧工坊', x: -13.8, z: 2.2, w: 4.2, d: 3.4, h: 2.8, rotY: Math.PI * 0.14, roof: 0x5c4a3e, chimney: false },
   { id: 'n_depot', label: '东侧储运仓', x: 13.2, z: 3.2, w: 4.4, d: 3.4, h: 2.7, rotY: -Math.PI * 0.12, roof: 0x4f5a60, chimney: false },
   { id: 'n_school', label: '南坡书屋', x: -5.4, z: 14.2, w: 4.4, d: 3.4, h: 2.5, rotY: 0, roof: 0x56646e, chimney: false },
   { id: 'n_market_s', label: '南市货栈', x: 6.2, z: 14.0, w: 4.4, d: 3.4, h: 2.45, rotY: 0, roof: 0x6b5142, chimney: false },
+  { id: 'n_timber_n', label: '北岸伐木坊', x: -11.5, z: -19.5, w: 4.6, d: 3.6, h: 2.65, rotY: 0.12, roof: 0x5c4636, chimney: false },
+  { id: 'n_watch_n', label: '北岭瞭望台', x: -3.0, z: -18.8, w: 3.4, d: 3.4, h: 3.80, rotY: -0.08, roof: 0x4b5b66, chimney: false },
+  { id: 'n_inn_ne', label: '东北客舍', x: 6.5, z: -18.2, w: 4.8, d: 3.8, h: 2.75, rotY: -0.22, roof: 0x734a3a, chimney: true },
 ];
 
 export const EXTRA_PLAZAS = [
@@ -24,6 +27,10 @@ export const EXTRA_PATH_EDGES = [
   { from: 'n_school', to: 'n_south_plaza', bank: 'plus_z', points: [[-5.4, 14.2], [-2.5, 14.1], [0.5, 14.0]] },
   { from: 'n_south_plaza', to: 'n_market_s', bank: 'plus_z', points: [[0.5, 14.0], [3.4, 14.0], [6.2, 14.0]] },
   { from: 'n_mill', to: 'n_market_s', bank: 'plus_z', points: [[5.8, 7.8], [6.0, 10.9], [6.2, 14.0]] },
+  { from: 'bridge_north', to: 'n_watch_n', bank: 'minus_z', points: [[-2.2, -13.08], [-2.6, -15.8], [-3.0, -18.8]] },
+  { from: 'n_watch_n', to: 'n_timber_n', bank: 'minus_z', points: [[-3.0, -18.8], [-7.2, -19.2], [-11.5, -19.5]] },
+  { from: 'n_watch_n', to: 'n_inn_ne', bank: 'minus_z', points: [[-3.0, -18.8], [1.8, -18.5], [6.5, -18.2]] },
+  { from: 'n_inn_ne', to: 'n_gen', bank: 'minus_z', points: [[6.5, -18.2], [10.2, -14.8], [13.5, -11.5]] },
 ];
 
 export const EXTRA_NODE_META = [
@@ -32,4 +39,7 @@ export const EXTRA_NODE_META = [
   { node_id: 'n_school', label: '南坡书屋', tags: ['education', 'culture'], x: -5.4, z: 14.2, neighbors: ['n_granary', 'n_south_plaza'] },
   { node_id: 'n_south_plaza', label: '南岸小广场', tags: ['plaza', 'social'], x: 0.5, z: 14.0, neighbors: ['n_school', 'n_market_s'] },
   { node_id: 'n_market_s', label: '南市货栈', tags: ['market', 'storage'], x: 6.2, z: 14.0, neighbors: ['n_south_plaza', 'n_mill'] },
+  { node_id: 'n_timber_n', label: '北岸伐木坊', tags: ['workshop', 'timber'], x: -11.5, z: -19.5, neighbors: ['n_watch_n'] },
+  { node_id: 'n_watch_n', label: '北岭瞭望台', tags: ['watch', 'landmark'], x: -3.0, z: -18.8, neighbors: ['bridge_north', 'n_timber_n', 'n_inn_ne'] },
+  { node_id: 'n_inn_ne', label: '东北客舍', tags: ['inn', 'social'], x: 6.5, z: -18.2, neighbors: ['n_watch_n', 'n_gen'] },
 ];

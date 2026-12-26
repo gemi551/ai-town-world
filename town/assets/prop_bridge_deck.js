@@ -1,6 +1,7 @@
 // PRP-01: Arched 15-plank weathered timber footbridge deck with twin curved stringer beams
 import { makeWoodTex } from "./textures.js";
 import { PALETTE } from "./palette.js";
+import { mergeStaticGeos } from "./merge_geo.js";
 
 function palColor(key, fallback) {
   const v = PALETTE && PALETTE[key];
@@ -43,46 +44,41 @@ export function buildBridgeDeck(THREE, len = 6.4, w = 2.2, archH = 0.36) {
   };
 
   const geos = [];
+  const mergedGeos = [];
   const mats = [];
 
   const woodTex = makeWoodTex(THREE, 601);
-  const basePlankHex = "#85603e";
   const stringerMat = new THREE.MeshStandardMaterial({
     map: woodTex || undefined,
     color: palColor("woodDark", "#4b3220"),
     roughness: 0.88,
     metalness: 0.0,
   });
-  mats.push(stringerMat);
+  const plankMat = new THREE.MeshStandardMaterial({
+    map: woodTex || undefined,
+    color: "#85603e",
+    roughness: 0.88,
+    metalness: 0.0,
+  });
+  mats.push(stringerMat, plankMat);
 
   // 15 weathered deck planks with narrow gaps and subtle deterministic jitter
   const baseGeo = new THREE.BoxGeometry(w, plankH, plankD);
   geos.push(baseGeo);
+  const plankItems = [];
   for (let i = 0; i < plankCount; i++) {
     const z = -deckHalfLen + stepZ * (i + 0.5);
     const y = getDeckY(z);
     const slope = getSlope(z);
-    const shade = 0.88 + jitter(i, 1) * 0.24;
-    const baseNum = parseInt(basePlankHex.slice(1), 16);
-    const r = Math.min(255, Math.round(((baseNum >> 16) & 255) * shade));
-    const g = Math.min(255, Math.round(((baseNum >> 8) & 255) * shade));
-    const b = Math.min(255, Math.round((baseNum & 255) * shade));
-
-    const mat = new THREE.MeshStandardMaterial({
-      map: woodTex || undefined,
-      color: (r << 16) | (g << 8) | b,
-      roughness: 0.84 + jitter(i, 2) * 0.08,
-      metalness: 0.0,
+    plankItems.push({
+      geo: baseGeo,
+      x: (jitter(i, 3) - 0.5) * 0.04,
+      y: y - plankH * 0.5,
+      z,
+      rx: Math.atan(-slope) + (jitter(i, 4) - 0.5) * 0.025,
+      rz: (jitter(i, 5) - 0.5) * 0.018,
+      dispose: false,
     });
-    mats.push(mat);
-
-    const plank = new THREE.Mesh(baseGeo, mat);
-    plank.position.set((jitter(i, 3) - 0.5) * 0.04, y - plankH * 0.5, z);
-    plank.rotation.x = Math.atan(-slope) + (jitter(i, 4) - 0.5) * 0.025;
-    plank.rotation.z = (jitter(i, 5) - 0.5) * 0.018;
-    plank.castShadow = true;
-    plank.receiveShadow = true;
-    group.add(plank);
   }
 
   // 2 continuous longitudinal curved stringer beams underneath the deck
@@ -90,6 +86,7 @@ export function buildBridgeDeck(THREE, len = 6.4, w = 2.2, archH = 0.36) {
   const beamW = 0.16;
   const beamH = 0.22;
   const beamOffX = Math.max(0.25, deckHalfW - 0.34);
+  const stringerItems = [];
   for (const sx of [-1, 1]) {
     for (let s = 0; s < segs; s++) {
       const z0 = -deckHalfLen + (len / segs) * s;
@@ -101,12 +98,43 @@ export function buildBridgeDeck(THREE, len = 6.4, w = 2.2, archH = 0.36) {
       const segLen = Math.hypot(dz, dy) + 0.04;
       const beamGeo = new THREE.BoxGeometry(beamW, beamH, segLen);
       geos.push(beamGeo);
-      const beam = new THREE.Mesh(beamGeo, stringerMat);
-      beam.position.set(sx * beamOffX, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
-      beam.rotation.x = Math.atan2(-dy, dz);
-      beam.castShadow = true;
-      beam.receiveShadow = true;
-      group.add(beam);
+      stringerItems.push({
+        geo: beamGeo,
+        x: sx * beamOffX,
+        y: (y0 + y1) * 0.5,
+        z: (z0 + z1) * 0.5,
+        rx: Math.atan2(-dy, dz),
+        dispose: false,
+      });
+    }
+  }
+
+  const buckets = [
+    { mat: plankMat, items: plankItems },
+    { mat: stringerMat, items: stringerItems },
+  ];
+  const mergedResults = buckets.map((b) => mergeStaticGeos(THREE, b.items));
+  if (mergedResults.every(Boolean)) {
+    for (let i = 0; i < buckets.length; i++) {
+      const mg = mergedResults[i];
+      mergedGeos.push(mg);
+      const m = new THREE.Mesh(mg, buckets[i].mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+    }
+  } else {
+    for (const mg of mergedResults) mg?.dispose?.();
+    for (const b of buckets) {
+      for (const it of b.items) {
+        const m = new THREE.Mesh(it.geo, b.mat);
+        m.position.set(it.x, it.y, it.z);
+        if (it.rx) m.rotation.x = it.rx;
+        if (it.rz) m.rotation.z = it.rz;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        group.add(m);
+      }
     }
   }
 
@@ -114,6 +142,7 @@ export function buildBridgeDeck(THREE, len = 6.4, w = 2.2, archH = 0.36) {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (let i = 0; i < mergedGeos.length; i++) mergedGeos[i].dispose?.();
     for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
     for (let i = 0; i < mats.length; i++) mats[i].dispose?.();
   };

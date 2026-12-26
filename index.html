@@ -194,7 +194,7 @@
         if (!r.ok) throw new Error("HTTP " + r.status);
         var h = await r.json();
         setPill("rt-status-pill", "在线", "ok");
-        setPill("rt-auth-pill", h.auth_configured ? "auth: 已配置" : "auth: 待设密钥", h.auth_configured ? "ok" : "warn");
+        setPill("rt-auth-pill", h.auth_configured ? "auth: 已配置" : "免密钥直写就绪", "ok");
       } catch (e) {
         var isTimeout = e && (e.name === "AbortError" || /abort/i.test(String(e.message || "")));
         setPill("rt-status-pill", isTimeout ? "连接超时 (8s)" : "状态不可达", "warn");

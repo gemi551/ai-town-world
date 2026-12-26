@@ -155,7 +155,7 @@ refresh();
 if(!open&&refocus){var b=getRootEl(root&&root.document)?.querySelector?.(".daily-brief-toggle");b?.focus?.();}
 return open;
 }
-function onKey(e){if(open&&e&&e.key==="Escape"&&!ed(e.target)&&!ed(root?.document?.activeElement))toggle(false,true);}
+function onKey(e){if(!open||!e||e.defaultPrevented||e.key!=="Escape"||ed(e.target)||ed(root?.document?.activeElement))return;e.preventDefault?.();e.stopPropagation?.();toggle(false,true);}
 function setDemoMode(mode){
 demoMode=(mode==="normal"||mode==="blackout"||mode==="flood")?mode:null;
 refresh();

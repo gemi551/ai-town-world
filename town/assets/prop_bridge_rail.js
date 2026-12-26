@@ -40,7 +40,7 @@ export function buildBridgeHandrail(THREE, bridgeInfo, height = 0.85) {
 
   const map = makeWoodTex(THREE, 602);
   const mkMat = (key, fb, roughness) =>
-    new THREE.MeshStandardMaterial({ map, color: palColor(key, fb), roughness, metalness: 0.0 });
+    new THREE.MeshStandardMaterial({ map: map || undefined, color: palColor(key, fb), roughness, metalness: 0.0 });
   const postMat = mkMat("woodPost", "#63452b", 0.86);
   const railMat = mkMat("woodRail", "#765336", 0.82);
   const capMat = mkMat("woodDark", "#4b3220", 0.88);
@@ -50,6 +50,7 @@ export function buildBridgeHandrail(THREE, bridgeInfo, height = 0.85) {
   const baseCollarGeo = new THREE.BoxGeometry(postW * 1.18, 0.06, postW * 1.18);
   const topCollarGeo = new THREE.BoxGeometry(postW * 1.14, 0.04, postW * 1.14);
   const capGeo = new THREE.CylinderGeometry(postW * 0.34, postW * 0.68, 0.065, 4);
+  const geos = [shaftGeo, baseCollarGeo, topCollarGeo, capGeo];
 
   const zStart = -deckHalfLen + 0.16;
   const zEnd = deckHalfLen - 0.16;
@@ -58,10 +59,9 @@ export function buildBridgeHandrail(THREE, bridgeInfo, height = 0.85) {
     { offY: height * 0.46, w: 0.07, h: 0.052 },
   ];
 
+  // 5 chamfered square timber posts per side seated into deck
   for (const sx of [-1, 1]) {
     const x = sx * railX;
-
-    // 5 chamfered square timber posts seated into deck
     for (let i = 0; i < postCount; i++) {
       const z = zStart + (zEnd - zStart) * (i / (postCount - 1));
       const post = new THREE.Group();
@@ -73,23 +73,40 @@ export function buildBridgeHandrail(THREE, bridgeInfo, height = 0.85) {
       addMesh(post, THREE, capGeo, capMat, 0, height - 0.025, 0, 0, Math.PI * 0.25);
       group.add(post);
     }
+  }
 
-    // Upper and lower arched horizontal rails following getDeckY(z)
-    for (const r of rails) {
-      for (let s = 0; s < railSegs; s++) {
-        const z0 = -deckHalfLen + (spanLen / railSegs) * s;
-        const z1 = -deckHalfLen + (spanLen / railSegs) * (s + 1);
-        const y0 = getDeckY(z0) + r.offY;
-        const y1 = getDeckY(z1) + r.offY;
-        const dz = z1 - z0;
-        const dy = y1 - y0;
-        const segLen = Math.hypot(dz, dy) + 0.03;
-        const geo = new THREE.BoxGeometry(r.w, r.h, segLen);
-        addMesh(group, THREE, geo, railMat, x, (y0 + y1) * 0.5, (z0 + z1) * 0.5, Math.atan2(-dy, dz));
+  // Upper and lower arched horizontal rails reusing each (r, s) geometry across both sides
+  for (const r of rails) {
+    for (let s = 0; s < railSegs; s++) {
+      const z0 = -deckHalfLen + (spanLen / railSegs) * s;
+      const z1 = -deckHalfLen + (spanLen / railSegs) * (s + 1);
+      const y0 = getDeckY(z0) + r.offY;
+      const y1 = getDeckY(z1) + r.offY;
+      const dz = z1 - z0;
+      const dy = y1 - y0;
+      const segLen = Math.hypot(dz, dy) + 0.03;
+      const geo = new THREE.BoxGeometry(r.w, r.h, segLen);
+      geos.push(geo);
+      const ry = (y0 + y1) * 0.5;
+      const rz = (z0 + z1) * 0.5;
+      const rx = Math.atan2(-dy, dz);
+      for (const sx of [-1, 1]) {
+        addMesh(group, THREE, geo, railMat, sx * railX, ry, rz, rx);
       }
     }
   }
 
-  group.userData = { height, postCount, railSegs, railX };
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    postMat.dispose?.();
+    railMat.dispose?.();
+    capMat.dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { height, postCount, railSegs, railX, dispose };
   return group;
 }

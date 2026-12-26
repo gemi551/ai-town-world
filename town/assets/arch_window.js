@@ -1,6 +1,7 @@
 // ARC-05: Recessed warm glowing window with 4-sided timber frame, cross mullions & sloped sill
 import { PALETTE } from "./palette.js";
 import { makeWoodTex } from "./textures.js";
+import { mergeStaticGeos } from "./merge_geo.js";
 
 function palColor(key, fallback) {
   const v = PALETTE && PALETTE[key];
@@ -11,6 +12,8 @@ function palColor(key, fallback) {
 
 /**
  * Builds a warm window group facing +Z, mounted flush against a wall at z = 0.
+ * Merges the 6 frame/mullion parts into 1 Mesh via mergeStaticGeos (3 total Meshes).
+ * Keeps paneMat strictly independent for dusk window emissive control.
  * @param {object} THREE
  * @param {number} [winW=0.72]
  * @param {number} [winH=0.84]
@@ -49,7 +52,7 @@ export function buildWarmWindow(THREE, winW = 0.72, winH = 0.84, glowIntensity =
     metalness: 0.08,
   });
 
-  // Recessed warm glass pane sitting just proud of wall plane z=0 inside the frame pocket
+  // Recessed warm glass pane sitting just proud of wall plane z=0 inside the frame pocket (never merged)
   const innerW = Math.max(0.1, winW - frameT * 2);
   const innerH = Math.max(0.1, winH - frameT * 2);
   const paneGeo = new THREE.BoxGeometry(innerW, innerH, 0.025);
@@ -58,42 +61,46 @@ export function buildWarmWindow(THREE, winW = 0.72, winH = 0.84, glowIntensity =
   pane.name = "window_pane";
   group.add(pane);
 
-  // Raised 4-sided dark wood frame
+  // Raised 4-sided dark wood frame + thin cross mullions (6 parts merged into 1 Mesh when possible)
   const fZ = frameD * 0.5;
   const barGeo = new THREE.BoxGeometry(winW, frameT, frameD);
-  const topBar = new THREE.Mesh(barGeo, frameMat);
-  topBar.position.set(0, winH * 0.5 - frameT * 0.5, fZ);
-  topBar.castShadow = true;
-  topBar.receiveShadow = true;
-  group.add(topBar);
-
-  const botBar = new THREE.Mesh(barGeo, frameMat);
-  botBar.position.set(0, -winH * 0.5 + frameT * 0.5, fZ);
-  botBar.castShadow = true;
-  botBar.receiveShadow = true;
-  group.add(botBar);
-
   const sideGeo = new THREE.BoxGeometry(frameT, Math.max(0.05, winH - frameT * 2), frameD);
-  for (const s of [-1, 1]) {
-    const stile = new THREE.Mesh(sideGeo, frameMat);
-    stile.position.set(s * (winW * 0.5 - frameT * 0.5), 0, fZ);
-    stile.castShadow = true;
-    stile.receiveShadow = true;
-    group.add(stile);
-  }
-
-  // Thin cross mullions slightly forward of glass for crisp 3D shadow relief
   const vMulGeo = new THREE.BoxGeometry(mullionT, innerH, 0.042);
-  const vMul = new THREE.Mesh(vMulGeo, frameMat);
-  vMul.position.set(0, 0, 0.052);
-  vMul.castShadow = true;
-  group.add(vMul);
-
   const hMulGeo = new THREE.BoxGeometry(innerW, mullionT, 0.042);
-  const hMul = new THREE.Mesh(hMulGeo, frameMat);
-  hMul.position.set(0, 0.02, 0.052);
-  hMul.castShadow = true;
-  group.add(hMul);
+
+  const frameItems = [
+    { geo: barGeo, x: 0, y: winH * 0.5 - frameT * 0.5, z: fZ, dispose: false },
+    { geo: barGeo, x: 0, y: -winH * 0.5 + frameT * 0.5, z: fZ, dispose: false },
+    { geo: sideGeo, x: -(winW * 0.5 - frameT * 0.5), y: 0, z: fZ, dispose: false },
+    { geo: sideGeo, x: winW * 0.5 - frameT * 0.5, y: 0, z: fZ, dispose: false },
+    { geo: vMulGeo, x: 0, y: 0, z: 0.052, dispose: false },
+    { geo: hMulGeo, x: 0, y: 0.02, z: 0.052, dispose: false },
+  ];
+
+  const geos = [paneGeo];
+  const mergedFrame = mergeStaticGeos(THREE, frameItems);
+  if (mergedFrame) {
+    barGeo.dispose?.();
+    sideGeo.dispose?.();
+    vMulGeo.dispose?.();
+    hMulGeo.dispose?.();
+    const frameMesh = new THREE.Mesh(mergedFrame, frameMat);
+    frameMesh.castShadow = true;
+    frameMesh.receiveShadow = true;
+    frameMesh.name = "window_frame";
+    group.add(frameMesh);
+    geos.push(mergedFrame);
+  } else {
+    for (let i = 0; i < frameItems.length; i++) {
+      const it = frameItems[i];
+      const m = new THREE.Mesh(it.geo, frameMat);
+      m.position.set(it.x, it.y, it.z);
+      m.castShadow = true;
+      if (i < 4) m.receiveShadow = true;
+      group.add(m);
+    }
+    geos.push(barGeo, sideGeo, vMulGeo, hMulGeo);
+  }
 
   // Slightly sloped projecting timber windowsill
   const sillGeo = new THREE.BoxGeometry(winW + 0.14, sillH, sillD);
@@ -104,8 +111,8 @@ export function buildWarmWindow(THREE, winW = 0.72, winH = 0.84, glowIntensity =
   sill.receiveShadow = true;
   sill.name = "window_sill";
   group.add(sill);
+  geos.push(sillGeo);
 
-  const geos = [paneGeo, barGeo, sideGeo, vMulGeo, hMulGeo, sillGeo];
   let disposed = false;
   const dispose = () => {
     if (disposed) return;

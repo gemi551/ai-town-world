@@ -13,6 +13,16 @@ const BLINK_PERIOD = 3.6;
 const BLINK_DURATION = 0.19;
 const MIN_SCALE_Y = 0.1;
 
+const MOOD_PRESETS = {
+  neutral: { scaleY: 1.0, tiltZ: 0 },
+  happy: { scaleY: 0.82, tiltZ: 0 },
+  curious: { scaleY: 1.05, tiltZ: 0.04 },
+  stern: { scaleY: 0.86, tiltZ: -0.05 },
+  angry: { scaleY: 0.72, tiltZ: -0.09 },
+  anxious: { scaleY: 1.08, tiltZ: 0.06 },
+  alert: { scaleY: 0.94, tiltZ: 0 },
+};
+
 export function buildCharEyes(THREE) {
   const group = new THREE.Group();
   group.name = 'char_eyes';
@@ -70,21 +80,38 @@ export function buildCharEyes(THREE) {
     eyeSockets.push(socket);
   }
 
+  let moodScaleY = 1;
+  let moodTiltZ = 0;
+
+  function setMood(m = 'neutral') {
+    const key = typeof m === 'string' ? m.trim().toLowerCase() : 'neutral';
+    const preset = Object.prototype.hasOwnProperty.call(MOOD_PRESETS, key)
+      ? MOOD_PRESETS[key]
+      : MOOD_PRESETS.neutral;
+    moodScaleY = Math.max(MIN_SCALE_Y, preset.scaleY);
+    moodTiltZ = preset.tiltZ;
+    return moodScaleY;
+  }
+
   function blink(t, seed = 0) {
     const period = BLINK_PERIOD + (((seed * 1.37) % 1 + 1) % 1) * 0.7;
     const phase = ((t + seed * 1.91) % period + period) % period;
-    let scaleY = 1;
+    let blinkScaleY = 1;
 
     if (phase < BLINK_DURATION) {
       const u = phase / BLINK_DURATION;
       const closeAmount = Math.sin(u * Math.PI);
-      scaleY = 1 - closeAmount * closeAmount * (1 - MIN_SCALE_Y);
+      blinkScaleY = 1 - closeAmount * closeAmount * (1 - MIN_SCALE_Y);
     }
 
-    for (const socket of eyeSockets) {
-      socket.scale.y = scaleY;
+    const finalScaleY = Math.max(MIN_SCALE_Y, blinkScaleY * moodScaleY);
+    for (let i = 0; i < eyeSockets.length; i++) {
+      const socket = eyeSockets[i];
+      const side = i === 0 ? -1 : 1;
+      socket.scale.y = finalScaleY;
+      socket.rotation.z = side * moodTiltZ;
     }
-    return scaleY;
+    return finalScaleY;
   }
 
   const geos = [scleraGeo, irisGeo, catchlightGeo];
@@ -100,5 +127,5 @@ export function buildCharEyes(THREE) {
 
   group.dispose = dispose;
   group.userData = { ...(group.userData || {}), dispose };
-  return { group, blink, dispose };
+  return { group, blink, setMood, dispose };
 }

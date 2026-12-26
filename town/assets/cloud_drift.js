@@ -9,6 +9,11 @@ const PUFFS = [
   [0.05, 0.22, 0.08, 1.95, 0.58, 1.12],
   [1.45, -0.08, -0.05, 1.35, 0.42, 0.88],
 ];
+const TEX_PUFFS = [
+  [40, 38, 24, 0.82],
+  [64, 30, 26, 0.94],
+  [88, 38, 24, 0.78],
+];
 const SPAN = 52, HALF = 26;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const normMode = (m) => (m === 'flood' || m === 'blackout' ? m : 'normal');
@@ -25,17 +30,41 @@ function setMatColor(mat, hex) {
   else mat.color = hex;
 }
 
+function makeCloudTex(THREE) {
+  if (typeof document === 'undefined' || typeof THREE.CanvasTexture !== 'function') return null;
+  if (typeof THREE.PlaneGeometry !== 'function') return null;
+  const cv = document.createElement('canvas');
+  cv.width = 128;
+  cv.height = 64;
+  const ctx = cv.getContext?.('2d');
+  if (ctx) {
+    ctx.clearRect?.(0, 0, 128, 64);
+    for (let i = 0; i < TEX_PUFFS.length; i++) {
+      const [cx, cy, r, a] = TEX_PUFFS[i];
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0.0, `rgba(255,255,255,${a})`);
+      g.addColorStop(0.45, `rgba(255,255,255,${(a * 0.48).toFixed(3)})`);
+      g.addColorStop(0.76, `rgba(255,255,255,${(a * 0.1).toFixed(3)})`);
+      g.addColorStop(0.92, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+  }
+  return new THREE.CanvasTexture(cv);
+}
+
 export function buildCloudDrift(THREE, scene, opts = {}) {
   const count = clamp(Number.isFinite(opts?.count) ? Math.round(opts.count) : 3, 2, 4);
   const group = new THREE.Group();
   group.name = 'cloud_drift';
-  const geo = new THREE.SphereGeometry(1, 16, 12);
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.13,
-    depthWrite: false,
-  });
+  const side = THREE.DoubleSide !== undefined ? THREE.DoubleSide : 2;
+  const cloudTex = makeCloudTex(THREE);
+  const geo = cloudTex
+    ? new THREE.PlaneGeometry(7.2, 3.6)
+    : new THREE.SphereGeometry(1, 16, 12);
+  const mat = new THREE.MeshBasicMaterial(cloudTex
+    ? { map: cloudTex, color: 0xffffff, transparent: true, opacity: 0.13, depthWrite: false, side }
+    : { color: 0xffffff, transparent: true, opacity: 0.13, depthWrite: false });
 
   let mode = normMode(opts?.mode);
   let dusk = Boolean(opts?.dusk);
@@ -47,15 +76,24 @@ export function buildCloudDrift(THREE, scene, opts = {}) {
     const cg = new THREE.Group();
     const y = clamp(y0, 22, 26);
     cg.position.set(x0, y, z0);
-    const nPuffs = i === 1 ? 2 : 3;
-    for (let j = 0; j < nPuffs; j++) {
-      const [px, py, pz, sx, sy, sz] = PUFFS[j];
+    if (cloudTex) {
       const m = new THREE.Mesh(geo, mat);
       m.castShadow = false;
       m.receiveShadow = false;
-      m.position.set(px * s, py * s, pz * s);
-      m.scale.set(sx * s, sy * s, sz * s);
+      m.scale?.set?.(s, s, 1);
+      if (m.rotation) m.rotation.x = -0.22;
       cg.add(m);
+    } else {
+      const nPuffs = i === 1 ? 2 : 3;
+      for (let j = 0; j < nPuffs; j++) {
+        const [px, py, pz, sx, sy, sz] = PUFFS[j];
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = false;
+        m.receiveShadow = false;
+        m.position.set(px * s, py * s, pz * s);
+        m.scale.set(sx * s, sy * s, sz * s);
+        cg.add(m);
+      }
     }
     group.add(cg);
     clouds.push({ cg, x0, y0: y, speed, phase: i * 1.41 + 0.3 });
@@ -98,6 +136,7 @@ export function buildCloudDrift(THREE, scene, opts = {}) {
     else if (scene?.remove) scene.remove(group);
     geo.dispose?.();
     mat.dispose?.();
+    cloudTex?.dispose?.();
     clouds.length = 0;
   }
 

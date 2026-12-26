@@ -8,6 +8,24 @@
   var seq = 0;
   var undoStack = [];
   var overlayNotes = [];
+  var listeners = [];
+
+  function notify() {
+    var snap = listeners.slice();
+    var state = getOverlayState();
+    for (var i = 0; i < snap.length; i += 1) {
+      try { snap[i](state); } catch (_e) {}
+    }
+  }
+
+  function subscribe(fn) {
+    if (typeof fn !== 'function') return function () {};
+    listeners.push(fn);
+    return function unsub() {
+      var idx = listeners.indexOf(fn);
+      if (idx !== -1) listeners.splice(idx, 1);
+    };
+  }
 
   function nextId() {
     seq += 1;
@@ -87,6 +105,7 @@
       inserted_into_world: inWorld
     });
 
+    notify();
     return {
       ok: true,
       local_preview: true,
@@ -149,6 +168,7 @@
       prevOverlay: prevOverlay
     });
 
+    notify();
     return {
       ok: true,
       local_preview: true,
@@ -170,6 +190,7 @@
         var wi = findByOverlayId(worldData.rumors, snap.overlay_id);
         if (wi !== -1) worldData.rumors.splice(wi, 1);
       }
+      notify();
       return { ok: true, undone: snap.type };
     }
 
@@ -194,20 +215,36 @@
           ? snap.overlayIndex : findTarget(overlayNotes, key, snap.targetId);
         if (oIdx !== -1) overlayNotes[oIdx] = cloneShallow(snap.prevOverlay);
       }
+      if (restored) notify();
       return restored ? { ok: true, undone: snap.type } : { ok: false, reason: 'stale_target' };
     }
 
     return { ok: true, undone: snap.type };
   }
 
-  function getOverlayState() {
+  function isActiveItem(item) {
+    return !!(item && item.status !== 'dispelled' && item.dispelled !== true);
+  }
+
+  function getOverlayState(filter) {
+    var f = filter && typeof filter === 'object' ? filter : null;
     var items = [];
+    var activeCount = 0;
     for (var i = 0; i < overlayNotes.length; i += 1) {
-      items.push(cloneShallow(overlayNotes[i]));
+      var n = overlayNotes[i];
+      if (isActiveItem(n)) activeCount += 1;
+      if (f) {
+        if (f.node_id !== undefined && n.node_id !== f.node_id) continue;
+        if (f.kind !== undefined && n.kind !== f.kind) continue;
+        if (f.status !== undefined && n.status !== f.status) continue;
+      }
+      items.push(cloneShallow(n));
     }
     return {
       canUndo: undoStack.length > 0,
       pendingCount: overlayNotes.length,
+      activeCount: activeCount,
+      totalCount: overlayNotes.length,
       items: items
     };
   }
@@ -215,6 +252,7 @@
   function reset() {
     undoStack = [];
     overlayNotes = [];
+    notify();
   }
 
   root.AiTownQuickOverlay = {
@@ -222,6 +260,7 @@
     dispelRumor: dispelRumor,
     undoLast: undoLast,
     getOverlayState: getOverlayState,
+    subscribe: subscribe,
     reset: reset
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -31,7 +31,10 @@ var k=MODES[m]?m:"normal",c=MODES[k];cur=k;
 var w=root&&root.worldData;if(w&&typeof w==="object"){w.infra_lamp=c.infra;w.river_level=c.river;}
 var rich=root&&root.t3d&&root.t3d.rich;
 if(rich){rich.setInfraOk?.(c.ok);rich.setRiverLevel?.(c.river);}
-sync(root&&root.document,k);return k;
+sync(root&&root.document,k);
+var db=root&&root.AiTownDailyBrief;
+if(db){if(w&&typeof w==="object")db.refresh?.();else db.setDemoMode?.(k);}
+return k;
 }
 function getMode(){return cur;}
 function mount(){

@@ -46,6 +46,8 @@ import { buildMoonDisc } from './moon_disc.js';
 import { buildReedSway } from './reed_sway.js';
 import { buildBridgeMist } from './bridge_mist.js';
 import { buildFlowerSway } from './flower_sway.js';
+import { buildBridgeFoam } from './bridge_foam.js';
+import { buildChimneyEmbers } from './chimney_embers.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -283,6 +285,10 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   if (bridgeMist) disposables.push(bridgeMist);
   const flowers = safeCall(buildFlowerSway, THREE, scene);
   if (flowers) disposables.push(flowers);
+  const bridgeFoam = safeCall(buildBridgeFoam, THREE, scene);
+  if (bridgeFoam) disposables.push(bridgeFoam);
+  const embers = safeCall(buildChimneyEmbers, THREE, scene);
+  if (embers) disposables.push(embers);
   const setDusk = (f) => {
     const flag = Boolean(f);
     fireflies?.setDusk?.(flag);
@@ -294,6 +300,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     stars?.setDusk?.(flag);
     moon?.setDusk?.(flag);
     bridgeMist?.setDusk?.(flag);
+    embers?.setDusk?.(flag);
   };
   const onDusk = (e) => setDusk(e?.detail?.dusk);
   if (typeof globalThis !== 'undefined') {
@@ -309,6 +316,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     if (reeds) globalThis.AiTownReeds = reeds;
     if (bridgeMist) globalThis.AiTownBridgeMist = bridgeMist;
     if (flowers) globalThis.AiTownFlowers = flowers;
+    if (bridgeFoam) globalThis.AiTownBridgeFoam = bridgeFoam;
+    if (embers) globalThis.AiTownEmbers = embers;
     if (globalThis.__aiTownDusk) setDusk(true);
     if (typeof globalThis.addEventListener === 'function') globalThis.addEventListener('aitown:dusk', onDusk);
   }
@@ -385,6 +394,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     reeds?.update?.(t);
     bridgeMist?.update?.(t);
     flowers?.update?.(t);
+    bridgeFoam?.update?.(t);
+    embers?.update?.(t);
   };
 
   let infraOk = true;
@@ -410,6 +421,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     reeds?.setMode?.(mode);
     bridgeMist?.setMode?.(mode);
     flowers?.setMode?.(mode);
+    bridgeFoam?.setMode?.(mode);
+    embers?.setMode?.(mode);
   };
 
   const setRiverLevel = (level = 0) => {
@@ -421,6 +434,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     leaves?.setLevel?.(level);
     waterGlint?.setLevel?.(level);
     bridgeMist?.setLevel?.(level);
+    bridgeFoam?.setLevel?.(level);
   };
 
   const setInfraOk = (ok = true) => {
@@ -458,6 +472,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
       if (reeds && globalThis.AiTownReeds === reeds) globalThis.AiTownReeds = undefined;
       if (bridgeMist && globalThis.AiTownBridgeMist === bridgeMist) globalThis.AiTownBridgeMist = undefined;
       if (flowers && globalThis.AiTownFlowers === flowers) globalThis.AiTownFlowers = undefined;
+      if (bridgeFoam && globalThis.AiTownBridgeFoam === bridgeFoam) globalThis.AiTownBridgeFoam = undefined;
+      if (embers && globalThis.AiTownEmbers === embers) globalThis.AiTownEmbers = undefined;
     }
     disposables.forEach((d) => tryDispose(d, scene));
     tryDispose(housesGroup, scene);
@@ -475,5 +491,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, waterGlint, stars, puddles, moon, reeds, bridgeMist, flowers, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, waterGlint, stars, puddles, moon, reeds, bridgeMist, flowers, bridgeFoam, embers, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

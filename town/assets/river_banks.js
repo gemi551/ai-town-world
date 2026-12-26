@@ -2,8 +2,12 @@ import { createRng } from './noise.js';
 import { getRiverCenterZ, getRiverHalfWidth, sampleGroundY } from './anchors.js';
 
 const STONE_COLORS = ['#7c766b', '#968d7d', '#5e625c'];
+const DEFAULT_EXCLUDE_ZONES = [
+  { x: -2.2, halfSpan: 1.85 },
+  { x: 6.5, halfSpan: 1.55 },
+];
 
-export function buildRiverBanks(THREE, scene, seed = 404) {
+export function buildRiverBanks(THREE, scene, seed = 404, excludeZones = DEFAULT_EXCLUDE_ZONES) {
   const rng = createRng(seed);
   const group = new THREE.Group();
   group.name = 'river_banks';
@@ -22,6 +26,7 @@ export function buildRiverBanks(THREE, scene, seed = 404) {
       const clusterCount = rng() > 0.35 ? 3 : 2;
       for (let c = 0; c < clusterCount; c++) {
         const x = Math.max(xMin, Math.min(xMax, baseX + (rng() - 0.5) * 1.15));
+        if (Array.isArray(excludeZones) && excludeZones.some((ez) => ez && Math.abs(x - ez.x) < ez.halfSpan)) continue;
         const riverZ = getRiverCenterZ(x);
         const halfW = Math.max(0.5, getRiverHalfWidth(x));
 

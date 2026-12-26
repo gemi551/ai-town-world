@@ -92,6 +92,21 @@
   <ul class="timeline-list" id="timeline-list" hidden></ul>
 </div>
 <div class="follow-card" id="follow-card"></div>
+<div class="quick-bar" id="quick-bar" role="toolbar" aria-label="情境快捷盘" hidden>
+  <div class="qa-head"><span id="quick-title">快捷动作</span><button type="button" class="pill qa-close" id="quick-close" aria-label="关闭快捷盘">×</button></div>
+  <div class="qa-grid">
+    <button type="button" class="qa-btn" id="qa-1"></button>
+    <button type="button" class="qa-btn" id="qa-2"></button>
+    <button type="button" class="qa-btn" id="qa-3"></button>
+    <button type="button" class="qa-btn" id="qa-4"></button>
+  </div>
+  <div class="qa-dryrun" id="qa-dryrun" role="status" aria-live="polite"></div>
+</div>
+<section class="rumor-drawer" id="rumor-drawer" role="dialog" aria-label="风声溯源卡片" hidden>
+  <div class="qa-head"><span id="rm-head">风声溯源</span><button type="button" class="pill qa-close" id="rumor-close" aria-label="关闭溯源卡片">×</button></div>
+  <div class="rm-summary" id="rm-summary"></div>
+  <div class="rm-grid" id="rm-grid"></div>
+</section>
 <aside class="drawer" id="drawer">
   <div class="sec-t" style="margin-top:0;"><span>小镇控制台</span><button type="button" class="pill" id="drawer-close" style="padding:2px 8px;">收起</button></div>
   <div class="readonly-box" id="readonly-box" role="status" aria-live="polite">

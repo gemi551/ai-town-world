@@ -44,6 +44,7 @@ var CHAR_META = {
   c_zhou: { name:"周账房", role:"旧账记录员" }
 };
 var STATE_ZH = { awake:"清醒", sleeping:"休息", cooldown:"休战", busy:"忙碌", arriving:"入谷中" };
+var RUMOR_KIND_ZH = { whisper:"耳语", post:"张贴", refute:"辟谣" };
 var VIS_ZH = { open:"公开", dim:"幽暗", sealed:"封闭" };
 var PALETTES = {
   morning: { fog:0x1b2d26, fogD:0.018, bg:"radial-gradient(ellipse at 50% 25%,#396250 0%,#162822 60%,#0c1512 100%)", sunCol:0xfff1d0, sunInt:1.25, winEm:0.45, hemiS:0xdff4ff, hemiG:0x294433 },
@@ -53,6 +54,7 @@ var PALETTES = {
 var worldData = null, liveWorldBackup = null, logEntries = [], lastLogSeq = 0, selectedNodeId = "n_plaza", followCharId = null, curPalette = "dusk";
 var demoMode = false, demoIdx = 0, demoTimer = null, demoPlaying = false;
 var lastDrawerTrigger = null, lastRulesTrigger = null, lastTimelineTrigger = null, lastFollowTrigger = null;
+var lastQuickTrigger = null, lastProvenanceTrigger = null, quickCtx = null, rumorMetaByChar = {}, intentPreviewUntil = 0, intentFromChar = null, intentTargetNode = null;
 var activePointers = {};
 var pinchStartDist = 0, pinchStartCamDist = 21.5;
 var t3d = {
@@ -60,7 +62,7 @@ var t3d = {
   yaw:0.35, pitch:0.52, dist:21.5, tYaw:0.35, tPitch:0.52, tDist:21.5,
   lookX:0, lookY:0.7, lookZ:1.4, px:0, py:0, dx:0, dy:0,
   scene:null, camera:null, renderer:null, riverMesh:null, genLampMat:null, sunLight:null, hemiLight:null, winMat:null,
-  nodeGroups:{}, nodeLabels:{}, charGroups:{}, charLabels:{}, hitNodes:[], hitChars:[], raycaster:null, selRing:null, fpGroup:null, relGroup:null
+  nodeGroups:{}, nodeLabels:{}, charGroups:{}, charLabels:{}, hitNodes:[], hitChars:[], raycaster:null, selRing:null, fpGroup:null, relGroup:null, intentGroup:null
 };
 
 
@@ -77,24 +79,66 @@ function makeDemoFrames() {
     { node_id:"n_house_b", label:"东屋", floodable:0, neighbors:["n_plaza","n_gen"] },
     { node_id:"n_house_c", label:"西屋", floodable:0, neighbors:["n_plaza","n_granary"] }
   ];
-  var baseChars = function(pos, stateMap, fric){
+  var baseChars = function(pos, stateMap, fric, intents){
+    var im = intents || {};
+    var mk = function(cid, home, role, col, fWith){
+      var it = im[cid] || {};
+      return {
+        char_id:cid, home_node:home, current_node:pos[cid], role:role, badge_color:col,
+        state:stateMap[cid] || "awake", friction_with:fWith || null,
+        intent_label:it.label || "", target_node_id:it.to || null, icon:it.icon || ""
+      };
+    };
     return [
-      { char_id:"c_chen", home_node:"n_house_a", current_node:pos.c_chen, role:"Pump steward", badge_color:"#3b82f6", state:stateMap.c_chen || "awake", friction_with:fric ? "c_ye" : null },
-      { char_id:"c_lin", home_node:"n_house_b", current_node:pos.c_lin, role:"Grid keeper", badge_color:"#10b981", state:stateMap.c_lin || "awake", friction_with:null },
-      { char_id:"c_ye", home_node:"n_mill", current_node:pos.c_ye, role:"Messenger", badge_color:"#f59e0b", state:stateMap.c_ye || "awake", friction_with:fric ? "c_chen" : null },
-      { char_id:"c_wu", home_node:"n_gen", current_node:pos.c_wu, role:"Granary guard", badge_color:"#a855f7", state:stateMap.c_wu || "awake", friction_with:null },
-      { char_id:"c_zhou", home_node:"n_house_c", current_node:pos.c_zhou, role:"Bookkeeper", badge_color:"#ec4899", state:stateMap.c_zhou || "arriving", friction_with:null }
+      mk("c_chen","n_house_a","Pump steward","#3b82f6", fric ? "c_ye" : null),
+      mk("c_lin","n_house_b","Grid keeper","#10b981", null),
+      mk("c_ye","n_mill","Messenger","#f59e0b", fric ? "c_chen" : null),
+      mk("c_wu","n_gen","Granary guard","#a855f7", null),
+      mk("c_zhou","n_house_c","Bookkeeper","#ec4899", null)
     ];
   };
   return [
-    { caption:"0s · 开场：河谷平稳，新人入谷", data:{ ok:true, infra_lamp:"ok", river_level:0, rules:["R1","R2","R3"], resources:[{key:"food",stock:45,infra_lamp:"ok"},{key:"power",stock:36,infra_lamp:"ok"},{key:"water",stock:40,infra_lamp:"ok"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_pump",c_lin:"n_gen",c_ye:"n_mill",c_wu:"n_granary",c_zhou:"n_plaza"},{c_zhou:"arriving"},false), events_runtime:[], violations:[], ious:[], footprints:[{char_id:"c_zhou",node_id:"n_plaza",slot:0}], rumors:[], encounters:[] } },
-    { caption:"15s · 水泵异响：风声起，浅滩汇合", data:{ ok:true, infra_lamp:"ok", river_level:0, rules:["R1","R2","R3"], resources:[{key:"food",stock:43,infra_lamp:"ok"},{key:"power",stock:32,infra_lamp:"low"},{key:"water",stock:34,infra_lamp:"ok"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_ford",c_lin:"n_plaza",c_ye:"n_ford",c_wu:"n_granary",c_zhou:"n_house_c"},{},false), events_runtime:[{id:"ev_pump"}], violations:[], ious:[], footprints:[{char_id:"c_chen",node_id:"n_pump",slot:0},{char_id:"c_ye",node_id:"n_ford",slot:1}], rumors:[{id:"rm1",author_id:"c_ye",summary:"水泵夜里异响"}], encounters:[] } },
-    { caption:"30s · 涨水警报：浅滩封锁，桥头争执", data:{ ok:true, infra_lamp:"low", river_level:1, rules:["R1","R2","R3"], resources:[{key:"food",stock:40,infra_lamp:"ok"},{key:"power",stock:22,infra_lamp:"low"},{key:"water",stock:28,infra_lamp:"low"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_bridge",c_lin:"n_gen",c_ye:"n_bridge",c_wu:"n_plaza",c_zhou:"n_plaza"},{c_chen:"busy",c_ye:"busy"},true), events_runtime:[{id:"ev_flood"}], violations:[{id:"v1",char_id:"c_ye",node_id:"n_bridge"}], ious:[], footprints:[{char_id:"c_chen",node_id:"n_pump",slot:0},{char_id:"c_ye",node_id:"n_ford",slot:1},{char_id:"c_chen",node_id:"n_bridge",slot:2}], rumors:[{id:"rm2",author_id:"c_zhou",summary:"浅滩已漫水封路"}], encounters:[{id:"en1",actor_a:"c_chen",actor_b:"c_ye",summary:"桥头配额起争执"}] } },
-    { caption:"45s · 休战挂牌：三轮争执后冷静", data:{ ok:true, infra_lamp:"low", river_level:1, rules:["R1","R2","R3"], resources:[{key:"food",stock:38,infra_lamp:"ok"},{key:"power",stock:18,infra_lamp:"low"},{key:"water",stock:30,infra_lamp:"ok"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_house_a",c_lin:"n_gen",c_ye:"n_mill",c_wu:"n_plaza",c_zhou:"n_plaza"},{c_chen:"cooldown",c_ye:"cooldown"},true), events_runtime:[{id:"ev_flood"}], violations:[{id:"v1",char_id:"c_ye",node_id:"n_bridge"}], ious:[{id:"i1",debtor_id:"c_ye",creditor_id:"c_chen"}], footprints:[{char_id:"c_chen",node_id:"n_pump",slot:0},{char_id:"c_ye",node_id:"n_ford",slot:1},{char_id:"c_chen",node_id:"n_bridge",slot:2},{char_id:"c_chen",node_id:"n_house_a",slot:3}], rumors:[{id:"rm3",author_id:"c_wu",summary:"争执三轮已休战"}], encounters:[] } },
-    { caption:"60s · 退水复灯：山谷恢复通行", data:{ ok:true, infra_lamp:"ok", river_level:0, rules:["R1","R2","R3"], resources:[{key:"food",stock:44,infra_lamp:"ok"},{key:"power",stock:35,infra_lamp:"ok"},{key:"water",stock:39,infra_lamp:"ok"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_pump",c_lin:"n_plaza",c_ye:"n_mill",c_wu:"n_granary",c_zhou:"n_plaza"},{c_chen:"awake",c_ye:"awake"},false), events_runtime:[], violations:[], ious:[], footprints:[{char_id:"c_chen",node_id:"n_pump",slot:0},{char_id:"c_ye",node_id:"n_ford",slot:1},{char_id:"c_chen",node_id:"n_bridge",slot:2},{char_id:"c_chen",node_id:"n_house_a",slot:3},{char_id:"c_zhou",node_id:"n_plaza",slot:4}], rumors:[{id:"rm4",author_id:"c_lin",summary:"退水复灯全谷通"}], encounters:[] } }
+    { caption:"0s · 开场：河谷平稳，新人入谷", data:{ ok:true, infra_lamp:"ok", river_level:0, rules:["R1","R2","R3"], resources:[{key:"food",stock:45,infra_lamp:"ok"},{key:"power",stock:36,infra_lamp:"ok"},{key:"water",stock:40,infra_lamp:"ok"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_pump",c_lin:"n_gen",c_ye:"n_mill",c_wu:"n_granary",c_zhou:"n_plaza"},{c_zhou:"arriving"},false,{c_zhou:{label:"入谷报到",to:"n_plaza",icon:"🚶"},c_chen:{label:"巡检水泵",to:"n_pump",icon:"🔧"}}), events_runtime:[], violations:[], ious:[], footprints:[{char_id:"c_zhou",node_id:"n_plaza",slot:0}], rumors:[], encounters:[] } },
+    { caption:"15s · 水泵异响：风声起，浅滩汇合", data:{ ok:true, infra_lamp:"ok", river_level:0, rules:["R1","R2","R3"], resources:[{key:"food",stock:43,infra_lamp:"ok"},{key:"power",stock:32,infra_lamp:"low"},{key:"water",stock:34,infra_lamp:"ok"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_ford",c_lin:"n_plaza",c_ye:"n_ford",c_wu:"n_granary",c_zhou:"n_house_c"},{},false,{c_chen:{label:"查探浅滩",to:"n_ford",icon:"👀"},c_ye:{label:"浅滩传信",to:"n_ford",icon:"📨"}}), events_runtime:[{id:"ev_pump"}], violations:[], ious:[], footprints:[{char_id:"c_chen",node_id:"n_pump",slot:0},{char_id:"c_ye",node_id:"n_ford",slot:1}], rumors:[{id:"rm1",author_id:"c_ye",source_id:"c_ye",distortion:0.22,seq:11,ttl_min:45,kind:"whisper",summary:"水泵夜里异响"}], encounters:[] } },
+    { caption:"30s · 涨水警报：浅滩封锁，桥头争执", data:{ ok:true, infra_lamp:"low", river_level:1, rules:["R1","R2","R3"], resources:[{key:"food",stock:40,infra_lamp:"ok"},{key:"power",stock:22,infra_lamp:"low"},{key:"water",stock:28,infra_lamp:"low"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_bridge",c_lin:"n_gen",c_ye:"n_bridge",c_wu:"n_plaza",c_zhou:"n_plaza"},{c_chen:"busy",c_ye:"busy"},true,{c_chen:{label:"绕行木桥",to:"n_bridge",icon:"⚠"},c_ye:{label:"桥头理论",to:"n_bridge",icon:"💬"}}), events_runtime:[{id:"ev_flood"}], violations:[{id:"v1",char_id:"c_ye",node_id:"n_bridge"}], ious:[], footprints:[{char_id:"c_chen",node_id:"n_pump",slot:0},{char_id:"c_ye",node_id:"n_ford",slot:1},{char_id:"c_chen",node_id:"n_bridge",slot:2}], rumors:[{id:"rm2",author_id:"c_zhou",source_id:"c_lin",distortion:0.35,seq:14,ttl_min:60,kind:"post",summary:"浅滩已漫水封路"}], encounters:[{id:"en1",actor_a:"c_chen",actor_b:"c_ye",seq:15,summary:"桥头配额起争执"}] } },
+    { caption:"45s · 休战挂牌：三轮争执后冷静", data:{ ok:true, infra_lamp:"low", river_level:1, rules:["R1","R2","R3"], resources:[{key:"food",stock:38,infra_lamp:"ok"},{key:"power",stock:18,infra_lamp:"low"},{key:"water",stock:30,infra_lamp:"ok"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_house_a",c_lin:"n_gen",c_ye:"n_mill",c_wu:"n_plaza",c_zhou:"n_plaza"},{c_chen:"cooldown",c_ye:"cooldown"},true,{c_ye:{label:"退回磨坊",to:"n_mill",icon:"↩"},c_zhou:{label:"公示欠条",to:"n_plaza",icon:"📜"}}), events_runtime:[{id:"ev_flood"}], violations:[{id:"v1",char_id:"c_ye",node_id:"n_bridge"}], ious:[{id:"i1",tx_id:"tx-iou-103",debtor_id:"c_ye",creditor_id:"c_chen",resource_key:"water",amount:2,collateral:"旧泵站扳手",due_seq:18,status:"pending"}], footprints:[{char_id:"c_chen",node_id:"n_pump",slot:0},{char_id:"c_ye",node_id:"n_ford",slot:1},{char_id:"c_chen",node_id:"n_bridge",slot:2},{char_id:"c_chen",node_id:"n_house_a",slot:3}], rumors:[{id:"rm3",author_id:"c_wu",source_id:"c_zhou",distortion:0.12,seq:16,ttl_min:30,kind:"post",summary:"争执三轮已休战"}], encounters:[] } },
+    { caption:"60s · 退水复灯：山谷恢复通行", data:{ ok:true, infra_lamp:"ok", river_level:0, rules:["R1","R2","R3"], resources:[{key:"food",stock:44,infra_lamp:"ok"},{key:"power",stock:35,infra_lamp:"ok"},{key:"water",stock:39,infra_lamp:"ok"}], map_nodes:baseNodes, characters:baseChars({c_chen:"n_pump",c_lin:"n_plaza",c_ye:"n_mill",c_wu:"n_granary",c_zhou:"n_plaza"},{c_chen:"awake",c_ye:"awake"},false,{c_chen:{label:"复检水泵",to:"n_pump",icon:"✓"},c_lin:{label:"巡查广场",to:"n_plaza",icon:"🚶"}}), events_runtime:[], violations:[], ious:[], footprints:[{char_id:"c_chen",node_id:"n_pump",slot:0},{char_id:"c_ye",node_id:"n_ford",slot:1},{char_id:"c_chen",node_id:"n_bridge",slot:2},{char_id:"c_chen",node_id:"n_house_a",slot:3},{char_id:"c_zhou",node_id:"n_plaza",slot:4}], rumors:[{id:"rm4",author_id:"c_lin",source_id:"c_chen",distortion:0.05,seq:20,ttl_min:90,kind:"refute",summary:"退水复灯全谷通"}], encounters:[] } }
   ];
 }
 
+function dryRunRoute(fromId, toId, w){
+  var nodes = (w && Array.isArray(w.map_nodes)) ? w.map_nodes : [];
+  var river = w ? Number(w.river_level || 0) : 0;
+  var byId = {};
+  nodes.forEach(function(n){ byId[n.node_id] = n; });
+  var rules = [];
+  if (toId === "n_pump" || toId === "n_gen" || toId === "n_granary") rules.push("R1 配额");
+  if (toId === "n_plaza" || (w && (w.ious || []).length)) rules.push("R2 公示");
+  if (w && (w.rumors || []).length) rules.push("R3 休战/风声");
+  var blockedFord = river >= 1 && (toId === "n_ford" || fromId === "n_ford");
+  if (!byId[fromId] || !byId[toId]) {
+    return { reachable:true, path:[fromId,toId], blockedFord:blockedFord, rules:rules, text:(blockedFord ? "⚠ 浅滩已淹没，仅可经窄木桥 " : "预检通过 ") + (rules.length ? "· 触发 " + rules.join("/") : "") };
+  }
+  var q = [[fromId]], seen = {}; seen[fromId] = true;
+  while (q.length) {
+    var p = q.shift(), cur = p[p.length - 1];
+    if (cur === toId) {
+      var msg = "✓ 可达(" + (p.length - 1) + "步): " + p.map(nodeZh).join("→");
+      if (river >= 1 && p.indexOf("n_bridge") >= 0) msg += " (绕行窄木桥)";
+      if (rules.length) msg += " · 规则 " + rules.join("/");
+      return { reachable:true, path:p, blockedFord:false, rules:rules, text:msg };
+    }
+    var nbs = (byId[cur] && byId[cur].neighbors) || [];
+    for (var i = 0; i < nbs.length; i++) {
+      var nb = nbs[i];
+      if (seen[nb] || !byId[nb]) continue;
+      if (river >= 1 && Number(byId[nb].floodable) === 1) continue;
+      seen[nb] = true;
+      q.push(p.concat([nb]));
+    }
+  }
+  return { reachable:false, path:[], blockedFord:blockedFord, rules:rules, text:"⚠ 路径不可达" + (blockedFord ? "：n_ford 已涨水淹没，请改走窄木桥" : "") + (rules.length ? " · 规则 " + rules.join("/") : "") };
+}
 
 function getViolationsByTarget(){
   var byNode = {}, byChar = {};

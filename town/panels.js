@@ -208,6 +208,7 @@ var u=URL.createObjectURL(new Blob([JSON.stringify(pl,null,2)],{type:"applicatio
 var a=document.createElement("a");a.href=u;a.download=fn;
 document.body.appendChild(a);a.click();document.body.removeChild(a);
 setTimeout(function(){URL.revokeObjectURL(u);},1000);
+if(isBr)saveBranchHistoryEntry(pl,worldData?worldData.river_level:0);
 var msg=isBr?("已从第 "+(pl.frame_idx+1)+" 帧另存分支（零请求）"):"已导出剧本快照（零请求）";
 setSnapToast(msg,false);
 var cp=$p("demo-caption");if(isBr&&cp)cp.textContent=msg;
@@ -238,10 +239,97 @@ if(ib&&md)ib.addEventListener("click",function(){md.hidden=!md.hidden;});
 if(cb&&md)cb.addEventListener("click",function(){md.hidden=true;});
 if(fi)fi.addEventListener("change",function(){var f=fi.files&&fi.files[0];if(!f)return;var r=new FileReader();r.onload=function(){if(applySnapshotText(r.result)&&md)md.hidden=true;fi.value="";};r.onerror=function(){setSnapToast("读取失败",true);};r.readAsText(f,"utf-8");});
 if(ab&&ta)ab.addEventListener("click",function(){if(applySnapshotText(ta.value)&&md){ta.value="";md.hidden=true;}});
+wireBranchHistory();
 }
 function wireSignposts(){
 var pb=$p("signpost-place-btn"),inp=$p("signpost-text"),ts=$p("signpost-toast"),ls=$p("signpost-list");
 if(pb&&inp)pb.addEventListener("click",function(){if(typeof placeSignpost!=="function")return;var r=placeSignpost(selectedNodeId,inp.value);if(ts){ts.className=r.ok?"toast":"toast err";ts.textContent=r.ok?("已插路牌："+nodeZh(r.nodeId)+"「"+r.text+"」"):r.error;}if(r.ok)inp.value="";});
 if(ls)ls.addEventListener("click",function(ev){var b=ev.target.closest("[data-rm-sign]");if(!b||typeof removeSignpost!=="function")return;var n=b.getAttribute("data-rm-sign");if(removeSignpost(n)&&ts){ts.className="toast";ts.textContent="已移除路牌："+nodeZh(n);}});
 renderSignpostPanel();
+}
+
+var BRANCH_HIST_KEY="ai_town_branches_v1";
+function loadBranchHistory(){
+  try{
+    var raw=JSON.parse(localStorage.getItem(BRANCH_HIST_KEY)||"[]");
+    if(!Array.isArray(raw))return [];
+    var out=[];
+    for(var i=0;i<raw.length&&out.length<5;i++){
+      var it=raw[i];if(!it||typeof it!=="object")continue;
+      var vr=validateSnapshotObj(it.snap);
+      if(!vr.ok)continue;
+      out.push({id:String(it.id||("br-"+i)),ts:String(it.ts||""),river_level:Number(it.river_level)||0,snap:vr.data});
+    }
+    return out;
+  }catch(e){return [];}
+}
+function saveBranchHistoryEntry(snap,riverLevel){
+  var vr=validateSnapshotObj(snap);if(!vr.ok)return false;
+  var hist=loadBranchHistory();
+  hist.unshift({id:"br-"+Date.now()+"-"+hist.length,ts:new Date().toISOString(),river_level:Number(riverLevel)||0,snap:vr.data});
+  if(hist.length>5)hist=hist.slice(0,5);
+  try{localStorage.setItem(BRANCH_HIST_KEY,JSON.stringify(hist));}catch(e){}
+  renderBranchHistory();
+  return true;
+}
+function removeBranchHistoryEntry(id){
+  var hist=loadBranchHistory().filter(function(x){return x.id!==id;});
+  try{localStorage.setItem(BRANCH_HIST_KEY,JSON.stringify(hist));}catch(e){}
+  renderBranchHistory();
+}
+function formatBranchLabel(e,i){
+  var sp=e.snap,fc=(sp.frictions||[]).length,sc=Object.keys(sp.signposts||{}).length;
+  return "#"+(i+1)+" "+sp.seed+" · 帧"+(sp.frame_idx+1)+" · 河"+e.river_level+" · 摩"+fc+" · 牌"+sc;
+}
+function renderBranchDiff(){
+  var out=$p("br-diff-out"),sa=$p("br-diff-a"),sb=$p("br-diff-b");
+  if(!out||!sa||!sb)return;
+  var hist=loadBranchHistory();
+  if(hist.length<2){out.textContent="至少需要 2 条分支记录才能对比";return;}
+  var ea=hist[Number(sa.value)]||hist[0],eb=hist[Number(sb.value)]||hist[1];
+  if(!ea||!eb){out.textContent="";return;}
+  var a=ea.snap,b=eb.snap;
+  var fA=(a.frictions||[]).map(function(x){return x.from+"↔"+x.to;}).sort();
+  var fB=(b.frictions||[]).map(function(x){return x.from+"↔"+x.to;}).sort();
+  var sA=a.signposts||{},sB=b.signposts||{};
+  var sKeys=Object.keys(Object.assign({},sA,sB));
+  var sDiff=sKeys.filter(function(k){return (sA[k]||"")!==(sB[k]||"");});
+  var rows=[
+    "<div><b>河水位：</b>"+esc(ea.river_level)+" → "+esc(eb.river_level)+"</div>",
+    "<div><b>种子：</b>"+esc(a.seed)+" → "+esc(b.seed)+"</div>",
+    "<div><b>帧号：</b>"+esc(a.frame_idx+1)+" → "+esc(b.frame_idx+1)+"</div>",
+    "<div><b>摩擦边：</b>"+fA.length+" → "+fB.length+(fA.join(",")!==fB.join(",")?" ("+esc(fB.join("、")||"无")+")":"（相同）")+"</div>",
+    "<div><b>路牌：</b>"+Object.keys(sA).length+" → "+Object.keys(sB).length+(sDiff.length?" ("+sDiff.map(function(k){return esc(nodeZh(k))+":"+esc(sA[k]||"无")+"→"+esc(sB[k]||"无");}).join("；")+")":"（相同）")+"</div>"
+  ];
+  out.innerHTML=rows.join("");
+}
+function renderBranchHistory(){
+  var ul=$p("br-hist-list"),sa=$p("br-diff-a"),sb=$p("br-diff-b");
+  var hist=loadBranchHistory();
+  if(ul){
+    ul.innerHTML=hist.length?hist.map(function(e,i){
+      return '<li class="signpost-row br-row"><span>'+esc(formatBranchLabel(e,i))+'</span><span class="br-btns"><button type="button" class="signpost-rm br-load" data-load-br="'+esc(e.id)+'">载入</button><button type="button" class="signpost-rm" data-rm-br="'+esc(e.id)+'" aria-label="删除分支">×</button></span></li>';
+    }).join(""):'<li class="sub-empty">暂无本地分支（点击“从此帧另存分支”记录）</li>';
+  }
+  if(sa&&sb){
+    var opts=hist.map(function(e,i){return '<option value="'+i+'">'+esc(formatBranchLabel(e,i))+'</option>';}).join("");
+    sa.innerHTML=opts;sb.innerHTML=opts;
+    if(hist.length>=2){sa.value="0";sb.value="1";}
+  }
+}
+function wireBranchHistory(){
+  var ul=$p("br-hist-list"),db=$p("br-diff-btn");
+  if(ul)ul.addEventListener("click",function(ev){
+    var lb=ev.target.closest("[data-load-br]");
+    if(lb){
+      var id=lb.getAttribute("data-load-br");
+      var found=loadBranchHistory().find(function(x){return x.id===id;});
+      if(found)applySnapshotText(JSON.stringify(found.snap));
+      return;
+    }
+    var rb=ev.target.closest("[data-rm-br]");
+    if(rb){removeBranchHistoryEntry(rb.getAttribute("data-rm-br"));setSnapToast("已删除分支记录",false);}
+  });
+  if(db)db.addEventListener("click",renderBranchDiff);
+  renderBranchHistory();
 }

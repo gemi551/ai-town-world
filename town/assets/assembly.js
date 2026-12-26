@@ -39,6 +39,7 @@ import { buildSkyTint } from './sky_tint.js';
 import { buildBirdGlide } from './bird_glide.js';
 import { buildCloudDrift } from './cloud_drift.js';
 import { buildWindowGlow } from './window_glow.js';
+import { buildWaterGlint } from './water_glint.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -262,6 +263,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   if (clouds) disposables.push(clouds);
   const windowGlow = safeCall(buildWindowGlow, THREE, scene);
   if (windowGlow) disposables.push(windowGlow);
+  const waterGlint = safeCall(buildWaterGlint, THREE, scene);
+  if (waterGlint) disposables.push(waterGlint);
   const setDusk = (f) => {
     const flag = Boolean(f);
     fireflies?.setDusk?.(flag);
@@ -269,6 +272,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     skyTint?.setDusk?.(flag);
     clouds?.setDusk?.(flag);
     windowGlow?.setDusk?.(flag);
+    waterGlint?.setDusk?.(flag);
   };
   const onDusk = (e) => setDusk(e?.detail?.dusk);
   if (typeof globalThis !== 'undefined') {
@@ -277,6 +281,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     if (skyTint) globalThis.AiTownSky = skyTint;
     if (clouds) globalThis.AiTownClouds = clouds;
     if (windowGlow) globalThis.AiTownWinGlow = windowGlow;
+    if (waterGlint) globalThis.AiTownGlint = waterGlint;
     if (globalThis.__aiTownDusk) setDusk(true);
     if (typeof globalThis.addEventListener === 'function') globalThis.addEventListener('aitown:dusk', onDusk);
   }
@@ -347,6 +352,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     walkBob?.update?.(t);
     birds?.update?.(t);
     clouds?.update?.(t);
+    waterGlint?.update?.(t);
   };
 
   let infraOk = true;
@@ -365,6 +371,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     birds?.setMode?.(mode);
     clouds?.setMode?.(mode);
     windowGlow?.setMode?.(mode);
+    waterGlint?.setMode?.(mode);
   };
 
   const setRiverLevel = (level = 0) => {
@@ -374,6 +381,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     syncSmokeMode();
     ripples?.setLevel?.(level);
     leaves?.setLevel?.(level);
+    waterGlint?.setLevel?.(level);
   };
 
   const setInfraOk = (ok = true) => {
@@ -404,6 +412,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
       if (skyTint && globalThis.AiTownSky === skyTint) globalThis.AiTownSky = undefined;
       if (clouds && globalThis.AiTownClouds === clouds) globalThis.AiTownClouds = undefined;
       if (windowGlow && globalThis.AiTownWinGlow === windowGlow) globalThis.AiTownWinGlow = undefined;
+      if (waterGlint && globalThis.AiTownGlint === waterGlint) globalThis.AiTownGlint = undefined;
     }
     disposables.forEach((d) => tryDispose(d, scene));
     tryDispose(housesGroup, scene);
@@ -421,5 +430,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, idleSway, walkBob, treeSway, rain, fireflies, leaves, lanternSway, weatherFog, skyTint, birds, clouds, windowGlow, waterGlint, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

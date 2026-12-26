@@ -97,6 +97,25 @@ for (const rel of jsFiles) {
   }
 }
 
+
+const debatesPath = path.join(ROOT, "roundtable", "debates.json");
+if (fs.existsSync(debatesPath)) {
+  try {
+    const dj = JSON.parse(fs.readFileSync(debatesPath, "utf8"));
+    if (!Array.isArray(dj.cards) || !Array.isArray(dj.messages)) {
+      failures.push("[debates] roundtable/debates.json must contain cards[] and messages[]");
+    }
+  } catch (err) {
+    failures.push(`[debates] invalid JSON in roundtable/debates.json: ${err.message}`);
+  }
+}
+for (const rtFile of ["roundtable/index.html", "roundtable/app.js", "roundtable/api.js"]) {
+  const p = path.join(ROOT, rtFile);
+  if (fs.existsSync(p) && /MCP_API_KEY/.test(fs.readFileSync(p, "utf8"))) {
+    failures.push(`[no_mcp] ${rtFile}: stale MCP_API_KEY reference`);
+  }
+}
+
 if (failures.length) {
   console.error(`GATE FAIL (${failures.length} issue(s) across ${checked} file(s), ${syntaxChecked} JS/MJS):`);
   for (const f of failures) console.error("  - " + f);

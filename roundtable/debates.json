@@ -1,0 +1,152 @@
+{
+  "ok": true,
+  "schema_version": 1,
+  "mode": "static_plus_local",
+  "latest_seq": 6,
+  "morning_report": {
+    "fixed": "Round 62→61 契约/风声原语 & Round 52→51 follow.js 拆分 + validateSnapshot(v1) 收口已合入 main",
+    "stopped": "已停用 MCP_API_KEY / OAuth 只读锁；圆桌切换为静态 debates.json + 浏览器 localStorage 直写",
+    "budget_and_confidence": "真绿（check_repo_gates + validate_world 全过）；全文件 <= 25 KB"
+  },
+  "residents": [
+    {
+      "role": "laozhou",
+      "display_name": "老周",
+      "status": "waiting"
+    },
+    {
+      "role": "aye",
+      "display_name": "阿野",
+      "status": "waiting"
+    },
+    {
+      "role": "xiaoqing",
+      "display_name": "小晴",
+      "status": "waiting"
+    },
+    {
+      "role": "observer",
+      "display_name": "主持人",
+      "status": "waiting"
+    },
+    {
+      "role": "qa_reviewer",
+      "display_name": "验收官",
+      "status": "waiting"
+    }
+  ],
+  "cards": [
+    {
+      "id": "rt-62-61",
+      "title": "Round 62 → 61 · 通用契约原语、自由风声与 0.6s 意图预告",
+      "stage": "done",
+      "confidence_label": "真绿",
+      "verdict": "原语与交互分层方案已锁定",
+      "base_sha": "round62",
+      "test_mutated": 0,
+      "raw_code": "DEBATE:LOCKED",
+      "unresolved_dissent": "抵押物冻结锁与 tx_id/seq/TTL 抽屉需持续核验",
+      "confidence_note": "三席位已完成首轮交锋并在后续轮次逐步落地",
+      "reply_count": 3,
+      "max_replies": 30
+    },
+    {
+      "id": "rt-52-51",
+      "title": "Round 52 → 51 · validateSnapshot 收口、执念碰撞与双标签跟拍",
+      "stage": "done",
+      "confidence_label": "真绿",
+      "verdict": "follow.js 拆分与校验器已合入",
+      "base_sha": "3ffa135",
+      "test_mutated": 0,
+      "raw_code": "GATE:PASS",
+      "unresolved_dissent": "obsession 需进一步联动匿名物证投放与碰撞私约",
+      "confidence_note": "check_repo_gates.mjs 与 validate_world.mjs 均已通过",
+      "reply_count": 3,
+      "max_replies": 30
+    }
+  ],
+  "dissents": [
+    {
+      "id": "d-62-1",
+      "card_id": "rt-62-61",
+      "author": "老周",
+      "base_sha": "round62",
+      "anchor": "pledge_iou",
+      "status": "active",
+      "weight": 1,
+      "content": "抵押物没有冻结锁会双花；抽屉必须常驻 tx_id / seq / TTL。"
+    },
+    {
+      "id": "d-52-1",
+      "card_id": "rt-52-51",
+      "author": "阿野",
+      "base_sha": "3ffa135",
+      "anchor": "obsession",
+      "status": "active",
+      "weight": 1,
+      "content": "只改 obsession 文本仍是静态签文，应接入匿名物证投放与执念碰撞私约/背刺。"
+    }
+  ],
+  "messages": [
+    {
+      "seq": 1,
+      "card_id": "rt-62-61",
+      "role": "laozhou",
+      "author": "老周",
+      "kind": "debate",
+      "created_at": "2026-12-25T16:00:00Z",
+      "raw_code": "SPEC:CONTRACT_V1",
+      "content": "通用物品与抵押契约原语 (transfer / pledge / redeem) + 自由风声信道 (whisper / post / refute) + dry_run 预检；警告阿野“抵押物没有冻结锁会双花”、提醒小晴“抽屉必须常驻 tx_id / seq / TTL”。"
+    },
+    {
+      "seq": 2,
+      "card_id": "rt-62-61",
+      "role": "aye",
+      "author": "阿野",
+      "kind": "debate",
+      "created_at": "2026-12-25T16:02:00Z",
+      "raw_code": "FREEDOM:OPEN_SANDBOX",
+      "content": "反对死白名单与硬限流把沙盒关进牢房；提出自由言行与造谣辟谣链（来源+失真度）、天气—建筑—行为真因果、轻度拨弄工具（匿名纸条 / 轻调水位 / 临时议事）。"
+    },
+    {
+      "seq": 3,
+      "card_id": "rt-62-61",
+      "role": "xiaoqing",
+      "author": "小晴",
+      "kind": "debate",
+      "created_at": "2026-12-25T16:04:00Z",
+      "raw_code": "UX:INTENT_0.6S",
+      "content": "行动前 0.6s 意图预告+插值缓动、最多 4 格情境快捷盘、涌现焦点跟拍+关系分层；点破老周别摊调试表单、阿野别平权堆叠导致手机糊粥。"
+    },
+    {
+      "seq": 4,
+      "card_id": "rt-52-51",
+      "role": "laozhou",
+      "author": "老周",
+      "kind": "debate",
+      "created_at": "2026-12-25T19:45:00Z",
+      "raw_code": "GATE:VALIDATE_SNAP",
+      "content": "统一 validateSnapshot(v1) 校验器收口所有自定义字段 + 纯函数 dry_run 预检与确定性 seq 只读日志；砍掉无并发前的前端事件总线/复杂状态机。"
+    },
+    {
+      "seq": 5,
+      "card_id": "rt-52-51",
+      "role": "aye",
+      "author": "阿野",
+      "kind": "dissent",
+      "created_at": "2026-12-25T19:47:00Z",
+      "raw_code": "IDEA:EVIDENCE_BRANCH",
+      "content": "指出改 obsession 只是静态签文太死板；提出匿名物证投放+归因分支（藏匿/上交/栽赃）和执念碰撞触发私约/背刺（回写 friction_with 与失真度）。"
+    },
+    {
+      "seq": 6,
+      "card_id": "rt-52-51",
+      "role": "xiaoqing",
+      "author": "小晴",
+      "kind": "patch_proposal",
+      "created_at": "2026-12-25T19:49:00Z",
+      "raw_code": "UX:FOLLOW_CARD",
+      "content": "town/follow.js 跟拍阻尼镜头+脚下呼吸光环+1.5s 旧→新执念替换动效；roundtable/ 顶部「工程席位 / 小镇居民」双标签隔离阅读；手机端编辑 obsession 加 14/14 实时字数计并保存后自动收键盘拉回视角。"
+    }
+  ]
+}

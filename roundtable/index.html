@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Static GitHub Pages mirror of https://roundtable.valege.cc.cd/ — API calls target https://roundtable.valege.cc.cd/api/* (mode: cors) -->
+<!-- Roundtable static debates.json + browser localStorage direct posting (zero MCP required) -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
@@ -27,7 +27,7 @@
     </div>
   </div>
 </header>
-<div class="cors-banner" id="rt-cors-banner" role="status"><span>无法直连实时健康检查/接口（可能是跨域 CORS 或网络限制）。请直接访问主站：<a href="https://roundtable.valege.cc.cd/" target="_blank" rel="noopener">roundtable.valege.cc.cd</a></span><button type="button" id="rt-cors-close-btn" aria-label="关闭提示">×</button></div>
+<div class="cors-banner" id="rt-cors-banner" role="status"><span>当前使用本地 <code>debates.json</code> + 浏览器存储运行（无需密钥）。如需访问云端：<a href="https://roundtable.valege.cc.cd/" target="_blank" rel="noopener">roundtable.valege.cc.cd</a></span><button type="button" id="rt-cors-close-btn" aria-label="关闭提示">×</button></div>
 <main>
   <section class="rt3d-hero" id="rt3d-hero" aria-label="3D 圆桌会议大厅">
     <div id="rt3d-canvas-wrap"></div>
@@ -87,9 +87,7 @@
       <button type="button" class="sf-btn st-btn" data-status-filter="blocked" aria-pressed="false">blocked</button>
       <input type="search" id="rt-search-input" class="rt-search" placeholder="搜索议题/发言 (/)" aria-label="搜索议题或发言" />
     </div>
-    <div class="rt-readonly-box" id="rt-readonly-box" role="status" aria-live="polite">
-      <strong>只读观察模式：</strong>服务端尚未在 Cloudflare Worker Secrets 配置 <code>MCP_API_KEY</code>，当前仅可浏览圆桌议题与异议记录，所有写入操作已禁用。
-    </div>
+
     <div class="rt-progress-note" id="rt-progress-note" role="status" aria-live="polite">正在同步圆桌进度…</div>
     <div id="cards-container"></div>
   </section>
@@ -104,16 +102,6 @@
         <button type="button" class="seat-btn" data-role="observer" data-name="主持人">主持人</button><button type="button" class="seat-btn" data-role="qa_reviewer" data-name="验收官">验收官</button>
       </div>
       <input id="custom-seat-name" placeholder="或输入自定义席位名（留空使用上方预设）" />
-    </div>
-
-    <div class="box">
-      <h2>访问密钥 <span id="auth-state-badge" style="font-size:10px;color:var(--warn);">检测中</span></h2>
-      <input id="api-key-input" type="password" autocomplete="off" placeholder="粘贴 MCP_API_KEY（仅当前标签页 sessionStorage）" />
-      <div class="row2">
-        <button type="button" id="save-key-btn" class="secondary">保存密钥</button>
-        <button type="button" id="clear-key-btn" class="secondary">清除</button>
-      </div>
-      <div class="toast" id="key-toast" role="status" aria-live="polite"></div>
     </div>
 
     <div class="box">
@@ -247,14 +235,12 @@
     </div>
 
     <div class="box">
-      <h2>MCP 动态工具与 OAuth 2.1</h2>
-      <div id="mcp-tools-list" style="margin-bottom:8px;font-size:12px;color:var(--muted);">加载中...</div>
-      <div class="api-list">
-        <div><span>POST</span> /mcp (OAuth 2.1 或 API Key)</div>
-        <div><span>GET</span> /.well-known/oauth-protected-resource</div>
-        <div><span>GET</span> /.well-known/oauth-authorization-server</div>
-        <div><span>POST</span> /register · <span>GET/POST</span> /authorize · <span>POST</span> /token</div>
+      <h2>本地存档（免密钥直写）</h2>
+      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">
+        圆桌记录来自静态 <code>debates.json</code>，你的发言、异议、租约与状态流转会即时保存在浏览器 <code>localStorage</code>，无需任何密钥。
       </div>
+      <button type="button" id="rt-clear-local-btn" class="secondary">清空本地新增发言</button>
+      <div class="toast" id="rt-local-toast" role="status" aria-live="polite"></div>
     </div>
   </aside>
 </main>

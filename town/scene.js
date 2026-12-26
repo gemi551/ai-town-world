@@ -526,7 +526,7 @@ function initThree() {
   } catch (err) {
     var fbErr = document.getElementById("t-fallback");
     if (fbErr) fbErr.classList.add("show");
-    showFbReason("WebGL 初始化失败，已切换 2D 视图。");
+    showFbReason("3D 初始化失败 (" + String((err && (err.message || err.name)) || "unknown").slice(0, 80) + ")，已切换 2D 视图。");
     renderFallback2D();
   }
 }

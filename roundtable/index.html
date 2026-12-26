@@ -204,7 +204,7 @@
   .empty-guide li{margin-bottom:4px}
   .filter-empty-note{font-size:12px;color:var(--muted);padding:10px 12px;background:rgba(255,255,255,.02);border:1px dashed var(--border);border-radius:8px}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
+<!-- Three.js loaded dynamically with multi-CDN fallback -->
 </head>
 <body>
 <header>
@@ -224,7 +224,13 @@
     <div id="rt3d-canvas-wrap"></div>
     <div id="rt3d-overlay"></div>
     <div class="rt3d-fallback" id="rt3d-fallback">
-      <div class="rt3d-ring2d" id="rt3d-ring2d"><div class="rt3d-orb2d" id="rt3d-orb2d">河 0</div></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;">
+        <div id="rt3d-fb-msg" role="status" aria-live="polite" style="display:none;font-size:12px;color:#ffe4a3;background:rgba(56,38,10,.88);border:1px solid rgba(210,153,34,.6);border-radius:8px;padding:6px 12px;text-align:center;">
+          <span id="rt3d-fb-reason">3D 引擎加载中...</span>
+          <button type="button" id="rt3d-retry-btn" style="display:inline-block;width:auto;margin:0 0 0 8px;padding:2px 9px;font-size:11px;border-radius:6px;background:rgba(88,166,255,.22);color:#e6edf7;border:1px solid rgba(88,166,255,.55);">重试加载 3D</button>
+        </div>
+        <div class="rt3d-ring2d" id="rt3d-ring2d"><div class="rt3d-orb2d" id="rt3d-orb2d">河 0</div></div>
+      </div>
     </div>
     <div class="rt3d-hud-top">
       <div class="rt3d-hud-left">
@@ -970,12 +976,75 @@ function rtSyncOrbVisual() {
   }
 }
 
-function rtInitFallback2D() {
+var RT_THREE_CDNS = [
+  "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js",
+  "https://unpkg.com/three@0.160.0/build/three.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"
+];
+var rtThreeLoading = false;
+function rtShowFbReason(msg) {
+  var box = document.getElementById("rt3d-fb-msg");
+  var tx = document.getElementById("rt3d-fb-reason");
+  if (tx && msg) tx.textContent = msg;
+  if (box) box.style.display = msg ? "block" : "none";
+}
+function rtLoadThreeScript(idx, cb) {
+  if (typeof THREE !== "undefined") { cb(true, ""); return; }
+  if (idx >= RT_THREE_CDNS.length) { cb(false, "无法从备用 CDN 加载 Three.js（网络或拦截限制），已切换 2D 圆桌视图。"); return; }
+  var s = document.createElement("script");
+  s.src = RT_THREE_CDNS[idx];
+  s.async = true;
+  var done = false;
+  var timer = setTimeout(function() {
+    if (done) return;
+    done = true;
+    s.onload = s.onerror = null;
+    rtLoadThreeScript(idx + 1, cb);
+  }, 6000);
+  s.onload = function() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    if (typeof THREE !== "undefined") cb(true, "");
+    else rtLoadThreeScript(idx + 1, cb);
+  };
+  s.onerror = function() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    rtLoadThreeScript(idx + 1, cb);
+  };
+  document.head.appendChild(s);
+}
+function rtEnsureThreeAndInit() {
+  if (rt3d.ready) return;
+  if (rtThreeLoading) return;
+  rtThreeLoading = true;
+  rtShowFbReason("正在加载 3D 圆桌引擎...");
+  rtLoadThreeScript(0, function(ok, errMsg) {
+    rtThreeLoading = false;
+    if (!ok) {
+      rtInitFallback2D(errMsg);
+      return;
+    }
+    rtShowFbReason("");
+    var fb = document.getElementById("rt3d-fallback");
+    if (fb) fb.classList.remove("show");
+    rt3d.fallback = false;
+    rtInitThree();
+  });
+}
+function rtInitFallback2D(reason) {
   rt3d.fallback = true;
   var fb = document.getElementById("rt3d-fallback");
   if (fb) fb.classList.add("show");
+  if (reason) rtShowFbReason(reason);
   var ring = document.getElementById("rt3d-ring2d");
-  if (!ring) return;
+  if (!ring || ring.querySelector(".rt3d-seat2d")) {
+    rtUpdateSeatHighlights();
+    rtSyncOrbVisual();
+    return;
+  }
   for (var i = 0; i < RT_SEATS.length; i++) {
     var s = RT_SEATS[i];
     var wrap = document.createElement("div");
@@ -1009,7 +1078,6 @@ function rtInitThree() {
 
     var camera = new THREE.PerspectiveCamera(42, (wrap.clientWidth || 800) / (wrap.clientHeight || 420), 0.1, 80);
 
-    // Warm cozy valley/pavilion lights
     var hemi = new THREE.HemisphereLight(0xffe9c2, 0x1d2738, 0.95);
     scene.add(hemi);
     var key = new THREE.DirectionalLight(0xffcf87, 1.0);
@@ -1019,7 +1087,6 @@ function rtInitThree() {
     rim.position.set(-7, 5, -6);
     scene.add(rim);
 
-    // Ground valley meadow & river ring
     var ground = new THREE.Mesh(
       new THREE.CylinderGeometry(18, 18, 0.4, 24),
       new THREE.MeshStandardMaterial({ color: 0x18231f, roughness: 0.95, metalness: 0.02 })
@@ -1027,7 +1094,6 @@ function rtInitThree() {
     ground.position.y = -0.35;
     scene.add(ground);
 
-    // Subtle river loop
     var river = new THREE.Mesh(
       new THREE.RingGeometry(8.2, 10.6, 36),
       new THREE.MeshStandardMaterial({ color: 0x1a4e6b, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide })
@@ -1036,7 +1102,6 @@ function rtInitThree() {
     river.position.y = -0.14;
     scene.add(river);
 
-    // Low-poly surrounding hills
     var hillMat = new THREE.MeshStandardMaterial({ color: 0x222d2a, roughness: 0.95, flatShading: true });
     for (var h = 0; h < 10; h++) {
       var ha = (h / 10) * Math.PI * 2 + 0.15;
@@ -1047,7 +1112,6 @@ function rtInitThree() {
       scene.add(hill);
     }
 
-    // Wooden octagonal pavilion deck
     var deck = new THREE.Mesh(
       new THREE.CylinderGeometry(5.1, 5.4, 0.24, 8),
       new THREE.MeshStandardMaterial({ color: 0x4b3525, roughness: 0.85, metalness: 0.05 })
@@ -1062,7 +1126,6 @@ function rtInitThree() {
     deckTrim.position.y = 0.05;
     scene.add(deckTrim);
 
-    // 6 Pavilion wooden posts + warm hanging lantern ring
     var postMat = new THREE.MeshStandardMaterial({ color: 0x5c3f28, roughness: 0.8 });
     for (var p = 0; p < 6; p++) {
       var pa = (p / 6) * Math.PI * 2 + Math.PI / 6;
@@ -1084,7 +1147,6 @@ function rtInitThree() {
     beamRing.position.y = 3.72;
     scene.add(beamRing);
 
-    // Round wooden table
     var tableTop = new THREE.Mesh(
       new THREE.CylinderGeometry(2.05, 2.0, 0.16, 24),
       new THREE.MeshStandardMaterial({ color: 0x7b5435, roughness: 0.65, metalness: 0.06 })
@@ -1107,7 +1169,6 @@ function rtInitThree() {
     tablePed.position.y = 0.48;
     scene.add(tablePed);
 
-    // Center hologram / lantern orb reflecting river_level & active spotlight
     var orbBase = new THREE.Mesh(
       new THREE.CylinderGeometry(0.42, 0.52, 0.12, 12),
       new THREE.MeshStandardMaterial({ color: 0x2c3444, roughness: 0.4, metalness: 0.6 })
@@ -1132,7 +1193,6 @@ function rtInitThree() {
     orbLight.position.set(0, 1.85, 0);
     scene.add(orbLight);
 
-    // 5 seated avatars arranged evenly around the round table
     var raycaster = new THREE.Raycaster();
     var hitTargets = [];
     for (var i = 0; i < RT_SEATS.length; i++) {
@@ -1145,7 +1205,6 @@ function rtInitThree() {
       group.position.set(ax, 0, az);
       group.lookAt(0, 0, 0);
 
-      // Glowing seat ring on pavilion floor
       var ringMat = new THREE.MeshStandardMaterial({
         color: s.hex, emissive: s.hex, emissiveIntensity: 0.25, transparent: true, opacity: 0.35, side: THREE.DoubleSide
       });
@@ -1154,7 +1213,6 @@ function rtInitThree() {
       ringMesh.position.y = 0.09;
       group.add(ringMesh);
 
-      // Wooden stool/chair
       var stool = new THREE.Mesh(
         new THREE.CylinderGeometry(0.36, 0.32, 0.48, 8),
         new THREE.MeshStandardMaterial({ color: 0x3c2c1f, roughness: 0.85 })
@@ -1162,7 +1220,6 @@ function rtInitThree() {
       stool.position.y = 0.3;
       group.add(stool);
 
-      // Chair backrest
       var back = new THREE.Mesh(
         new THREE.BoxGeometry(0.56, 0.46, 0.08),
         new THREE.MeshStandardMaterial({ color: 0x4b3625, roughness: 0.82 })
@@ -1170,7 +1227,6 @@ function rtInitThree() {
       back.position.set(0, 0.74, -0.32);
       group.add(back);
 
-      // Avatar seated body group (animated on speech)
       var bodyGroup = new THREE.Group();
       bodyGroup.position.y = 0.56;
 
@@ -1181,7 +1237,6 @@ function rtInitThree() {
       bodyGroup.add(torso);
       hitTargets.push(torso);
 
-      // Shoulders / seated arms leaning slightly toward table
       var armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.32, 4, 6), torsoMat);
       armL.position.set(-0.26, 0.42, 0.18);
       armL.rotation.x = Math.PI * 0.36;
@@ -1191,7 +1246,6 @@ function rtInitThree() {
       armR.rotation.x = Math.PI * 0.36;
       bodyGroup.add(armR);
 
-      // Head + subtle badge crest
       var headGroup = new THREE.Group();
       headGroup.position.y = 0.88;
       var head = new THREE.Mesh(
@@ -1215,7 +1269,6 @@ function rtInitThree() {
 
       rt3d.avatars[s.role] = { group: group, bodyGroup: bodyGroup, headGroup: headGroup, ringMat: ringMat, phase: i * 1.1 };
 
-      // Floating HTML label overlay
       var lbl = document.createElement("div");
       lbl.className = "rt3d-label";
       lbl.innerHTML = '<div class="rt3d-name" style="border-color:' + s.color + ';"><span class="rt3d-dot" style="background:' + s.color + ';"></span>' + esc(s.name) + '</div>';
@@ -1231,7 +1284,6 @@ function rtInitThree() {
     rt3d.raycaster = raycaster; rt3d.hitTargets = hitTargets;
     rt3d.ready = true;
 
-    // Smooth pointer orbit / zoom / click
     wrap.addEventListener("pointerdown", function(e) {
       rt3d.userDragging = true; rt3d.dragMoved = false;
       rt3d.pointerX = e.clientX; rt3d.pointerY = e.clientY;
@@ -1299,7 +1351,6 @@ function rtInitThree() {
       camera.position.set(cx, cy, cz);
       camera.lookAt(0, 1.05, 0);
 
-      // Animate center orb
       if (rtReducedMotion) {
         orb.rotation.y = 0;
         orb.rotation.x = 0;
@@ -1335,7 +1386,6 @@ function rtInitThree() {
           av.ringMat.opacity = (isMeSeat ? 0.68 : 0.26) + rPulse * 0.1;
         }
 
-        // Project label above avatar head
         projVec.set(av.group.position.x, isSpeak ? 2.28 : 2.1, av.group.position.z);
         projVec.project(camera);
         var lx = (projVec.x * 0.5 + 0.5) * w;
@@ -1466,7 +1516,6 @@ async function fetchWorld() {
   } catch (e) {}
 }
 
-// Hook existing renderBoard so 3D speech bubbles stay synced with live messages
 var _origRenderBoard = typeof renderBoard === "function" ? renderBoard : null;
 if (_origRenderBoard) {
   renderBoard = function(data) {
@@ -1490,7 +1539,6 @@ if (_origRenderBoard) {
   };
 }
 
-// Hook saveSeat so seat picker clicks immediately sync 3D ring highlights
 var _origSaveSeat = typeof saveSeat === "function" ? saveSeat : null;
 if (_origSaveSeat) {
   saveSeat = function() {
@@ -1544,7 +1592,7 @@ document.addEventListener("keydown", function(ev) {
 });
 
 window.addEventListener("load", function() {
-  rtInitThree();
+  rtEnsureThreeAndInit();
   fetchWorld();
   checkRtHealth();
 });
@@ -1590,6 +1638,14 @@ setInterval(function(){ if (!document.hidden) updateLeaseCountdowns(); }, 1000);
 setInterval(updateRtSyncBadge, 5000);
 updateRtSyncBadge();
 fetchBoard().then(scheduleNextPoll);
+
+var rtRetryBtn = document.getElementById("rt3d-retry-btn");
+if (rtRetryBtn) rtRetryBtn.addEventListener("click", function(){
+  rtRetryBtn.disabled = true;
+  rtRetryBtn.textContent = "加载中...";
+  rtEnsureThreeAndInit();
+  setTimeout(function(){ rtRetryBtn.disabled = false; rtRetryBtn.textContent = "重试加载 3D"; }, 2500);
+});
 </script>
 </body>
 </html>

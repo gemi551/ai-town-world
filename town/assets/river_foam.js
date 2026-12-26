@@ -57,18 +57,63 @@ export function buildRiverFoam(THREE, scene, waterY = -0.18, seed = 606) {
   const bankMat = mat(0.42), innerMat = mat(0.24);
   const geos = [], ribbons = [];
 
-  for (const side of [-1, 1]) {
-    const bg = buildRibbon(THREE, side, 0.58, 0.16, rng);
-    const bm = new THREE.Mesh(bg, bankMat);
-    bm.name = side < 0 ? 'river_foam_bank_n' : 'river_foam_bank_s';
-    group.add(bm); geos.push(bg);
-    ribbons.push({ mesh: bm, phase: side * 0.9, amp: 0.06 });
+  const useInstanced =
+    typeof THREE.InstancedMesh === 'function' && typeof THREE.Matrix4 === 'function';
+  let bankIM = null;
+  let innerIM = null;
+  let tmpMat = null;
+  let disposed = false;
 
-    const ig = buildRibbon(THREE, side, 1.35, -0.78, rng);
-    const im = new THREE.Mesh(ig, innerMat);
-    im.position.y = -0.004;
-    group.add(im); geos.push(ig);
-    ribbons.push({ mesh: im, phase: side * 1.7 + 1.2, amp: 0.04 });
+  if (useInstanced) {
+    const bankGeo = buildRibbon(THREE, 1, 0.58, 0.16, rng);
+    const innerGeo = buildRibbon(THREE, 1, 1.35, -0.78, rng);
+    geos.push(bankGeo, innerGeo);
+
+    bankIM = new THREE.InstancedMesh(bankGeo, bankMat, 2);
+    bankIM.name = 'river_foam_bank_instanced';
+    innerIM = new THREE.InstancedMesh(innerGeo, innerMat, 2);
+    innerIM.name = 'river_foam_inner_instanced';
+
+    tmpMat = new THREE.Matrix4();
+    const avgHw = Math.max(0.6, getRiverHalfWidth(0));
+    const bankShiftN = -2 * (avgHw - 0.21);
+    const innerShiftN = -2 * (avgHw - 1.065);
+
+    const setMat = (im, i, y, z) => {
+      if (typeof tmpMat.makeTranslation === 'function') tmpMat.makeTranslation(0, y, z);
+      else tmpMat.setPosition?.(0, y, z);
+      im.setMatrixAt(i, tmpMat);
+    };
+
+    const specs = [
+      { im: bankIM, i: 0, baseY: 0, baseZ: bankShiftN, phase: -0.9, amp: 0.06 },
+      { im: bankIM, i: 1, baseY: 0, baseZ: 0, phase: 0.9, amp: 0.06 },
+      { im: innerIM, i: 0, baseY: -0.004, baseZ: innerShiftN, phase: -0.5, amp: 0.04 },
+      { im: innerIM, i: 1, baseY: -0.004, baseZ: 0, phase: 2.9, amp: 0.04 },
+    ];
+    for (let k = 0; k < specs.length; k++) {
+      const s = specs[k];
+      setMat(s.im, s.i, s.baseY, s.baseZ);
+      ribbons.push(s);
+    }
+    if (bankIM.instanceMatrix) bankIM.instanceMatrix.needsUpdate = true;
+    if (innerIM.instanceMatrix) innerIM.instanceMatrix.needsUpdate = true;
+    group.add(bankIM);
+    group.add(innerIM);
+  } else {
+    for (const side of [-1, 1]) {
+      const bg = buildRibbon(THREE, side, 0.58, 0.16, rng);
+      const bm = new THREE.Mesh(bg, bankMat);
+      bm.name = side < 0 ? 'river_foam_bank_n' : 'river_foam_bank_s';
+      group.add(bm); geos.push(bg);
+      ribbons.push({ mesh: bm, phase: side * 0.9, amp: 0.06 });
+
+      const ig = buildRibbon(THREE, side, 1.35, -0.78, rng);
+      const im = new THREE.Mesh(ig, innerMat);
+      im.position.y = -0.004;
+      group.add(im); geos.push(ig);
+      ribbons.push({ mesh: im, phase: side * 1.7 + 1.2, amp: 0.04 });
+    }
   }
 
   let level = 0, targetY = baseY;
@@ -79,17 +124,41 @@ export function buildRiverFoam(THREE, scene, waterY = -0.18, seed = 606) {
     group.userData.level = level;
   };
   const update = (t = 0) => {
+    if (disposed) return;
     if (tex?.offset) tex.offset.x = (t * 0.055) % 1;
     bankMat.opacity = 0.36 + Math.sin(t * 1.8) * 0.08 + level * 0.06;
     innerMat.opacity = 0.18 + Math.cos(t * 1.35) * 0.06 + level * 0.05;
-    for (let i = 0; i < ribbons.length; i++) ribbons[i].mesh.position.z = Math.sin(t * 1.15 + ribbons[i].phase) * ribbons[i].amp;
+    if (bankIM && innerIM) {
+      for (let i = 0; i < ribbons.length; i++) {
+        const r = ribbons[i];
+        const z = r.baseZ + Math.sin(t * 1.15 + r.phase) * r.amp;
+        if (typeof tmpMat.makeTranslation === 'function') tmpMat.makeTranslation(0, r.baseY, z);
+        else tmpMat.setPosition?.(0, r.baseY, z);
+        r.im.setMatrixAt(r.i, tmpMat);
+      }
+      if (bankIM.instanceMatrix) bankIM.instanceMatrix.needsUpdate = true;
+      if (innerIM.instanceMatrix) innerIM.instanceMatrix.needsUpdate = true;
+    } else {
+      for (let i = 0; i < ribbons.length; i++) {
+        ribbons[i].mesh.position.z = Math.sin(t * 1.15 + ribbons[i].phase) * ribbons[i].amp;
+      }
+    }
     group.position.y += (targetY - group.position.y) * 0.15;
   };
   if (scene?.add) scene.add(group);
   const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     if (scene?.remove) scene.remove(group);
-    geos.forEach((g) => g.dispose());
-    bankMat.dispose(); innerMat.dispose(); tex?.dispose?.();
+    bankIM?.dispose?.();
+    innerIM?.dispose?.();
+    geos.forEach((g) => g.dispose?.());
+    geos.length = 0;
+    bankMat.dispose?.(); innerMat.dispose?.(); tex?.dispose?.();
+    bankIM = null;
+    innerIM = null;
   };
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   return { group, update, setLevel, dispose };
 }

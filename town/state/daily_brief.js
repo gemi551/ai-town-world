@@ -33,10 +33,13 @@ if(obj[nameKeys[m]])return String(obj[nameKeys[m]]);
 return id;
 }
 function nodeLabel(id){
+if(root&&root.NODE_ZH&&root.NODE_ZH[id])return String(root.NODE_ZH[id]);
 var wd=root&&root.worldData;
-return lookupLabel(wd&&wd.nodes,id,["node_id","id"],["label","name"]);
+return lookupLabel(wd&&(wd.map_nodes||wd.nodes),id,["node_id","id"],["label","name"]);
 }
 function charLabel(id){
+var cn=root&&typeof root.charName==="function"?String(root.charName(id)||"").trim():"";
+if(cn&&cn!==id)return cn;
 var wd=root&&root.worldData;
 var list=(wd&&(wd.chars||wd.residents||wd.characters))||null;
 return lookupLabel(list,id,["char_id","id"],["name","label"]);
@@ -99,6 +102,7 @@ var b=doc.createElement("button");
 b.type="button";
 b.className="daily-brief-jump-btn";
 b.textContent=label;
+b.title=label;
 if(b.style)b.style.cssText="font-size:10px;line-height:1.2;padding:2px 7px;border-radius:999px;border:1px solid rgba(148,163,184,.45);background:rgba(30,41,59,.72);color:inherit;cursor:pointer";
 b.addEventListener?.("click",onClick);
 return b;

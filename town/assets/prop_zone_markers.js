@@ -1,11 +1,12 @@
-// 23-A5: Batched zone landmark markers (fence / deck / crate / barrel) via InstancedMesh
+// 23-A5: Batched zone landmark markers (fence / deck / crate / barrel / sign) via InstancedMesh
 const STYLES = {
   fence: { color: 0x6c4e36, roughness: 0.9, metalness: 0.02, receiveShadow: false },
   deck: { color: 0x8b7256, roughness: 0.88, metalness: 0.02, receiveShadow: true },
   crate: { color: 0xa87f4f, roughness: 0.85, metalness: 0.02, receiveShadow: false },
   barrel: { color: 0x7b5233, roughness: 0.86, metalness: 0.04, receiveShadow: false },
+  sign: { color: 0xc29b6a, roughness: 0.78, metalness: 0.02, receiveShadow: false },
 };
-const TYPES = ['fence', 'deck', 'crate', 'barrel'];
+const TYPES = ['fence', 'deck', 'crate', 'barrel', 'sign'];
 
 export function buildZoneMarkers(THREE, scene, props, sampleGroundY) {
   const group = THREE?.Group ? new THREE.Group() : null;
@@ -14,7 +15,7 @@ export function buildZoneMarkers(THREE, scene, props, sampleGroundY) {
     return { group, counts: {}, count: 0, dispose: () => {} };
   }
 
-  const buckets = { fence: [], deck: [], crate: [], barrel: [] };
+  const buckets = { fence: [], deck: [], crate: [], barrel: [], sign: [] };
   for (let i = 0; i < props.length; i++) {
     const p = props[i];
     if (!p || !buckets[p.type]) continue;

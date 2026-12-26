@@ -136,7 +136,7 @@ function renderChatStream(data, msgsBy, disBy) {
         var cue = extractRefCue(m);
         if (cue) refHtml = '<div class="b-ref-cue">↩ ' + cue + "</div><br/>";
       }
-      var srcTag = isLoc ? '<span class="b-src">本地</span>' : (m._source === "d1" ? '<span class="b-src" style="color:#7ee787;">D1</span>' : "");
+      var srcTag = isLoc ? '<span class="b-src is-local">本地</span>' : (m._source === "d1" ? '<span class="b-src is-d1">D1</span>' : "");
       var recBtn = isLoc ? '<button type="button" class="b-recall-btn" data-recall-key="' + esc(m.idempotency_key || m.seq) + '">撤回</button>' : "";
       var body = typeof linkifyTownTokens === "function" ? linkifyTownTokens(m.content) : esc(m.content);
       chunks.push(
@@ -236,6 +236,7 @@ function submitChatReply() {
     });
     if (!res.ok) { setToast("reply-toast", "发送失败：" + res.errorMsg, true); return; }
     setToast("reply-toast", res.data.duplicate ? "已去重" : "已发送 #" + (res.data.message && res.data.message.seq));
+    if (replyQuote && replyQuote.card_id && topicFilter !== "all" && topicFilter !== replyQuote.card_id) topicFilter = replyQuote.card_id;
     ta.value = ""; autoGrowTextarea(ta); saveDraft(); clearReplyQuote();
     if ($id("reply-raw-code")) $id("reply-raw-code").value = "";
     await fetchBoard(); scrollChatBottom(true);
@@ -258,7 +259,7 @@ function submitChatReply() {
       if (rb) {
         var rkey = rb.getAttribute("data-recall-key"), act = rtAct();
         var toastFn = function(msg) { setToast("reply-toast", msg); };
-        if (act && act.recallMessage) act.recallMessage(rkey, { recall: typeof recallLocalMessage === "function" ? recallLocalMessage : null, refresh: fetchBoard, toast: toastFn });
+        if(act&&act.recallMessage){var rr=act.recallMessage(rkey,{recall:typeof recallLocalMessage==="function"?recallLocalMessage:null,refresh:fetchBoard,toast:toastFn}),rem=rr&&rr.ok&&rr.removed,rta=rem&&rem.content?$id("reply-content"):null;if(rta){if(!rta.value.trim()){rta.value=rem.content;autoGrowTextarea(rta);saveDraft();rta.focus();}else toastFn("已保留现有草稿，未覆盖");}}
         return;
       }
       var jb = ev.target.closest("[data-jump-seq]");
@@ -266,9 +267,11 @@ function submitChatReply() {
         var jseq = jb.getAttribute("data-jump-seq"), act2 = rtAct();
         var ensure = function(s) {
           var tm = lastBoardData && (lastBoardData.messages || []).find(function(m) { return String(m.seq) === String(s); });
-          if (topicFilter !== "all" || seatFilter !== "all" || (typeof rtSearchQuery !== "undefined" && rtSearchQuery)) {
+          var hadSeat = seatFilter !== "all";
+          if (topicFilter !== "all" || hadSeat || (typeof rtSearchQuery !== "undefined" && rtSearchQuery)) {
             topicFilter = tm ? tm.card_id : "all";
             seatFilter = "all";
+            if(hadSeat){var sb=$id("seat-filter-bar"),bs=sb?sb.querySelectorAll("[data-seat-filter]"):[];for(var bi=0;bi<bs.length;bi++){var onA=bs[bi].getAttribute("data-seat-filter")==="all";bs[bi].classList.toggle("active",onA);bs[bi].setAttribute("aria-pressed",onA?"true":"false");}setToast("reply-toast","已重置席位筛选为全部以定位引用");}
             if (typeof rtSearchQuery !== "undefined") rtSearchQuery = "";
             var sEl = $id("rt-search"); if (sEl) sEl.value = "";
             if (lastBoardData) renderBoard(lastBoardData);
@@ -403,7 +406,7 @@ document.addEventListener("visibilitychange", function() {
 });
 window.addEventListener("offline", function() { rtOffline = true; stopPoll(); updateRtSyncBadge(); });
 window.addEventListener("online", function() { rtOffline = false; updateRtSyncBadge(); if (pollEnabled && !document.hidden) fetchBoard().then(scheduleNextPoll); });
-setInterval(function() { if (!document.hidden) updateLeaseCountdowns(); }, 1000);
+var leaseTimer=null;function startLeaseTimer(){if(leaseTimer===null)leaseTimer=setInterval(function(){if(!document.hidden)updateLeaseCountdowns();},1000);}function stopLeaseTimer(){if(leaseTimer!==null){clearInterval(leaseTimer);leaseTimer=null;}}startLeaseTimer();window.addEventListener("pagehide",stopLeaseTimer);window.addEventListener("pageshow",function(e){if(e&&e.persisted)startLeaseTimer();});
 if (typeof initRtFilterAndKeys === "function") initRtFilterAndKeys();
 if (typeof wireRtDigestExport === "function") wireRtDigestExport();
 updateRtSyncBadge();

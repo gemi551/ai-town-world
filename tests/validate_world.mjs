@@ -284,6 +284,7 @@ const SNAP_NODES = new Set(["n_plaza","n_bridge","n_ford","n_pump","n_gen","n_gr
 const SNAP_CHARS = new Set(["c_chen","c_lin","c_su","c_ye","c_zhou"]);
 const SNAP_ACTIONS = new Set(["move","fetch_water","drop_note","pledge_iou","whisper","refute"]);
 const SNAP_RUMOR_KINDS = new Set(["whisper","post","refute"]);
+const SNAP_ROUTINES = new Set(["巡查","闲逛","守桥","休战"]);
 
 function isSafeSnapText(s) {
   return typeof s === "string" && !/[\x00-\x1f\x7f<>]/.test(s) && [...s].length <= 15;
@@ -332,6 +333,16 @@ export function validateSnapshot(r) {
       if (!rm || !isSafeSnapText(rm.summary) || !rm.summary.trim()) errors.push("unsafe or >15-char rumor summary");
     }
   }
+  if (r.routines != null) {
+    if (typeof r.routines !== "object" || Array.isArray(r.routines)) errors.push("routines must be an object");
+    else for (const [cid, rv] of Object.entries(r.routines)) {
+      if (!SNAP_CHARS.has(cid)) errors.push(`unknown routine char_id: ${cid}`);
+      if (!rv || typeof rv !== "object" || !SNAP_ROUTINES.has(rv.label)) errors.push(`invalid routine label at ${cid}`);
+      if (rv && rv.target_node_id != null && rv.target_node_id !== "" && !SNAP_NODES.has(rv.target_node_id)) {
+        errors.push(`unknown routine target_node_id at ${cid}`);
+      }
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -347,6 +358,7 @@ function runSnapshotTests() {
     plan_steps: [{ action: "move", target_node_id: "n_bridge", note: "先过桥" }],
     frictions: [{ from: "c_chen", to: "c_lin" }],
     rumors: [{ author_id: "c_ye", kind: "whisper", summary: "桥头有人影" }],
+    routines: { c_chen: { label: "守桥", target_node_id: "n_bridge" } },
   };
   assert.equal(validateSnapshot(valid).ok, true, "expected valid v1 snapshot to pass");
   console.log("PASS [snap pos] valid v1 snapshot (with frictions + rumors)");
@@ -362,6 +374,9 @@ function runSnapshotTests() {
     ["html injection string", { ...valid, signposts: { n_plaza: "<img src=x>" } }],
     [">15 char string", { ...valid, rumors: [{ author_id: "c_ye", kind: "post", summary: "一二三四五六七八九十一二三四五六" }] }],
     [">4 plan steps", { ...valid, plan_steps: [1, 2, 3, 4, 5].map(() => ({ action: "move", target_node_id: "n_plaza", note: "" })) }],
+    ["invalid routine label", { ...valid, routines: { c_chen: { label: "偷渡" } } }],
+    ["unknown routine char_id", { ...valid, routines: { c_ghost: { label: "巡查" } } }],
+    ["unknown routine target_node_id", { ...valid, routines: { c_chen: { label: "守桥", target_node_id: "n_moon" } } }],
   ];
   for (const [name, sample] of negCases) {
     const res = validateSnapshot(sample);

@@ -304,6 +304,12 @@ var cid = en.actor_a || en.char_id || "c_chen";
 bubbleByChar[cid] = { text:txt, cls:"cbubble friction" };
 rumorMetaByChar[cid] = { type:"encounter", summary:txt, author_id:cid, source_id:en.actor_b || cid, distortion:0, seq:en.seq || lastLogSeq, ttl_min:30, kind:"whisper" };
 });
+(worldData.characters || []).forEach(function(ch){
+if (!ch || !ch.custom_routine || bubbleByChar[ch.char_id]) return;
+var rl = String(ch.custom_routine.label || "").slice(0, 8);
+var rn = ch.custom_routine.target_node_id ? ("·" + nodeZh(ch.custom_routine.target_node_id)) : "";
+if (rl) bubbleByChar[ch.char_id] = { text: (rl + rn).slice(0, 15), cls: "cbubble routine" };
+});
 applyBubbleAcoustics(bubbleByChar);
 if (t3d.relGroup && typeof THREE !== "undefined") {
 while (t3d.relGroup.children.length) t3d.relGroup.remove(t3d.relGroup.children[0]);
@@ -324,8 +330,9 @@ ln.userData = { a:a, b:b }; t3d.relGroup.add(ln);
 (worldData.encounters || []).forEach(function(en){ if (en.actor_a && en.actor_b) addRel(en.actor_a, en.actor_b, 0x39c5cf); });
 updateRelLineFocus();
 }
-var intentCh = (worldData.characters || []).find(function(c){ return c.target_node_id && c.target_node_id !== c.current_node; });
-if (intentCh) showIntentPreview(intentCh.char_id, intentCh.target_node_id, 600);
+var rtCh = (worldData.characters || []).find(function(c){ return c.custom_routine && c.custom_routine.target_node_id && c.custom_routine.target_node_id !== c.current_node; });
+var intentCh = rtCh || (worldData.characters || []).find(function(c){ return c.target_node_id && c.target_node_id !== c.current_node; });
+if (intentCh) showIntentPreview(intentCh.char_id, (rtCh ? rtCh.custom_routine.target_node_id : intentCh.target_node_id), rtCh ? 60000 : 600);
 }
 function updateRelLineFocus(){
 if (t3d.relGroup) {

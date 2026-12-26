@@ -109,6 +109,8 @@ t3d.scene = scene; t3d.camera = camera; t3d.renderer = renderer; t3d.riverMesh =
 t3d.sunLight = sun; t3d.hemiLight = hemi; t3d.winMat = winMat;
 t3d.hitNodes = hitNodes; t3d.raycaster = new THREE.Raycaster(); t3d.ready = true;
 applyPalette(curPalette);
+if (typeof initWeatherFX === "function") initWeatherFX(t3d);
+if (typeof applyWeatherPreset === "function") applyWeatherPreset(typeof curWeatherPreset !== "undefined" ? curWeatherPreset : "晴晨", t3d);
 function endPointer(e){
 delete activePointers[e.pointerId];
 try { if (wrap.hasPointerCapture && wrap.hasPointerCapture(e.pointerId)) wrap.releasePointerCapture(e.pointerId); } catch(err){}

@@ -27,6 +27,9 @@ export function buildPineTree(THREE, seed = 1, scale = 1.0) {
   const group = new THREE.Group();
   group.name = `pine_tree_${seed}`;
 
+  const geos = [];
+  const mats = [];
+
   const tiers = rng() > 0.35 ? 5 : 4;
   const trunkH = 1.35 + rng() * 0.35;
   const barkMat = new THREE.MeshStandardMaterial({
@@ -34,6 +37,7 @@ export function buildPineTree(THREE, seed = 1, scale = 1.0) {
     roughness: 0.92,
     metalness: 0.02,
   });
+  mats.push(barkMat);
 
   const cDark = new THREE.Color(PALETTE.pineDark ?? '#2f4f33');
   const cMid = new THREE.Color(PALETTE.pineMid ?? '#3d5c3a');
@@ -45,7 +49,9 @@ export function buildPineTree(THREE, seed = 1, scale = 1.0) {
   pivot.rotation.set((rng() - 0.5) * 0.09, rng() * Math.PI * 2, (rng() - 0.5) * 0.09);
   group.add(pivot);
 
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.21, trunkH, 7), barkMat);
+  const trunkGeo = new THREE.CylinderGeometry(0.11, 0.21, trunkH, 7);
+  geos.push(trunkGeo);
+  const trunk = new THREE.Mesh(trunkGeo, barkMat);
   trunk.position.y = trunkH * 0.5 - 0.02;
   trunk.castShadow = trunk.receiveShadow = true;
   pivot.add(trunk);
@@ -70,7 +76,10 @@ export function buildPineTree(THREE, seed = 1, scale = 1.0) {
       metalness: 0.01,
       flatShading: true,
     });
-    const mesh = new THREE.Mesh(makeScallopedTier(THREE, topR, botR, tierH, lobes, lobes * 3, rng), mat);
+    mats.push(mat);
+    const tierGeo = makeScallopedTier(THREE, topR, botR, tierH, lobes, lobes * 3, rng);
+    geos.push(tierGeo);
+    const mesh = new THREE.Mesh(tierGeo, mat);
     mesh.position.set((rng() - 0.5) * 0.05 * (1 - f), curY + tierH * 0.5, (rng() - 0.5) * 0.05 * (1 - f));
     mesh.rotation.y = rng() * Math.PI * 2;
     mesh.castShadow = mesh.receiveShadow = true;
@@ -78,6 +87,16 @@ export function buildPineTree(THREE, seed = 1, scale = 1.0) {
     curY += tierH * 0.56;
   }
 
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
+    for (let i = 0; i < mats.length; i++) mats[i].dispose?.();
+  };
+
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   group.scale.setScalar(scale);
   return group;
 }
@@ -118,7 +137,10 @@ export function scatterPines(THREE, scene, count = 28, seed = 707) {
 
   if (scene?.add) scene.add(group);
 
+  let disposed = false;
   const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     if (scene?.remove) scene.remove(group);
     const geos = new Set(), mats = new Set();
     group.traverse((o) => {
@@ -128,9 +150,11 @@ export function scatterPines(THREE, scene, count = 28, seed = 707) {
         else mats.add(o.material);
       }
     });
-    geos.forEach((g) => g.dispose());
-    mats.forEach((m) => m.dispose());
+    geos.forEach((g) => g.dispose?.());
+    mats.forEach((m) => m.dispose?.());
   };
 
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
   return { group, dispose };
 }

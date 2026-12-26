@@ -88,6 +88,17 @@
   - 在 Cloudflare Dashboard（`ai-town-kanban` → Settings → Variables and Secrets）设置 **`MCP_API_KEY`**。
   - 密钥就绪后执行一轮**鉴权写入验证（authenticated write pass）**。
 
+### 阶段里程碑压缩表（第 26→19 轮）
+
+| 轮次 | 核心工程成果 | 关键指标 / 状态 |
+| --- | --- | --- |
+| `26–25` | 松树 `InstancedMesh`、月晕/云朵羽化、第四期扩建（13 → 15 栋）、`?node=` 3D 聚焦 | `drawCalls` `1886 / 2137` |
+| `24–23` | 屋顶/山墙/门廊/墙体/底座/烟囱静态几何合批、果园/码头 `InstancedMesh` 道具桶、每日简报跳转、`roundtable` 作用域与反引号修复 | `1386 / 1330`，`1493` Mesh |
+| `22` | 第五期扩建（15 → 17 栋 / 22 节点）、路灯与木桥合批、`roundtable/app.js` 展示映射收尾 | `1168 / 1273`，`1243` Mesh |
+| `21` | 萤火虫/烟囱火星/飞蛾 `InstancedMesh`、发电机与公告牌合批、6 件外环微景观、简报中文名映射、正文反引号跳过 | `1141 / 1229`，`InstancedMesh: 20` |
+| `20` | 5 个植被/地表微件 `InstancedMesh` 合批、圆木桶桶位与 5 只木桶、`M` 键开关小地图、摘要词边界截断 | **晴昼 `1097` / 黄昏 `1184` 双 `< 1200`**，`InstancedMesh: 28` |
+| `19`（本轮待验收） | 水面/微粒 6 件套 `InstancedMesh` 合批、4 组路口路牌、双面板 `aria-controls`、简报 `Escape` 收起回焦、摘要奇数反引号自动闭合 | 待验收 |
+
 ## 7. 认证与 MCP（OAuth 2.1 DCR）
 
 - **MCP 端点**：`https://roundtable.valege.cc.cd/mcp`（动态工具数见 Cycle 2 Live QA：`mcp_enabled_tools: 16`）

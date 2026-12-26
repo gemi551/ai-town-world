@@ -144,7 +144,7 @@ function mount(){
 var d=R&&R.document;if(!d||!d.body||!d.createElement)return null;
 addCss(d);var ex=d.getElementById?.(RID);if(ex)return ex;
 var w=d.createElement("div");w.id=RID;w.setAttribute("data-minimap","root");w.setAttribute("data-open",open?"true":"false");
-var p=d.createElement("div");p.className="mm-p";p.hidden=!open;p.setAttribute("data-minimap","panel");p.setAttribute("role","region");p.setAttribute("aria-label","小地图");
+var p=d.createElement("div");p.id="mm-panel";p.className="mm-p";p.hidden=!open;p.setAttribute("data-minimap","panel");p.setAttribute("role","region");p.setAttribute("aria-label","小地图");
 var h=d.createElement("div");h.className="mm-h";
 var c=d.createElement("span");c.textContent="0 节点";
 var x=d.createElement("button");x.type="button";x.className="mm-x";x.setAttribute("aria-label","关闭小地图");x.textContent="×";x.addEventListener?.("click",function(){toggle(false,true);});
@@ -152,7 +152,7 @@ h.appendChild(c);h.appendChild(x);
 var s=sv(d,"svg",{class:"mm-s",viewBox:"0 0 "+W+" "+H,width:W,height:H,role:"img"});
 var l=d.createElement("div");l.className="mm-l";
 p.appendChild(h);p.appendChild(s);p.appendChild(l);
-var t=d.createElement("button");t.type="button";t.className="mm-t";t.setAttribute("data-minimap","toggle");t.setAttribute("aria-expanded",open?"true":"false");t.textContent="地图 / 跳转";t.title="地图 / 跳转 (M)";t.addEventListener?.("click",function(){toggle();});
+var t=d.createElement("button");t.type="button";t.className="mm-t";t.setAttribute("data-minimap","toggle");t.setAttribute("aria-controls","mm-panel");t.setAttribute("aria-expanded",open?"true":"false");t.textContent="地图 / 跳转";t.title="地图 / 跳转 (M)";t.addEventListener?.("click",function(){toggle();});
 w.appendChild(p);w.appendChild(t);d.body.appendChild(w);
 ui={w:w,p:p,s:s,l:l,c:c,t:t};
 if(bD!==d&&typeof d.addEventListener==="function"){bD=d;d.addEventListener("keydown",onKey);}

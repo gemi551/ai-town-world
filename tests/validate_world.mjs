@@ -354,6 +354,15 @@ export function validateSnapshot(r) {
       if (ev.broadcast != null && !isSafeSnapText(ev.broadcast)) errors.push("unsafe or >15-char custom_event.broadcast");
     }
   }
+  if (r.obsessions != null) {
+    if (typeof r.obsessions !== "object" || Array.isArray(r.obsessions)) errors.push("obsessions must be an object");
+    else for (const [cid, val] of Object.entries(r.obsessions)) {
+      if (!SNAP_CHARS.has(cid)) errors.push(`unknown obsession char_id: ${cid}`);
+      if (typeof val !== "string" || /[\x00-\x1f\x7f<>]/.test(val) || !val.trim() || [...val].length > 14) {
+        errors.push(`unsafe or >14-char obsession at ${cid}`);
+      }
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -371,6 +380,7 @@ function runSnapshotTests() {
     rumors: [{ author_id: "c_ye", kind: "whisper", summary: "桥头有人影" }],
     routines: { c_chen: { label: "守桥", target_node_id: "n_bridge" } },
     custom_event: { id: "r_custom", title: "临时封桥演练", target_node_id: "n_bridge", flood: true, broadcast: "桥面检修绕行" },
+    obsessions: { c_chen: "今夜守住水泵闸门" },
   };
   assert.equal(validateSnapshot(valid).ok, true, "expected valid v1 snapshot to pass");
   console.log("PASS [snap pos] valid v1 snapshot (with frictions + rumors)");
@@ -391,6 +401,8 @@ function runSnapshotTests() {
     ["unknown routine target_node_id", { ...valid, routines: { c_chen: { label: "守桥", target_node_id: "n_moon" } } }],
     ["custom_event broadcast > 15 chars", { ...valid, custom_event: { id: "r_custom", title: "演练", target_node_id: "n_bridge", flood: false, broadcast: "一二三四五六七八九十一二三四五六" } }],
     ["custom_event unknown target_node_id", { ...valid, custom_event: { id: "r_custom", title: "演练", target_node_id: "n_void", flood: false, broadcast: "绕行" } }],
+    ["obsession > 14 chars", { ...valid, obsessions: { c_chen: "一二三四五六七八九十一二三四五" } }],
+    ["unknown obsession char_id", { ...valid, obsessions: { c_ghost: "守桥" } }],
   ];
   for (const [name, sample] of negCases) {
     const res = validateSnapshot(sample);

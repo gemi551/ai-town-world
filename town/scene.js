@@ -310,6 +310,10 @@ var rl = String(ch.custom_routine.label || "").slice(0, 8);
 var rn = ch.custom_routine.target_node_id ? ("·" + nodeZh(ch.custom_routine.target_node_id)) : "";
 if (rl) bubbleByChar[ch.char_id] = { text: (rl + rn).slice(0, 15), cls: "cbubble routine" };
 });
+(worldData.characters || []).forEach(function(ch){
+if (!ch || !ch.custom_obsession || !ch.obsession || bubbleByChar[ch.char_id]) return;
+bubbleByChar[ch.char_id] = { text: String(ch.obsession).slice(0, 14), cls: "cbubble routine" };
+});
 applyBubbleAcoustics(bubbleByChar);
 if (typeof syncRelLines === "function") syncRelLines();
 var rtCh = (worldData.characters || []).find(function(c){ return c.custom_routine && c.custom_routine.target_node_id && c.custom_routine.target_node_id !== c.current_node; });

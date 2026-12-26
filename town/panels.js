@@ -4,12 +4,13 @@ var customFrictions = [];
 var customRumors = [];
 var customRoutines = {};
 var customEvent = null;
-var followCardTab = "info";
+var customObsessions = {};
 function getCustomFrictions() { return customFrictions.slice(); }
 function getCustomRumors() { return customRumors.slice(); }
 function getCustomRoutines() { return Object.assign({}, customRoutines); }
 function getCustomEvent() { return customEvent ? Object.assign({}, customEvent) : null; }
-function setCustomSandboxState(frictions, rumors, routines, evCard) {
+function getCustomObsessions() { return Object.assign({}, customObsessions); }
+function setCustomSandboxState(frictions, rumors, routines, evCard, obsessions) {
 customFrictions = (frictions || []).map(function (e) { return { from: e.from, to: e.to }; });
 customRumors = (rumors || []).map(function (r, i) {
 return { id: "cr-imp-" + Date.now() + "-" + i, author_id: r.author_id, kind: r.kind, summary: r.summary };
@@ -27,6 +28,13 @@ var tf = evCard && Number.isInteger(Number(evCard.trigger_frame)) ? Math.max(0, 
 customEvent = (evCard && typeof evCard === "object" && evCard.id === "r_custom")
 ? { id: "r_custom", title: String(evCard.title || "").slice(0, 15), target_node_id: String(evCard.target_node_id || "n_plaza"), flood: !!evCard.flood, broadcast: String(evCard.broadcast || "").slice(0, 15), trigger_frame: tf }
 : null;
+customObsessions = {};
+if (obsessions && typeof obsessions === "object") {
+Object.keys(obsessions).forEach(function (cid) {
+var s = String(obsessions[cid] == null ? "" : obsessions[cid]).replace(/[\x00-\x1f\x7f<>\r\n\t]+/g, " ").replace(/char_secrets?/gi, "").trim();
+if (ALLOWED_CHARS.indexOf(cid) >= 0 && s && Array.from(s).length <= 14) customObsessions[cid] = s;
+});
+}
 }
 function applySandboxOverlays(data) {
 if (!data || typeof data !== "object") return;
@@ -39,6 +47,9 @@ if (rt.target_node_id) ch.target_node_id = rt.target_node_id;
 } else {
 delete ch.custom_routine;
 }
+if (typeof ch._baseObsession !== "string") ch._baseObsession = String(ch.obsession || "");
+if (customObsessions[ch.char_id]) { ch.obsession = customObsessions[ch.char_id]; ch.custom_obsession = true; }
+else { ch.obsession = ch._baseObsession; delete ch.custom_obsession; }
 });
 customFrictions.forEach(function (e) {
 var ch = data.characters.find(function (x) { return x.char_id === e.from; });
@@ -150,6 +161,22 @@ else { applySandboxOverlays(worldData); if (typeof syncTown3D === "function") sy
 renderSandboxEdPanel();
 return true;
 }
+function setCustomObsession(cid, raw) {
+if (ALLOWED_CHARS.indexOf(cid) < 0) return { ok: false, error: "未知居民" };
+var s = String(raw == null ? "" : raw).replace(/[\x00-\x1f\x7f<>\r\n\t]+/g, " ").replace(/char_secrets?/gi, "").trim();
+if (!s || Array.from(s).length > 14) return { ok: false, error: "执念须为 1–14 字纯文本" };
+customObsessions[cid] = s;
+if (worldData) { applySandboxOverlays(worldData); if (typeof renderFollowCard === "function") renderFollowCard(); if (typeof syncTown3D === "function") syncTown3D(); }
+renderSandboxEdPanel();
+return { ok: true };
+}
+function clearCustomObsession(cid) {
+if (!customObsessions[cid]) return false;
+delete customObsessions[cid];
+if (worldData) { applySandboxOverlays(worldData); if (typeof renderFollowCard === "function") renderFollowCard(); if (typeof syncTown3D === "function") syncTown3D(); }
+renderSandboxEdPanel();
+return true;
+}
 function renderSandboxEdPanel() {
 var fl = $p("ed-fric-list"), rl = $p("ed-rum-list"), rtl = $p("ed-rt-list");
 if (fl) fl.innerHTML = customFrictions.length
@@ -184,6 +211,13 @@ var tf = typeof customEvent.trigger_frame === "number" ? customEvent.trigger_fra
 var waitTag = (typeof demoMode !== "undefined" && demoMode && typeof demoIdx === "number" && demoIdx < tf) ? ("待帧 " + tf + " 触发") : "生效中";
 evSt.textContent = waitTag + "：" + customEvent.title + " @ " + nodeZh(customEvent.target_node_id) + " (帧" + tf + ")" + (customEvent.flood ? " · 涨水" : "") + (customEvent.broadcast ? (" · " + customEvent.broadcast) : "");
 } else evSt.textContent = "当前无自定义事件卡";
+}
+var ol = $p("ed-obs-list");
+if (ol) {
+var oks = Object.keys(customObsessions);
+ol.innerHTML = oks.length ? oks.map(function (cid) {
+return '<li class="signpost-row"><span>' + esc(charName(cid)) + '：' + esc(customObsessions[cid]) + '</span><button type="button" class="signpost-rm" data-rm-obs="' + esc(cid) + '" aria-label="恢复执念">恢复</button></li>';
+}).join("") : '<li class="sub-empty">暂无自定义执念覆盖</li>';
 }
 }
 function wireSandboxEd() {
@@ -220,6 +254,19 @@ say(r.ok ? ("已应用事件卡 r_custom（帧" + tf + "，零请求）") : r.er
 if (evCl) evCl.addEventListener("click", function () {
 clearCustomEvent();
 say("已清除自定义事件卡 r_custom", false);
+});
+var obAp = $p("ed-obs-apply"), obCl = $p("ed-obs-clear"), obLs = $p("ed-obs-list"), obCh = $p("ed-obs-char"), obTx = $p("ed-obs-text");
+if (obAp && obCh && obTx) obAp.addEventListener("click", function () {
+var r = setCustomObsession(obCh.value, obTx.value);
+if (r.ok) obTx.value = "";
+say(r.ok ? ("已覆盖 " + charName(obCh.value) + " 执念（零请求）") : r.error, !r.ok);
+});
+if (obCl && obCh) obCl.addEventListener("click", function () {
+if (clearCustomObsession(obCh.value)) say("已恢复 " + charName(obCh.value) + " 默认执念", false);
+});
+if (obLs) obLs.addEventListener("click", function (ev) {
+var b = ev.target.closest("[data-rm-obs]");
+if (b && clearCustomObsession(b.getAttribute("data-rm-obs"))) say("已恢复默认执念", false);
 });
 renderSandboxEdPanel();
 }
@@ -262,41 +309,6 @@ vb.innerHTML = '<strong>违章公示（violations · ' + vs.length + '）</stron
 return '<div class="sub-item overdue">' + esc(v.rule_id || "R?") + ' · ' + esc(charName(v.char_id || v.actor_id)) + ' @ ' + esc(nodeZh(v.node_id)) + (v.reason ? '：' + esc(v.reason) : '') + '</div>';
 }).join("") : '<span class="sub-empty">暂无违章公示记录</span>');
 }
-}
-function renderFollowCard() {
-var fc = $p("follow-card");
-if (!followCharId || !worldData) { if (fc) fc.classList.remove("show"); if (typeof updateRelLineFocus === "function") updateRelLineFocus(); return; }
-if (typeof updateRelLineFocus === "function") updateRelLineFocus();
-var c = (worldData.characters || []).find(function (x) { return x.char_id === followCharId; });
-if (!c) { fc.classList.remove("show"); return; }
-var vio = getViolationsByTarget().byChar[c.char_id] || 0, cn = c.current_node || c.home_node;
-function fLink(id) { return '<button type="button" class="fc-link" data-follow-char="' + esc(id) + '">' + esc(charName(id)) + '</button>'; }
-var fr = c.friction_with ? (fLink(c.friction_with) + ' <span class="raw-id">' + esc(c.friction_with) + '</span>') : "无";
-var rtBadge = c.custom_routine ? ('<span class="v-badge" style="background:rgba(88,166,255,.2);color:#a5d6ff;border-color:rgba(88,166,255,.45);">' + esc(c.custom_routine.label) + '</span>') : "";
-var tabs = '<div class="fc-tabs" role="tablist"><button type="button" class="fc-tab' + (followCardTab === "info" ? " active" : "") + '" data-fc-tab="info" role="tab" aria-selected="' + (followCardTab === "info") + '">概览</button><button type="button" class="fc-tab' + (followCardTab === "rel" ? " active" : "") + '" data-fc-tab="rel" role="tab" aria-selected="' + (followCardTab === "rel") + '">关系视角</button></div>';
-var body = "";
-if (followCardTab === "rel") {
-var rivals = [];
-if (c.friction_with) rivals.push(fLink(c.friction_with));
-(worldData.characters || []).forEach(function (o) { if (o.char_id !== c.char_id && o.friction_with === c.char_id && o.char_id !== c.friction_with) rivals.push(fLink(o.char_id) + '<span class="raw-id">(对方)</span>'); });
-var cEdges = customFrictions.filter(function (e) { return e.from === c.char_id || e.to === c.char_id; }).map(function (e) { return fLink(e.from === c.char_id ? e.to : e.from); });
-var encs = (Array.isArray(worldData.encounters) ? worldData.encounters : []).filter(function (e) { return Array.isArray(e.participants) ? e.participants.indexOf(c.char_id) >= 0 : (e.actor_a === c.char_id || e.actor_b === c.char_id); }).slice(0, 3);
-var encHtml = encs.length ? encs.map(function (e) {
-var ps = Array.isArray(e.participants) ? e.participants : [e.actor_a, e.actor_b];
-var others = ps.filter(function (id) { return id && id !== c.char_id; }).map(fLink).join("/");
-return '<div class="fc-rel-row">' + (others || "未知") + ' @ ' + esc(nodeZh(e.node_id)) + '</div>';
-}).join("") : '<span class="sub-empty">暂无照面</span>';
-var ios = (Array.isArray(worldData.ious) ? worldData.ious : []).filter(function (x) { return x.debtor_id === c.char_id || x.creditor_id === c.char_id; }).slice(0, 3);
-var ioHtml = ios.length ? ios.map(function (x) {
-var dir = x.debtor_id === c.char_id ? ("欠 " + fLink(x.creditor_id)) : ("应收 " + fLink(x.debtor_id));
-return '<div class="fc-rel-row">' + dir + ' ' + esc(x.amount) + ' ' + esc(x.resource_key || "") + '</div>';
-}).join("") : '<span class="sub-empty">暂无欠条</span>';
-body = '<div class="fc-rel"><div><span class="raw-id">摩擦对手：</span>' + (rivals.length ? rivals.join("、") : "无") + '</div><div><span class="raw-id">沙盒冲突边：</span>' + (cEdges.length ? cEdges.join("、") : "无") + '</div><div style="margin-top:3px;"><span class="raw-id">近期照面：</span>' + encHtml + '</div><div style="margin-top:3px;"><span class="raw-id">关联欠条：</span>' + ioHtml + '</div></div>';
-} else {
-body = '<div style="color:var(--muted);">职责：' + esc(charRoleZh(c.char_id, c.role)) + '</div><div style="color:var(--muted);">节点：' + esc(nodeZh(cn)) + ' · ' + esc(STATE_ZH[c.state] || c.state) + '</div><div>标志物：' + esc(c.prop) + '</div><div>执念：' + esc(c.obsession) + '</div><div>摩擦：' + fr + '</div>';
-}
-fc.classList.add("show");
-fc.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px;"><strong style="font-size:12px;"><span class="dot" style="display:inline-block;margin-right:5px;background:' + esc(c.badge_color) + ';box-shadow:none;"></span>' + esc(charName(c.char_id)) + ' <span class="raw-id">' + esc(c.char_id) + '</span>' + (vio > 0 ? '<span class="v-badge">违章 ' + vio + '</span>' : '') + rtBadge + '</strong><button type="button" class="pill" data-action="unfollow" style="padding:1px 7px;font-size:10px;">退出跟随</button></div>' + tabs + body;
 }
 function renderTicker() {
 var el = $p("ticker-body"), tb = $p("timeline-toggle"), tu = $p("timeline-list");

@@ -128,14 +128,7 @@ function openQuickBar(mode, targetId, trig){
 }
 
 document.getElementById("cors-close-btn").addEventListener("click", function(){ showCorsBanner(false); });
-document.getElementById("follow-card").addEventListener("click", function(ev){
-  if (ev.target.closest('[data-action="unfollow"]')) { setFollow(null); return; }
-  var tabBtn = ev.target.closest("[data-fc-tab]");
-  if (tabBtn) { followCardTab = tabBtn.getAttribute("data-fc-tab") || "info"; renderFollowCard(); return; }
-  var fBtn = ev.target.closest("[data-follow-char]");
-  if (fBtn) { setFollow(fBtn.getAttribute("data-follow-char")); return; }
-  if (followCharId && !ev.target.closest("button")) openQuickBar("char", followCharId, ev.currentTarget);
-});
+if (typeof wireFollowCard === "function") wireFollowCard();
 document.getElementById("t-fallback").addEventListener("click", function(ev){ var btn = ev.target.closest("[data-node-id]"); if (btn) selectNode(btn.getAttribute("data-node-id")); });
 document.getElementById("t-retry-3d").addEventListener("click", function(){
   var btn = document.getElementById("t-retry-3d"); btn.disabled = true; btn.textContent = "加载中...";
@@ -281,10 +274,10 @@ if (demoSpeedSel) demoSpeedSel.addEventListener("change", function(){
 var demoBranchBtn = document.getElementById("demo-branch-btn");
 if (demoBranchBtn) demoBranchBtn.addEventListener("click", function(){ if (typeof exportBranchSnapshot === "function") exportBranchSnapshot(); });
 function resetRehearsalState(){
-  if (typeof setCustomSandboxState === "function") setCustomSandboxState([], [], {}, null);
+  if (typeof setCustomSandboxState === "function") setCustomSandboxState([], [], {}, null, {});
   if (typeof cancelPlan === "function") cancelPlan();
   if (typeof getSignposts === "function" && typeof removeSignpost === "function") Object.keys(getSignposts()).forEach(function(n){ removeSignpost(n); });
-  ["ed-ev-title","ed-ev-bc"].forEach(function(id){ var e = document.getElementById(id); if (e) e.value = ""; });
+  ["ed-ev-title","ed-ev-bc","ed-obs-text"].forEach(function(id){ var e = document.getElementById(id); if (e) e.value = ""; });
   var fi = document.getElementById("ed-ev-flood"), fr = document.getElementById("ed-ev-frame");
   if (fi) fi.checked = false; if (fr) fr.value = "2";
   stopDemoPlay();

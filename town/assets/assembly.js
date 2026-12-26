@@ -30,6 +30,7 @@ import { createCharRig } from './char_rig.js';
 import { createIdleSway } from './idle_sway.js';
 import { createTreeSway } from './tree_sway.js';
 import { buildFloodRain } from './flood_rain.js';
+import { buildFireflies } from './fireflies.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -241,6 +242,9 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   const rain = safeCall(buildFloodRain, THREE, scene);
   if (rain) disposables.push(rain);
 
+  const fireflies = safeCall(buildFireflies, THREE, scene);
+  if (fireflies) disposables.push(fireflies);
+
   const bushes = safeCall(pick(bushMod, ['scatterBushes']), THREE, scene, 26, 505);
   if (bushes) disposables.push(bushes);
 
@@ -294,6 +298,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     idleSway?.update?.(t);
     treeSway?.update?.(t);
     rain?.update?.(t);
+    fireflies?.update?.(t);
   };
 
   let infraOk = true;
@@ -304,6 +309,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     ripples?.setMode?.(mode);
     treeSway?.setMode?.(mode);
     rain?.setMode?.(mode);
+    fireflies?.setMode?.(mode);
   };
 
   const setRiverLevel = (level = 0) => {
@@ -351,5 +357,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, idleSway, treeSway, rain, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, idleSway, treeSway, rain, fireflies, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

@@ -66,7 +66,7 @@ function applyReadonlyGuard(){
   var btns = document.querySelectorAll(".write-btn");
   for (var i = 0; i < btns.length; i++) {
     btns[i].disabled = isReadonly;
-    if (isReadonly) btns[i].setAttribute("title", "只读观察模式：需先在 Worker Secrets 设置 MCP_API_KEY");
+    if (isReadonly) btns[i].setAttribute("title", "自由漫游 · 晨光小镇本地沙盒模式（远端写入暂未开启）");
     else btns[i].removeAttribute("title");
   }
 }
@@ -158,7 +158,7 @@ async function apiPost(path, body, toastId, okLabel, btn){
     return null;
   }
   if (authConfigured === false) {
-    setToast(toastId, "只读观察模式：请先配置 MCP_API_KEY", true);
+    setToast(toastId, "自由漫游 · 晨光小镇本地沙盒模式（远端写入暂未开启）", false);
     return null;
   }
   var payload = Object.assign({}, body || {});

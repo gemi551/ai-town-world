@@ -594,3 +594,40 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .rt3d-name.is-speaking { box-shadow: 0 0 10px rgba(255, 205, 110, 0.8); }
 .rt3d-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 3px; }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* #T66-10: Reply quote preview & jump highlight */
+.rt-reply-preview {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 6px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border-left: 2.5px solid var(--accent);
+  background: rgba(139, 155, 180, 0.11);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.rt-reply-preview:hover,
+.rt-reply-preview:focus-visible {
+  background: rgba(88, 166, 255, 0.16);
+  color: var(--text);
+  border-left-color: var(--cyan);
+}
+.bubble-row.rt-reply-highlight .bubble,
+.bubble.rt-reply-highlight {
+  box-shadow: 0 0 0 1.5px rgba(57, 197, 207, 0.55);
+  background-color: rgba(57, 197, 207, 0.12);
+  transition: box-shadow 0.35s ease, background-color 0.35s ease;
+}
+@media (max-width: 720px) {
+  .rt-reply-preview {
+    padding: 3px 8px;
+    font-size: 10.5px;
+    margin-bottom: 5px;
+  }
+}

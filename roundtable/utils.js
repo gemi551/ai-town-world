@@ -263,9 +263,12 @@ function formatTownTokensMd(raw) {
 function labelTownTokensText(raw) {
   var text = String(raw == null ? "" : raw);
   if (!RT_TOWN_TOKEN_RE) rtRebuildTownTokenRe();
-  return text.replace(RT_TOWN_TOKEN_RE, function(tok) {
-    return RT_TOWN_NODES[tok] || RT_TOWN_CHARS[tok] || tok;
-  });
+  return text.split(/(`[^`]*`)/g).map(function(seg, i) {
+    if (i % 2 === 1) return seg;
+    return seg.replace(RT_TOWN_TOKEN_RE, function(tok) {
+      return RT_TOWN_NODES[tok] || RT_TOWN_CHARS[tok] || tok;
+    });
+  }).join("");
 }
 if (typeof globalThis !== "undefined") {
   globalThis.formatTownTokensMd = formatTownTokensMd;

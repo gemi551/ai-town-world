@@ -169,7 +169,7 @@ function makeBaseWorld() {
       { node_id: "n_pump", floodable: 0, neighbors: ["n_plaza", "n_ford"] },
       { node_id: "n_gen", floodable: 0, neighbors: ["n_plaza", "n_house_b"] },
       { node_id: "n_granary", floodable: 0, neighbors: ["n_plaza", "n_house_c"] },
-      { node_id: "n_bridge", floodable: 0, neighbors: ["n_plaza", "n_mill"] },
+      { node_id: "n_bridge", floodable: 0, capacity: 1, neighbors: ["n_plaza", "n_mill"] },
       { node_id: "n_ford", floodable: 1, neighbors: ["n_pump", "n_mill"] },
       { node_id: "n_mill", floodable: 0, neighbors: ["n_bridge", "n_ford"] },
       { node_id: "n_house_a", floodable: 0, neighbors: ["n_plaza"] },
@@ -190,6 +190,17 @@ function makeBaseWorld() {
     rumors: [{ id: "r1", summary: "水泵夜里异响" }],
     encounters: [{ id: "e1", summary: "桥头争执" }],
   };
+}
+
+export function checkBridgeCapacity(nodes, characters, charId) {
+  const bridgeNode = (nodes || []).find((n) => n && n.node_id === "n_bridge");
+  const bridgeCap = bridgeNode && Number.isFinite(Number(bridgeNode.capacity)) && Number(bridgeNode.capacity) >= 1
+    ? Number(bridgeNode.capacity)
+    : 1;
+  const bridgeOcc = (characters || []).filter(
+    (c) => (c.current_node || c.home_node) === "n_bridge" && c.char_id !== charId
+  ).length;
+  return { allowed: bridgeOcc < bridgeCap, bridgeOcc, bridgeCap };
 }
 
 function runTests() {
@@ -248,6 +259,19 @@ function runTests() {
     assert.ok(res.errors.length > 0, `negative test produced empty errors[]: ${tc.name}`);
     console.log(`PASS [neg] ${tc.name} -> ${res.errors[0]}`);
   }
+
+  // n_bridge capacity=1 truth-source test
+  const bNode = base.map_nodes.find((n) => n.node_id === "n_bridge");
+  assert.equal(bNode.capacity, 1, "n_bridge capacity must be 1");
+  const capFree = checkBridgeCapacity(base.map_nodes, base.characters, "c_ye");
+  assert.equal(capFree.allowed, true, "n_bridge should allow first occupant");
+  const occupied = structuredClone(base.characters);
+  occupied[0].current_node = "n_bridge";
+  const capBlocked = checkBridgeCapacity(base.map_nodes, occupied, occupied[1].char_id);
+  assert.equal(capBlocked.allowed, false, "second occupant must be blocked when bridgeOcc >= bridgeCap");
+  assert.equal(capBlocked.bridgeOcc, 1);
+  assert.equal(capBlocked.bridgeCap, 1);
+  console.log("PASS [pos] n_bridge capacity=1 (first allowed, second blocked at 1/1)");
 
   console.log("PASS [pos] valid base world + BFS dry(10/10) + BFS flooded(9/10, unreachable=[n_ford])");
 }

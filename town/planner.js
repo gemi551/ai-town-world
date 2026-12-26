@@ -125,8 +125,10 @@ function dryRunPlan(plan, w){
       warnings.push("步骤" + (i + 1) + " 不可达(" + nodeZh(st.target_node_id) + (river >= 1 ? " 涨水封渡" : "") + ")");
     }
     if (Array.isArray(res.path) && res.path.length > 1) {
-      if (res.path.indexOf("n_bridge") >= 0 && bridgeOcc >= 2) {
-        warnings.push("步骤" + (i + 1) + " 窄木桥拥堵(当前" + bridgeOcc + "/2人)");
+      var bridgeNode = (world && Array.isArray(world.map_nodes)) ? world.map_nodes.find(function(n){ return n && n.node_id === "n_bridge"; }) : null;
+      var bridgeCap = (bridgeNode && Number.isFinite(Number(bridgeNode.capacity)) && Number(bridgeNode.capacity) >= 1) ? Number(bridgeNode.capacity) : 1;
+      if (res.path.indexOf("n_bridge") >= 0 && bridgeOcc >= bridgeCap) {
+        warnings.push("步骤" + (i + 1) + " 窄木桥已满(" + bridgeOcc + "/" + bridgeCap + "人)");
       }
       for (var k = 1; k < res.path.length; k++) nodePath.push(res.path[k]);
     } else if (st.target_node_id !== nodePath[nodePath.length - 1]) {

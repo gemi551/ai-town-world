@@ -3,6 +3,7 @@ import { createRng, fbm2 } from "./noise.js";
 import { PALETTE } from "./palette.js";
 
 const S = 256;
+const TEX_CACHE = new Map();
 
 function toHex(v, fb) {
   if (typeof v === "string" && /^#[0-9a-f]{3,8}$/i.test(v)) return v;
@@ -23,22 +24,28 @@ function rgba(r, g, b, a = 1) {
 }
 function cl(v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 function mkCanvas() {
+  if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = S; canvas.height = S;
   return { canvas, ctx: canvas.getContext("2d") };
 }
-function finish(THREE, canvas, rx = 1, ry = 1) {
+function finish(THREE, canvas, rx = 1, ry = 1, key = null) {
   const tex = new THREE.CanvasTexture(canvas);
   if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
   else if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
   if (THREE.RepeatWrapping !== undefined) { tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; }
   if (tex.repeat && typeof tex.repeat.set === "function") tex.repeat.set(rx, ry);
   tex.needsUpdate = true;
+  if (key !== null) TEX_CACHE.set(key, tex);
   return tex;
 }
 
 export function makeWoodTex(THREE, seed = 101) {
-  const { canvas, ctx } = mkCanvas();
+  const key = `wood:${seed}`;
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+  const c = mkCanvas();
+  if (!c) return null;
+  const { canvas, ctx } = c;
   const [br, bg, bb] = rgb(pal("wood", "#8c603e"));
   const rng = createRng(seed), img = ctx.createImageData(S, S), d = img.data;
   const knots = [0, 1].map(() => ({ x: 48 + rng() * 160, y: 40 + rng() * 176, r: 9 + rng() * 10 }));
@@ -55,11 +62,15 @@ export function makeWoodTex(THREE, seed = 101) {
   ctx.putImageData(img, 0, 0);
   ctx.strokeStyle = rgba(br * 0.42, bg * 0.4, bb * 0.38, 0.55); ctx.lineWidth = 2;
   for (let px = 64; px < S; px += 64) { ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, S); ctx.stroke(); }
-  return finish(THREE, canvas, 1, 1);
+  return finish(THREE, canvas, 1, 1, key);
 }
 
 export function makePlasterTex(THREE, seed = 202) {
-  const { canvas, ctx } = mkCanvas();
+  const key = `plaster:${seed}`;
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+  const c = mkCanvas();
+  if (!c) return null;
+  const { canvas, ctx } = c;
   const [br, bg, bb] = rgb(pal("plaster", pal("wall", "#dfd2bc")));
   const img = ctx.createImageData(S, S), d = img.data;
   for (let y = 0; y < S; y++) {
@@ -72,11 +83,15 @@ export function makePlasterTex(THREE, seed = 202) {
     }
   }
   ctx.putImageData(img, 0, 0);
-  return finish(THREE, canvas, 1, 1);
+  return finish(THREE, canvas, 1, 1, key);
 }
 
 export function makeStoneTex(THREE, seed = 303) {
-  const { canvas, ctx } = mkCanvas();
+  const key = `stone:${seed}`;
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+  const c = mkCanvas();
+  if (!c) return null;
+  const { canvas, ctx } = c;
   const [br, bg, bb] = rgb(pal("stone", "#8e9094"));
   const rng = createRng(seed);
   ctx.fillStyle = rgba(br * 0.56, bg * 0.55, bb * 0.53); ctx.fillRect(0, 0, S, S);
@@ -91,11 +106,15 @@ export function makeStoneTex(THREE, seed = 303) {
       x += w;
     }
   }
-  return finish(THREE, canvas, 1, 1);
+  return finish(THREE, canvas, 1, 1, key);
 }
 
 export function makeGrassTex(THREE, seed = 404) {
-  const { canvas, ctx } = mkCanvas();
+  const key = `grass:${seed}`;
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+  const c = mkCanvas();
+  if (!c) return null;
+  const { canvas, ctx } = c;
   const [br, bg, bb] = rgb(pal("grass", "#4f7a44"));
   const rng = createRng(seed), img = ctx.createImageData(S, S), d = img.data;
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
@@ -110,11 +129,15 @@ export function makeGrassTex(THREE, seed = 404) {
     ctx.strokeStyle = k % 2 ? rgba(br + 34, bg + 42, bb + 12, 0.35) : rgba(br - 18, bg - 16, bb - 10, 0.3);
     ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + (rng() - 0.5) * 5, gy - (4 + rng() * 5)); ctx.stroke();
   }
-  return finish(THREE, canvas, 2, 2);
+  return finish(THREE, canvas, 2, 2, key);
 }
 
 export function makeRoofTex(THREE, seed = 505) {
-  const { canvas, ctx } = mkCanvas();
+  const key = `roof:${seed}`;
+  if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
+  const c = mkCanvas();
+  if (!c) return null;
+  const { canvas, ctx } = c;
   const [br, bg, bb] = rgb(pal("roof", "#9e4c36"));
   const rng = createRng(seed), tw = S / 8, th = S / 10;
   ctx.fillStyle = rgba(br * 0.52, bg * 0.5, bb * 0.48); ctx.fillRect(0, 0, S, S);
@@ -129,5 +152,5 @@ export function makeRoofTex(THREE, seed = 505) {
       ctx.fillStyle = rgba(255, 228, 200, 0.12); ctx.fillRect(x + 3, y + 2, tw - 6, 2);
     }
   }
-  return finish(THREE, canvas, 1, 1);
+  return finish(THREE, canvas, 1, 1, key);
 }

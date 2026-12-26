@@ -59,8 +59,8 @@ var activePointers = {};
 var pinchStartDist = 0, pinchStartCamDist = 21.5;
 var t3d = {
   ready:false, contextLost:false, rafId:null, autoRotate:false, dragging:false, moved:false,
-  yaw:0.62, pitch:0.62, dist:23.2, tYaw:0.62, tPitch:0.62, tDist:23.2,
-  lookX:0, lookY:0.7, lookZ:1.4, px:0, py:0, dx:0, dy:0,
+  yaw:-1.80, pitch:0.68, dist:31.5, tYaw:-1.80, tPitch:0.68, tDist:31.5,
+  lookX:0, lookY:1.0, lookZ:0, px:0, py:0, dx:0, dy:0,
   scene:null, camera:null, renderer:null, riverMesh:null, genLampMat:null, sunLight:null, hemiLight:null, winMat:null,
   nodeGroups:{}, nodeLabels:{}, charGroups:{}, charLabels:{}, hitNodes:[], hitChars:[], raycaster:null, selRing:null, fpGroup:null, relGroup:null, intentGroup:null
 };

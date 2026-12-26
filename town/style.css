@@ -176,3 +176,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .snap-modal textarea{width:100%;margin-top:5px;padding:5px 7px;border-radius:6px;border:1px solid var(--border);background:#0c1411;color:var(--text);font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical;}
 @media(max-width:768px){.weather-pill{min-height:44px;min-width:44px;padding:6px 10px;}}
 @media(prefers-reduced-motion:reduce){.weather-pill,.snap-modal{transition:none !important;}}
+
+body.weather-blackout #t-sync-hud{background:rgba(12,16,38,.95);border-color:#93c5fd;color:#e0f2fe;font-weight:700;box-shadow:0 0 10px rgba(147,197,253,.35);}
+body.weather-blackout .nlabel{background:rgba(10,14,34,.94);border-color:rgba(191,219,254,.72);color:#f8fafc;box-shadow:0 0 10px rgba(15,23,42,.85),0 0 6px rgba(147,197,253,.28);}
+body.weather-blackout .nlabel.sel{border-color:#fde68a;background:rgba(56,42,10,.96);color:#fffbeb;box-shadow:0 0 14px rgba(253,230,138,.8);}

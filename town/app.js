@@ -15,6 +15,7 @@ function selectNode(nid){
 }
 function renderTownData(data){
   worldData = data;
+  if (typeof applySandboxOverlays === "function") applySandboxOverlays(worldData);
   if (typeof data.auth_configured === "boolean") { authConfigured = data.auth_configured; applyReadonlyGuard(); }
   var river = Number(data.river_level || 0), activeEv = (data.events_runtime || [])[0] || null;
   var rp = document.getElementById("t-river-hud");
@@ -243,3 +244,4 @@ var qcBtn = document.getElementById("quick-close"); if (qcBtn) qcBtn.addEventLis
 var rmcBtn = document.getElementById("rumor-close"); if (rmcBtn) rmcBtn.addEventListener("click", function(){ closeRumorProvenance(true); });
 if (typeof wireSignposts === "function") wireSignposts();
 if (typeof wireSnapshotUI === "function") wireSnapshotUI();
+if (typeof wireSandboxEd === "function") wireSandboxEd();

@@ -224,9 +224,11 @@ document.getElementById("cards-container").addEventListener("click", function(ev
     btn.textContent = "展开交锋";
     if (body) body.hidden = true;
     if (lastExpandedCardId === cid) lastExpandedCardId = null;
+    if (typeof rtHighlightTopicSeats === "function") rtHighlightTopicSeats(null, 0);
   } else {
     expandedCardIds.add(cid);
     lastExpandedCardId = cid;
+    if (typeof rtFocusTopicSeats === "function") rtFocusTopicSeats(cid);
     btn.setAttribute("aria-expanded", "true");
     btn.textContent = "收起交锋";
     if (body) body.hidden = false;
@@ -394,4 +396,86 @@ function rtEnsureThreeAndInit() {
     rt3d.fallback = false;
     rtInitThree();
   });
+}
+
+function renderSteps(stage){
+var isT=stage==="tripped",order=["claim","debate","patch","verify","done"],norm=(stage==="discussing"?"debate":stage),idx=isT?4:Math.max(0,order.indexOf(norm));
+return STEP_DEFS.map(function(s,i){var cls="step";if(isT&&i===4)cls+=" tripped";else if(i<idx)cls+=" done";else if(i===idx)cls+=" current";return '<div class="'+cls+'">'+(i+1)+'. '+((i===4&&isT)?"熔断":(i===4&&stage==="done")?"结案":s.label)+'</div>';}).join("");
+}
+
+function renderWorld(data) {
+if (!data || !data.ok) return;
+rtWorldState.riverLevel = Number(data.river_level || 0);
+var activeEv = (data.events_runtime || [])[0] || null;
+rtWorldState.spotlight = activeEv ? (activeEv.spotlight_text || activeEv.event_id) : "";
+rtSyncOrbVisual();
+var riverPill = document.getElementById("world-river-pill");
+if (riverPill) {
+riverPill.textContent = rtWorldState.riverLevel >= 1 ? "河水位 1 · 涨水" : "河水位 0 · 平稳";
+riverPill.classList.toggle("flood", rtWorldState.riverLevel >= 1);
+}
+var fordStatus = document.getElementById("world-ford-status");
+if (fordStatus) fordStatus.textContent = rtWorldState.riverLevel >= 1 ? "渡口 n_ford：临时淹没（仅经 n_bridge）" : "渡口 n_ford：畅通";
+var spotEl = document.getElementById("world-spotlight");
+if (spotEl) {
+if (activeEv) {
+spotEl.classList.add("show");
+spotEl.textContent = "焦点事件 · " + (activeEv.spotlight_text || activeEv.event_id);
+} else {
+spotEl.classList.remove("show");
+}
+}
+var rulesEl = document.getElementById("world-rules");
+if (rulesEl) {
+rulesEl.innerHTML = (data.rules || []).map(function(r) {
+return '<li class="rule-item"><span class="rule-id">' + esc(r.rule_id) + '</span><span>' + esc(r.text) + '</span></li>';
+}).join("");
+}
+var resLabel = { water: "公水 water", power: "公电 power", food: "口粮 food" };
+var resColor = { ok: "#3fb950", low: "#d29922", down: "#f85149" };
+var resEl = document.getElementById("world-resources");
+if (resEl) {
+resEl.innerHTML = (data.resources || []).map(function(r) {
+var lamp = r.infra_lamp || "ok";
+var maxRef = Math.max(50, Number(r.low_threshold || 12) * 4, Number(r.stock || 0));
+var pct = Math.max(0, Math.min(100, Math.round((Number(r.stock || 0) / maxRef) * 100)));
+return '<div class="res-item">' +
+'<div class="res-top"><span>' + esc(resLabel[r.key] || r.key) + '</span><span class="lamp ' + esc(lamp) + '">' + esc(lamp) + '</span></div>' +
+'<div class="bar-bg"><div class="bar-fill" style="width:' + pct + '%;background:' + (resColor[lamp] || "#58a6ff") + ';"></div></div>' +
+'<div class="res-meta">库存 ' + esc(r.stock) + ' · 低线 ' + esc(r.low_threshold) + ' · 产 ' + esc(r.prod_per_day) + '/日 · 耗 ' + esc(r.drain_per_res_day) + '/人日</div>' +
+'</div>';
+}).join("");
+}
+var metaSum = document.getElementById("world-meta-summary");
+if (metaSum) {
+metaSum.textContent = "活跃事件 " + (data.events_runtime || []).length + " · 待处违规 " + (data.violations || []).length + " · 未结欠条 " + (data.ious || []).length;
+}
+var countsEl = document.getElementById("world-counts");
+if (countsEl) countsEl.textContent = "足迹 " + (data.footprints || []).length;
+var fpCount = {};
+(data.footprints || []).forEach(function(fp) { fpCount[fp.node_id] = (fpCount[fp.node_id] || 0) + 1; });
+var nodesEl = document.getElementById("world-nodes");
+if (nodesEl) {
+nodesEl.innerHTML = (data.map_nodes || []).map(function(n) {
+var flooded = rtWorldState.riverLevel >= 1 && Number(n.floodable) === 1;
+var vis = String(n.visibility || "open");
+return '<div class="node-card' + (flooded ? " flooded" : "") + '">' +
+'<div class="node-top"><strong>' + esc(n.label) + '</strong><span class="vis-tag ' + esc(vis) + '">' + esc(vis) + '</span></div>' +
+'<div style="color:var(--muted);"><code>' + esc(n.node_id) + '</code> · ' + esc(n.bank) + ' · ' + esc(n.zone) + '</div>' +
+'<div style="color:var(--muted);margin-top:2px;">容量 ' + esc(n.capacity) + (flooded ? ' · <span style="color:var(--danger);font-weight:700;">已淹没</span>' : (fpCount[n.node_id] ? ' · 足迹 ' + fpCount[n.node_id] : '')) + '</div>' +
+'</div>';
+}).join("");
+}
+var charsEl = document.getElementById("world-chars");
+if (charsEl) {
+charsEl.innerHTML = (data.characters || []).map(function(c) {
+var col = c.badge_color || "#58a6ff";
+return '<div class="char-card" style="border-top-color:' + esc(col) + ';">' +
+'<div class="char-head"><span class="char-name"><span class="rt3d-dot" style="background:' + esc(col) + ';margin-right:4px;"></span>' + esc(c.char_id) + ' · ' + esc(c.role) + '</span><span class="char-state">' + esc(c.state) + '</span></div>' +
+'<div style="color:var(--muted);margin-bottom:2px;">住址：<code>' + esc(c.home_node) + '</code></div>' +
+'<div>标志物：' + esc(c.prop) + '</div>' +
+'<div>执念：' + esc(c.obsession) + '</div>' +
+'</div>';
+}).join("");
+}
 }

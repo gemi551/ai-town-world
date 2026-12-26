@@ -58,6 +58,7 @@
     if (!nonEmpty(o.text)) return { ok: false, reason: 'empty_text' };
 
     var overlayId = nextId();
+    var kind = o.kind === 'post' ? 'post' : 'whisper';
     var item = {
       id: overlayId,
       overlay_id: overlayId,
@@ -65,7 +66,7 @@
       source: SOURCE_LOCAL,
       node_id: o.node_id.trim(),
       author_id: nonEmpty(o.author) ? o.author.trim() : DEFAULT_AUTHOR,
-      kind: 'whisper',
+      kind: kind,
       text: o.text.trim(),
       summary: o.text.trim().slice(0, 18),
       status: 'active',
@@ -102,8 +103,9 @@
     var list = o.worldData && Array.isArray(o.worldData.rumors) ? o.worldData.rumors : null;
     var index = -1;
     if (list) {
-      for (var i = 0; i < list.length; i += 1) {
-        if (matchesTarget(list[i], id)) {
+      for (var i = list.length - 1; i >= 0; i -= 1) {
+        var cand = list[i];
+        if (cand && matchesTarget(cand, id) && cand.status !== 'dispelled' && cand.dispelled !== true) {
           index = i;
           break;
         }
@@ -112,8 +114,9 @@
     if (index === -1) return { ok: false, reason: 'not_found' };
 
     var overlayIndex = -1;
-    for (var j = 0; j < overlayNotes.length; j += 1) {
-      if (matchesTarget(overlayNotes[j], id)) {
+    for (var j = overlayNotes.length - 1; j >= 0; j -= 1) {
+      var ovCand = overlayNotes[j];
+      if (ovCand && matchesTarget(ovCand, id) && ovCand.status !== 'dispelled' && ovCand.dispelled !== true) {
         overlayIndex = j;
         break;
       }

@@ -32,6 +32,7 @@ import { createTreeSway } from './tree_sway.js';
 import { buildFloodRain } from './flood_rain.js';
 import { buildFireflies } from './fireflies.js';
 import { buildRiverLeaves } from './river_leaves.js';
+import { createLanternSway } from './lantern_sway.js';
 
 const pick = (m, ns) => ns.map((n) => m[n]).find((v) => typeof v === 'function') || Object.values(m).find((v) => typeof v === 'function') || null;
 const asObj = (r) => r?.group || r?.mesh || r?.root || (r?.isObject3D ? r : null);
@@ -245,6 +246,13 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
 
   const fireflies = safeCall(buildFireflies, THREE, scene);
   if (fireflies) disposables.push(fireflies);
+  const setDusk = (f) => fireflies?.setDusk?.(Boolean(f));
+  const onDusk = (e) => setDusk(e?.detail?.dusk);
+  if (typeof globalThis !== 'undefined') {
+    if (fireflies) globalThis.AiTownFireflies = fireflies;
+    if (globalThis.__aiTownDusk) setDusk(true);
+    if (typeof globalThis.addEventListener === 'function') globalThis.addEventListener('aitown:dusk', onDusk);
+  }
 
   const leaves = safeCall(buildRiverLeaves, THREE, scene);
   if (leaves) disposables.push(leaves);
@@ -275,6 +283,8 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
       if (lp) { lanterns.push(lp); disposables.push(lp); }
     }
   }
+  const lanternSway = safeCall(createLanternSway, lanterns);
+  if (lanternSway) disposables.push(lanternSway);
 
   // 4. Residents
   const residents = {};
@@ -304,6 +314,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     rain?.update?.(t);
     fireflies?.update?.(t);
     leaves?.update?.(t);
+    lanternSway?.update?.(t);
   };
 
   let infraOk = true;
@@ -316,6 +327,7 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
     rain?.setMode?.(mode);
     fireflies?.setMode?.(mode);
     leaves?.setMode?.(mode);
+    lanternSway?.setMode?.(mode);
   };
 
   const setRiverLevel = (level = 0) => {
@@ -348,6 +360,10 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (typeof globalThis !== 'undefined') {
+      if (typeof globalThis.removeEventListener === 'function') globalThis.removeEventListener('aitown:dusk', onDusk);
+      if (fireflies && globalThis.AiTownFireflies === fireflies) globalThis.AiTownFireflies = undefined;
+    }
     disposables.forEach((d) => tryDispose(d, scene));
     tryDispose(housesGroup, scene);
     scene?.remove?.(bridge);
@@ -364,5 +380,5 @@ export function mountRichValleyScene(THREE, scene, renderer, opts = {}) {
   // Expose PALETTE/RESIDENT_META helper sanity check
   void PALETTE; void RESIDENT_META; void getResidentName;
 
-  return { residents, idleSway, treeSway, rain, fireflies, leaves, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
+  return { residents, idleSway, treeSway, rain, fireflies, leaves, lanternSway, setDusk, nodes, bridge, water, foam, generator, grass, lights, smoke, ripples, nodeClearance, sampleGroundY: anchors.sampleGroundY, setWindowEmissive, update, setRiverLevel, setInfraOk, dispose };
 }

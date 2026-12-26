@@ -67,15 +67,20 @@ export function buildStonePath(THREE, waypoints, width = 1.15, seed = 606) {
   const geometries = [];
   const materials = [];
 
+  let disposed = false;
   const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     if (group.parent && typeof group.parent.remove === 'function') {
       group.parent.remove(group);
     }
-    for (const g of geometries) g.dispose();
-    for (const m of materials) m.dispose();
+    for (const g of geometries) g.dispose?.();
+    for (const m of materials) m.dispose?.();
     geometries.length = 0;
     materials.length = 0;
   };
+  group.dispose = dispose;
+  group.userData = { ...(group.userData || {}), dispose };
 
   const pts = normPoints(waypoints);
   if (pts.length < 2) return { group, dispose };
@@ -128,7 +133,7 @@ export function buildStonePath(THREE, waypoints, width = 1.15, seed = 606) {
       const along = (rng() - 0.5) * 0.12;
       const sx = cur.x + nx * lat + (tx / len) * along;
       const sz = cur.z + nz * lat + (tz / len) * along;
-      const sy = sampleGroundY(sx, sz) + 0.035;
+      const sy = sampleGroundY(sx, sz) + 0.018;
 
       const rx = (paired ? 0.24 : 0.34) * (0.85 + rng() * 0.34);
       const rz = rx * (0.82 + rng() * 0.42);

@@ -3,6 +3,76 @@ var $p=function(i){return document.getElementById(i);};
 var ALLOWED_SEEDS=["drought_calm","storm_flood","iou_crisis"];
 var ALLOWED_WEATHERS=["晴晨","暴雨","停电夜"];
 var ALLOWED_PLAN_ACTIONS=["move","fetch_water","drop_note","pledge_iou","whisper","refute"];
+var ALLOWED_CHARS=["c_chen","c_lin","c_su","c_ye","c_zhou"];
+var ALLOWED_RUMOR_KINDS=["whisper","post","refute"];
+var customFrictions=[];
+var customRumors=[];
+function getCustomFrictions(){return customFrictions.slice();}
+function getCustomRumors(){return customRumors.slice();}
+function applySandboxOverlays(data){
+if(!data||typeof data!=="object")return;
+if(Array.isArray(data.characters)){
+customFrictions.forEach(function(e){
+var ch=data.characters.find(function(x){return x.char_id===e.from;});
+if(ch)ch.friction_with=e.to;
+});
+}
+if(customRumors.length){
+if(!Array.isArray(data.rumors))data.rumors=[];
+var ex={};data.rumors.forEach(function(r){if(r&&r.id)ex[r.id]=1;});
+customRumors.forEach(function(r){
+if(!ex[r.id])data.rumors.push({id:r.id,author_id:r.author_id,source_id:r.author_id,kind:r.kind,distortion:0,seq:lastLogSeq||0,ttl_min:30,summary:r.summary,text:r.summary});
+});
+}
+}
+function addCustomFriction(a,b){
+if(ALLOWED_CHARS.indexOf(a)<0||ALLOWED_CHARS.indexOf(b)<0||a===b)return {ok:false,error:"请选择两名不同的居民"};
+if(customFrictions.some(function(e){return e.from===a&&e.to===b;}))return {ok:false,error:"该摩擦连线已存在"};
+customFrictions.push({from:a,to:b});
+if(worldData){applySandboxOverlays(worldData);if(typeof syncTown3D==="function")syncTown3D();}
+renderSandboxEdPanel();return {ok:true};
+}
+function removeCustomFriction(idx){
+if(idx<0||idx>=customFrictions.length)return false;
+var rem=customFrictions.splice(idx,1)[0];
+if(worldData&&Array.isArray(worldData.characters)){
+var ch=worldData.characters.find(function(x){return x.char_id===rem.from;});
+if(ch&&ch.friction_with===rem.to)ch.friction_with=null;
+if(typeof syncTown3D==="function")syncTown3D();
+}
+renderSandboxEdPanel();return true;
+}
+function addCustomRumor(cid,kind,raw){
+if(ALLOWED_CHARS.indexOf(cid)<0)return {ok:false,error:"未知居民"};
+var k=ALLOWED_RUMOR_KINDS.indexOf(kind)>=0?kind:"whisper";
+var s=String(raw==null?"":raw).replace(/[\x00-\x1f\x7f<>\r\n\t]+/g," ").replace(/char_secrets?/gi,"").trim();
+if(!s||Array.from(s).length>15)return {ok:false,error:"风声须为 1–15 字纯文本"};
+customRumors.push({id:"cr-"+Date.now()+"-"+customRumors.length,author_id:cid,kind:k,summary:s});
+if(worldData){applySandboxOverlays(worldData);if(typeof syncTown3D==="function")syncTown3D();if(typeof renderTicker==="function")renderTicker();}
+renderSandboxEdPanel();return {ok:true};
+}
+function removeCustomRumor(id){
+var idx=customRumors.findIndex(function(r){return r.id===id;});
+if(idx<0)return false;
+customRumors.splice(idx,1);
+if(worldData&&Array.isArray(worldData.rumors))worldData.rumors=worldData.rumors.filter(function(r){return r.id!==id;});
+if(typeof syncTown3D==="function")syncTown3D();if(typeof renderTicker==="function")renderTicker();
+renderSandboxEdPanel();return true;
+}
+function renderSandboxEdPanel(){
+var fl=$p("ed-fric-list"),rl=$p("ed-rum-list");
+if(fl)fl.innerHTML=customFrictions.length?customFrictions.map(function(e,i){return '<li class="signpost-row"><span>'+esc(charName(e.from))+' ↔ '+esc(charName(e.to))+'</span><button type="button" class="signpost-rm" data-rm-fric="'+i+'" aria-label="移除摩擦">移除</button></li>';}).join(""):'<li class="sub-empty">暂无自定义摩擦连线</li>';
+if(rl)rl.innerHTML=customRumors.length?customRumors.map(function(r){return '<li class="signpost-row"><span>['+esc(RUMOR_KIND_ZH[r.kind]||r.kind)+'] '+esc(charName(r.author_id))+'：'+esc(r.summary)+'</span><button type="button" class="signpost-rm" data-rm-rum="'+esc(r.id)+'" aria-label="移除风声">移除</button></li>';}).join(""):'<li class="sub-empty">暂无自定义风声</li>';
+}
+function wireSandboxEd(){
+var fb=$p("ed-fric-add"),rb=$p("ed-rum-add"),fl=$p("ed-fric-list"),rl=$p("ed-rum-list"),ts=$p("ed-toast");
+function say(m,e){if(ts){ts.className=e?"toast err":"toast";ts.textContent=m;}}
+if(fb)fb.addEventListener("click",function(){var r=addCustomFriction($p("ed-fric-a").value,$p("ed-fric-b").value);say(r.ok?"已更新 3D 摩擦连线（零请求）":r.error,!r.ok);});
+if(rb)rb.addEventListener("click",function(){var r=addCustomRumor($p("ed-rum-char").value,$p("ed-rum-kind").value,$p("ed-rum-text").value);if(r.ok)$p("ed-rum-text").value="";say(r.ok?"已添加本地风声（零请求）":r.error,!r.ok);});
+if(fl)fl.addEventListener("click",function(ev){var b=ev.target.closest("[data-rm-fric]");if(b){removeCustomFriction(Number(b.getAttribute("data-rm-fric")));say("已移除摩擦连线",false);}});
+if(rl)rl.addEventListener("click",function(ev){var b=ev.target.closest("[data-rm-rum]");if(b){removeCustomRumor(b.getAttribute("data-rm-rum"));say("已移除风声",false);}});
+renderSandboxEdPanel();
+}
 function esRow(l,t){return '<span class="es-row"><span class="es-dot'+(l?' live':'')+'"></span><span>'+t+'</span></span>';}
 function hasForbiddenSecretKey(o){
 if(!o||typeof o!=="object")return false;
@@ -75,7 +145,9 @@ function buildSnapshotPayload(){
 var sg={},rs=(typeof getSignposts==="function")?getSignposts():{};
 Object.keys(rs).forEach(function(k){sg[k]=rs[k].text;});
 var st=(typeof activePlan!=="undefined"&&Array.isArray(activePlan.steps))?activePlan.steps.slice(0,4).map(function(s){return {action:s.action,target_node_id:s.target_node_id,note:String(s.note||"").slice(0,15)};}):[];
-return {version:1,seed:ALLOWED_SEEDS.indexOf(curDemoSeed)>=0?curDemoSeed:"storm_flood",frame_idx:Math.max(0,Math.min(4,Number(demoIdx)||0)),weather_preset:(typeof curWeatherPreset!=="undefined"&&ALLOWED_WEATHERS.indexOf(curWeatherPreset)>=0)?curWeatherPreset:"晴晨",signposts:sg,plan_steps:st};
+var fr=customFrictions.map(function(e){return {from:e.from,to:e.to};});
+var rm=customRumors.map(function(r){return {author_id:r.author_id,kind:r.kind,summary:r.summary};});
+return {version:1,seed:ALLOWED_SEEDS.indexOf(curDemoSeed)>=0?curDemoSeed:"storm_flood",frame_idx:Math.max(0,Math.min(4,Number(demoIdx)||0)),weather_preset:(typeof curWeatherPreset!=="undefined"&&ALLOWED_WEATHERS.indexOf(curWeatherPreset)>=0)?curWeatherPreset:"晴晨",signposts:sg,plan_steps:st,frictions:fr,rumors:rm};
 }
 function validateSnapshotObj(r){
 if(!r||typeof r!=="object"||Array.isArray(r))return {ok:false,error:"快照须为 JSON 对象"};
@@ -105,7 +177,24 @@ var nt=x.note==null?"":x.note;
 if(!isSafeStr15(nt))return {ok:false,error:"备注须 <=15 字纯文本"};
 st.push({action:x.action,target_node_id:x.target_node_id,note:nt});
 }}
-return {ok:true,data:{version:1,seed:r.seed,frame_idx:r.frame_idx,weather_preset:r.weather_preset,signposts:sg,plan_steps:st}};
+var fr=[];
+if(r.frictions!=null){
+if(!Array.isArray(r.frictions)||r.frictions.length>12)return {ok:false,error:"frictions 须为 <=12 条数组"};
+for(var fi=0;fi<r.frictions.length;fi++){
+var fe=r.frictions[fi];
+if(!fe||typeof fe!=="object"||ALLOWED_CHARS.indexOf(fe.from)<0||ALLOWED_CHARS.indexOf(fe.to)<0||fe.from===fe.to)return {ok:false,error:"摩擦连线 char_id 无效"};
+fr.push({from:fe.from,to:fe.to});
+}}
+var rm=[];
+if(r.rumors!=null){
+if(!Array.isArray(r.rumors)||r.rumors.length>12)return {ok:false,error:"rumors 须为 <=12 条数组"};
+for(var ri=0;ri<r.rumors.length;ri++){
+var rr=r.rumors[ri];
+if(!rr||typeof rr!=="object"||ALLOWED_CHARS.indexOf(rr.author_id)<0||ALLOWED_RUMOR_KINDS.indexOf(rr.kind)<0)return {ok:false,error:"风声 author_id 或 kind 无效"};
+if(!isSafeStr15(rr.summary)||!rr.summary.trim())return {ok:false,error:"风声须为 1–15 字纯文本"};
+rm.push({author_id:rr.author_id,kind:rr.kind,summary:rr.summary.trim()});
+}}
+return {ok:true,data:{version:1,seed:r.seed,frame_idx:r.frame_idx,weather_preset:r.weather_preset,signposts:sg,plan_steps:st,frictions:fr,rumors:rm}};
 }
 function setSnapToast(m,e){var el=$p("snap-toast");if(!el)return;el.className=e?"toast err":"toast";el.textContent=m;}
 function exportSnapshot(){
@@ -126,6 +215,10 @@ if(!demoMode&&typeof setDemoMode==="function")setDemoMode(true);
 if(typeof renderDemoFrame==="function")renderDemoFrame(d.frame_idx);
 if(typeof applyWeatherPreset==="function")applyWeatherPreset(d.weather_preset);
 if(typeof setSignpostsBulk==="function")setSignpostsBulk(d.signposts);
+customFrictions=(d.frictions||[]).map(function(e){return {from:e.from,to:e.to};});
+customRumors=(d.rumors||[]).map(function(r,i){return {id:"cr-imp-"+Date.now()+"-"+i,author_id:r.author_id,kind:r.kind,summary:r.summary};});
+if(worldData){applySandboxOverlays(worldData);if(typeof syncTown3D==="function")syncTown3D();if(typeof renderTicker==="function")renderTicker();}
+renderSandboxEdPanel();
 if(typeof createPlan==="function"&&d.plan_steps.length>=2){createPlan(followCharId||"c_chen",d.plan_steps);if(typeof renderPlannerUI==="function")renderPlannerUI();if(typeof syncPlan3D==="function")syncPlan3D();}
 setSnapToast("已导入："+d.seed+" · 帧"+(d.frame_idx+1)+" · "+d.weather_preset,false);
 return true;

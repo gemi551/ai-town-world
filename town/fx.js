@@ -94,6 +94,7 @@ function applyWeatherPreset(name, ctx){
   var p = WEATHER_PRESETS[pName];
   var vp = document.getElementById("viewport");
   if (vp) vp.style.background = p.bg;
+  if (document.body) document.body.classList.toggle("weather-blackout", pName === "停电夜");
   var pills = document.querySelectorAll(".weather-pill");
   for (var i = 0; i < pills.length; i++) {
     var active = pills[i].getAttribute("data-weather") === pName;

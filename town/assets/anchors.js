@@ -7,6 +7,8 @@ const RIVER_DEPTH = 0.85;
 const RIVER_HALF_WIDTH_MIN = 2.1;
 const RIVER_HALF_WIDTH_MAX = 3.2;
 const TERRAIN_SEED = 4201;
+export const WATER_BASE_Y = -0.18;
+export const FLOOD_RISE = 0.42;
 
 const buildingClearances = new Map();
 

@@ -1,6 +1,7 @@
 // ARC-08: Stone masonry chimney flue with corbel ledges and pitched rain cap
 import { makeStoneTex } from './textures.js';
 import { PALETTE } from './palette.js';
+import { mergeStaticGeos } from './merge_geo.js';
 
 function cloneTexWithRepeat(tex, rx, ry) {
   if (!tex || typeof tex.clone !== 'function') return tex || undefined;
@@ -49,15 +50,15 @@ export function buildChimney(THREE, h = 2.4, seed = 81) {
   });
 
   const geos = [];
+  const itemsByMat = new Map([
+    [stoneMat, []],
+    [corbelMat, []],
+    [sootMat, []],
+    [capMat, []],
+  ]);
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, cast = true) => {
     if (!geos.includes(geo)) geos.push(geo);
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    if (rx || ry || rz) { m.rotation.x = rx; m.rotation.y = ry; m.rotation.z = rz; }
-    m.castShadow = cast;
-    m.receiveShadow = true;
-    group.add(m);
-    return m;
+    itemsByMat.get(mat).push({ geo, x, y, z, rx, ry, rz, cast, dispose: false });
   };
 
   // Tapered/square ashlar stone flue column grounded at y = 0
@@ -86,10 +87,44 @@ export function buildChimney(THREE, h = 2.4, seed = 81) {
   const roofY = h + postH - 0.01;
   add(new THREE.ConeGeometry(0.62, 0.26, 4), capMat, 0, roofY + 0.12, 0, 0, Math.PI * 0.25, 0);
 
+  const buckets = [
+    ['chimney_stone_merged', stoneMat, true],
+    ['chimney_corbel_merged', corbelMat, true],
+    ['chimney_soot_merged', sootMat, false],
+    ['chimney_cap_merged', capMat, true],
+  ];
+  const mergedGeos = [];
+  const merged = buckets.map(([, mat]) => mergeStaticGeos(THREE, itemsByMat.get(mat)));
+  if (merged.every(Boolean)) {
+    for (let i = 0; i < buckets.length; i++) {
+      const m = new THREE.Mesh(merged[i], buckets[i][1]);
+      m.name = buckets[i][0];
+      m.castShadow = buckets[i][2];
+      m.receiveShadow = true;
+      group.add(m);
+      mergedGeos.push(merged[i]);
+    }
+  } else {
+    for (let i = 0; i < merged.length; i++) merged[i]?.dispose?.();
+    for (let i = 0; i < buckets.length; i++) {
+      const mat = buckets[i][1];
+      const items = itemsByMat.get(mat);
+      for (const it of items) {
+        const m = new THREE.Mesh(it.geo, mat);
+        m.position.set(it.x, it.y, it.z);
+        if (it.rx || it.ry || it.rz) { m.rotation.x = it.rx; m.rotation.y = it.ry; m.rotation.z = it.rz; }
+        m.castShadow = it.cast;
+        m.receiveShadow = true;
+        group.add(m);
+      }
+    }
+  }
+
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (let i = 0; i < mergedGeos.length; i++) mergedGeos[i].dispose?.();
     for (let i = 0; i < geos.length; i++) geos[i].dispose?.();
     stoneMat.dispose?.();
     corbelMat.dispose?.();
